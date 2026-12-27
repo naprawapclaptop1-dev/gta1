@@ -246,6 +246,11 @@ export class GameHud {
   private wheelStatDmg!: HTMLDivElement;
   private wheelStatRate!: HTMLDivElement;
   private wheelStatRng!: HTMLDivElement;
+  private wheelStatDmgVal!: HTMLSpanElement;
+  private wheelStatRateVal!: HTMLSpanElement;
+  private wheelStatRngVal!: HTMLSpanElement;
+  private wheelSlowMoText!: HTMLSpanElement;
+  private wheelSlowMoFill!: HTMLDivElement;
   private wheelOpen = false;
   private wheelHovered: WeaponId = 'pistol';
   private wheelOrder: WeaponId[] = WEAPON_WHEEL_SLOTS.map((s) => s.id);
@@ -3224,14 +3229,15 @@ export class GameHud {
     this.weaponWrap.append(wRow, ammoRow, this.reloadTrack);
     this.root.appendChild(this.weaponWrap);
 
-    // INTERACTIVE 3D WEAPON SELECTION WHEEL OVERLAY (Hold [TAB], hover, drag-inspect 3D model, scroll, click, or 1–8)
+    // INTERACTIVE 3D WEAPON SELECTION WHEEL OVERLAY (Hold/Tap [TAB], flick/hover, drag-inspect 3D model, scroll, click, or 1–9)
     this.wheelOverlay = document.createElement('div');
     this.wheelOverlay.id = 'gta-weapon-wheel';
     this.wheelOverlay.style.cssText = `
       display: none;
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at center, rgba(8, 12, 22, 0.78) 0%, rgba(6, 10, 18, 0.56) 58%, rgba(4, 7, 14, 0.36) 100%);
+      background: radial-gradient(circle at center, rgba(6, 12, 24, 0.72) 0%, rgba(4, 10, 22, 0.64) 56%, rgba(14, 30, 56, 0.56) 100%);
+      box-shadow: inset 0 0 110px rgba(38, 180, 255, 0.16);
       flex-direction: column;
       align-items: center;
       justify-content: center;
@@ -3239,23 +3245,55 @@ export class GameHud {
       pointer-events: auto;
       z-index: 80;
     `;
+    const wheelHeader = document.createElement('div');
+    wheelHeader.style.cssText = `
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: min(560px, 94vw);
+      pointer-events: none;
+    `;
     const wheelModeBadge = document.createElement('div');
     this.wheelModeBadge = wheelModeBadge;
     wheelModeBadge.style.cssText = `
       padding: 4px 12px;
       border-radius: 6px;
-      background: rgba(10, 16, 28, 0.88);
+      background: rgba(10, 16, 28, 0.9);
       border: 1px solid rgba(255, 202, 58, 0.55);
       color: #ffca3a;
       font-size: 10px;
       font-weight: 900;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-      pointer-events: none;
     `;
-    wheelModeBadge.textContent = 'ARSENAŁ PIESZO • BULLET-TIME 0.18× • PISTOLETY • SMG • RPG-7';
-    this.wheelOverlay.appendChild(wheelModeBadge);
+    wheelModeBadge.textContent = 'ARSENAŁ PIESZO • PISTOLET • SMG • RPG-7 • KIJ';
+
+    const slowMoWrap = document.createElement('div');
+    slowMoWrap.style.cssText = `
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(8, 22, 36, 0.92);
+      border: 1px solid rgba(62, 198, 255, 0.62);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    `;
+    this.wheelSlowMoText = document.createElement('span');
+    this.wheelSlowMoText.textContent = 'SLOW-MO 0.18×';
+    this.wheelSlowMoText.style.cssText =
+      'font-size: 9.5px; font-weight: 900; letter-spacing: 0.11em; color: #67e8f9; font-variant-numeric: tabular-nums; white-space: nowrap;';
+    const [smTrack, smFill] = this.makeBar('#3ec6ff', 'rgba(255,255,255,0.12)', 5);
+    smTrack.style.width = '56px';
+    this.wheelSlowMoFill = smFill;
+    this.wheelSlowMoFill.style.width = '18%';
+    slowMoWrap.append(this.wheelSlowMoText, smTrack);
+
+    wheelHeader.append(wheelModeBadge, slowMoWrap);
+    this.wheelOverlay.appendChild(wheelHeader);
     const wheelBox = document.createElement('div');
     this.wheelBox = wheelBox;
     wheelBox.style.cssText = `
@@ -3400,12 +3438,14 @@ export class GameHud {
     const quickBar = document.createElement('div');
     quickBar.style.cssText = 'display: flex; align-items: center; gap: 5px; flex-wrap: wrap;';
     const quickSpecs: Array<{ label: string; wid: WeaponId; accent: string }> = [
+      { label: 'KIJ [2]', wid: 'bat', accent: '#3ec6ff' },
+      { label: 'KATANA [3]', wid: 'katana', accent: '#3ec6ff' },
       { label: 'PISTOL [4]', wid: 'pistol', accent: '#ffca3a' },
       { label: 'SMG [5]', wid: 'smg', accent: '#ffca3a' },
-      { label: 'ROCKET RPG-7 [8]', wid: 'rpg', accent: '#ff4d5a' },
-      { label: 'GRENADE [9]', wid: 'grenade', accent: '#ff6b35' },
+      { label: 'SHOTGUN [6]', wid: 'shotgun', accent: '#ff9f43' },
       { label: 'RIFLE [7]', wid: 'rifle', accent: '#ff9f43' },
-      { label: 'MELEE [3]', wid: 'katana', accent: '#3ec6ff' },
+      { label: 'RPG-7 [8]', wid: 'rpg', accent: '#ff4d5a' },
+      { label: 'GRANAT [9]', wid: 'grenade', accent: '#ff6b35' },
     ];
     this.wheelQuickCatBtns = [];
     for (const qs of quickSpecs) {
@@ -3530,36 +3570,42 @@ export class GameHud {
 
     const statsRow = document.createElement('div');
     statsRow.style.cssText = 'display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center;';
-    const makeStatLine = (label: string, color: string): [HTMLDivElement, HTMLDivElement] => {
+    const makeStatLine = (label: string, color: string): [HTMLDivElement, HTMLDivElement, HTMLSpanElement] => {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display: flex; align-items: center; gap: 6px;';
       const l = document.createElement('span');
       l.textContent = label;
-      l.style.cssText = 'font-size: 8.5px; font-weight: 900; color: #94a3b8; width: 26px; text-align: left;';
+      l.style.cssText = 'font-size: 8.5px; font-weight: 900; color: #94a3b8; width: 25px; text-align: left;';
       const [tr, fl] = this.makeBar(color, '#1b2434', 5);
-      wrap.append(l, tr);
-      return [wrap, fl];
+      const val = document.createElement('span');
+      val.textContent = '0';
+      val.style.cssText = 'font-size: 8.5px; font-weight: 900; color: #e2e8f0; min-width: 24px; text-align: right; font-variant-numeric: tabular-nums;';
+      wrap.append(l, tr, val);
+      return [wrap, fl, val];
     };
-    const [dmgRow, dmgFill] = makeStatLine('DMG', '#ff6b6b');
-    const [rateRow, rateFill] = makeStatLine('ROF', '#ffca3a');
-    const [rngRow, rngFill] = makeStatLine('RNG', '#3ec6ff');
+    const [dmgRow, dmgFill, dmgVal] = makeStatLine('DMG', '#ff6b6b');
+    const [rateRow, rateFill, rateVal] = makeStatLine('ROF', '#ffca3a');
+    const [rngRow, rngFill, rngVal] = makeStatLine('RNG', '#3ec6ff');
     this.wheelStatDmg = dmgFill;
     this.wheelStatRate = rateFill;
     this.wheelStatRng = rngFill;
+    this.wheelStatDmgVal = dmgVal;
+    this.wheelStatRateVal = rateVal;
+    this.wheelStatRngVal = rngVal;
     statsRow.append(dmgRow, rateRow, rngRow);
 
     const wheelHint = document.createElement('div');
-    wheelHint.textContent = 'DRAG 3D • CLICK SLOT OR RELEASE [TAB] • [1–9] HOTKEYS • [`] / MIDDLE-CLICK SWAP • SHIFT+SCROLL';
+    wheelHint.textContent = 'PRZYTRZYMAJ / STUKNIJ [TAB] • SCROLL / WASD / [1–9] • KLIK LUB PUŚĆ [TAB] • [`] SWAP • [R] PRZEŁADUJ';
     wheelHint.style.cssText = `
       font-size: 8.5px;
       font-weight: 800;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       color: #94a3b8;
       text-align: center;
     `;
     hub.append(quickBar, hubTop, statsRow, wheelHint);
 
-    // Mouse wheel cycling around the 8 circular slots while wheel is open
+    // Mouse wheel cycling around the 9 circular slots while wheel is open
     this.wheelOverlay.addEventListener(
       'wheel',
       (e) => {
@@ -6987,6 +7033,10 @@ export class GameHud {
     return this.wheelOpen;
   }
 
+  public getHoveredWeapon(): WeaponId {
+    return this.wheelHovered;
+  }
+
   private setWheelHover(wid: WeaponId) {
     if (this.wheelHovered === wid) return;
     this.wheelHovered = wid;
@@ -7012,10 +7062,17 @@ export class GameHud {
     const isReloading = !!this.lastSnapshot?.reloading;
     if (this.wheelModeBadge) {
       this.wheelModeBadge.textContent = inCar
-        ? 'TRYB DRIVE-BY (W AUCIE) • BULLET-TIME 0.18× • PISTOLET • SMG • GRANAT'
-        : 'ARSENAŁ PIESZO • BULLET-TIME 0.18× • PISTOLETY • SMG • WYRZUTNIA RAKIET RPG-7';
+        ? 'DRIVE-BY (W AUCIE) • PISTOLET • SMG • GRANAT'
+        : 'ARSENAŁ PIESZO • PISTOLET • SMG • RPG-7 • KIJ';
       this.wheelModeBadge.style.color = inCar ? '#5eead4' : '#ffca3a';
       this.wheelModeBadge.style.borderColor = inCar ? 'rgba(94, 234, 212, 0.55)' : 'rgba(255, 202, 58, 0.55)';
+    }
+    const ts = Math.max(0.1, Math.min(1, this.lastSnapshot?.timeScale ?? 0.18));
+    if (this.wheelSlowMoText) {
+      this.wheelSlowMoText.textContent = `BULLET-TIME ${ts.toFixed(2)}×`;
+    }
+    if (this.wheelSlowMoFill) {
+      this.wheelSlowMoFill.style.width = `${Math.round(ts * 100)}%`;
     }
     this.wheel3d?.setState(this.wheelHovered, active, inCar);
     for (const q of this.wheelQuickCatBtns) {
@@ -7106,6 +7163,9 @@ export class GameHud {
     this.wheelStatDmg.style.width = `${Math.min(100, (totalDmg / 140) * 100)}%`;
     this.wheelStatRate.style.width = `${Math.min(100, (cfg.fireRate / 15.5) * 100)}%`;
     this.wheelStatRng.style.width = `${Math.min(100, (cfg.range / 120) * 100)}%`;
+    if (this.wheelStatDmgVal) this.wheelStatDmgVal.textContent = `${Math.round(totalDmg)}`;
+    if (this.wheelStatRateVal) this.wheelStatRateVal.textContent = `${cfg.fireRate.toFixed(1)}`;
+    if (this.wheelStatRngVal) this.wheelStatRngVal.textContent = `${Math.round(cfg.range)}m`;
   }
 
   public toggleMapExpanded() {

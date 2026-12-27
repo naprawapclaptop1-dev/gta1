@@ -39,6 +39,7 @@ import { TransitManager } from './transit';
 import { StuntJumpManager } from './stunts';
 import { PoliceRoadblockManager } from './police';
 import { PoliceHelicopterManager } from './helicopter';
+import { TacticalAirSupport, type AirSupportCallbacks } from './airSupport';
 import { ReplayDirector, type ReplayContext } from './replay';
 import { GangTerritoryManager, type GangCallbacks } from './gangs';
 import { HeliportManager, type MaverickEntity } from './heliports';
@@ -173,6 +174,8 @@ export class GTAOpenWorldGame extends xb.Script {
   private stunts!: StuntJumpManager;
   private roadblocks!: PoliceRoadblockManager;
   private helicopters!: PoliceHelicopterManager;
+  private airSupport!: TacticalAirSupport;
+  private airSupportCallbacks!: AirSupportCallbacks;
   private gangs!: GangTerritoryManager;
   private heliports!: HeliportManager;
   private playerHeli: MaverickEntity | null = null;
@@ -805,6 +808,47 @@ export class GTAOpenWorldGame extends xb.Script {
     this.stunts = new StuntJumpManager(xb.core.scene);
     this.roadblocks = new PoliceRoadblockManager(xb.core.scene);
     this.helicopters = new PoliceHelicopterManager(xb.core.scene, this.isSoftwareGl);
+    this.airSupport = new TacticalAirSupport(xb.core.scene, this.city.buildingFootprints);
+    this.airSupportCallbacks = {
+      onEnemyShot: (from, aimPos, kind, dmg) => {
+        if (this.mode !== 'playing') return;
+        const isSniper = kind === 'sniper';
+        this.spawnTracer(from, aimPos, isSniper ? 0.044 : 0.028, isSniper ? 0xff4d5a : 0xffb347, isSniper ? 0.22 : 0.13, 0.96);
+        this.spawnFlash(from, isSniper ? 0.42 : 0.26, isSniper ? 0xff9e7d : 0xffe6a8, 0.09, 0.95);
+        this.audio.playGunshot('rifle');
+        if (Math.random() < (isSniper ? 0.46 : 0.34)) {
+          if (this.playerCar) {
+            this.playerCar.health = Math.max(10, this.playerCar.health - (isSniper ? 9 : 4));
+            this.spawnSparks(aimPos.x, Math.max(0.8, aimPos.y), aimPos.z, isSniper ? 8 : 4);
+          } else {
+            this.applyDamage(dmg);
+          }
+        }
+      },
+      onSniperAlert: (count) => {
+        if (this.mode === 'playing') {
+          this.showBanner(`UWAGA! SNAJPERZY NA DACHACH (${count}) — WYPATRUJ LASERÓW!`, '#ff3b4a', 2.6);
+        }
+      },
+      onSwatDropAlert: (count) => {
+        if (this.mode === 'playing') {
+          this.showBanner(`DESANT SWAT! +${count} NA LINACH ZE ŚMIGŁOWCA!`, '#4aa8ff', 2.5);
+        }
+      },
+      onEnemyKilled: (pos, kind, reward) => {
+        this.cash += reward;
+        this.score += Math.round(reward * 1.4);
+        this.hitMarkerTimer = 0.22;
+        this.hitMarkerCritical = true;
+        this.audio.playHitMarker(true);
+        this.spawnSparks(pos.x, pos.y + 1.0, pos.z, 12);
+        this.showBanner(
+          kind === 'sniper' ? `SNAJPER WYELIMINOWANY! +$${reward}` : `SWAT WYELIMINOWANY! +$${reward}`,
+          kind === 'sniper' ? '#ff6b78' : '#70c4ff',
+          1.9,
+        );
+      },
+    };
     this.gangs = new GangTerritoryManager(xb.core.scene);
     this.heliports = new HeliportManager(xb.core.scene);
     this.gangCallbacks = {
@@ -1604,9 +1648,9 @@ export class GTAOpenWorldGame extends xb.Script {
     const kinds: VehicleKind[] = ['muscle', 'suv', 'motorcycle', 'taxi', 'sports', 'scooter', 'muscle', 'ambulance', 'motorcycle', 'suv', 'taxi', 'scooter'];
     const trafficFinishes: CarPaintFinish[] = ['metallic', 'pearl', 'metallic', 'dualtone', 'matte', 'pearl', 'chrome'];
     const trafficDualPearls: number[] = [0xff3ca8, 0xffc84a, 0x22e69c, 0x26e6ff, 0xff7a28, 0x5ee0ff];
-    const coreRoads = [0, 52, -52, 0, 52, -52, 104, -104, 1144];
-    for (let i = 0; i < 72; i++) {
-      const isCoreSlot = i < 34;
+    const coreRoads = [0, 52, -52, 0, 52, -52, 104, -104, 156, -156, 1144];
+    for (let i = 0; i < 96; i++) {
+      const isCoreSlot = i < 48;
       const axis: 'x' | 'z' = i % 2 === 0 ? 'z' : 'x';
       const road = isCoreSlot
         ? coreRoads[i % coreRoads.length]
@@ -1614,7 +1658,7 @@ export class GTAOpenWorldGame extends xb.Script {
       const dir: 1 | -1 = i % 4 < 2 ? 1 : -1;
       const laneOff = axis === 'z' ? (dir === 1 ? -3.4 : 3.4) : (dir === 1 ? 3.4 : -3.4);
       const along = isCoreSlot
-        ? -135 + ((i * 23) % 270)
+        ? -145 + ((i * 23) % 290)
         : -1100 + ((i * 97) % 2200);
       const x = axis === 'z' ? road + laneOff : along;
       const z = axis === 'z' ? along : road + laneOff;
@@ -1656,20 +1700,20 @@ export class GTAOpenWorldGame extends xb.Script {
       metalness: 0.55,
     });
     const coastalRoad = ROAD_CENTERS[ROAD_CENTERS.length - 1];
-    for (let i = 0; i < 128; i++) {
-      const isCorePed = i < 54;
-      const isBoardwalk = i >= 112;
+    for (let i = 0; i < 176; i++) {
+      const isCorePed = i < 84;
+      const isBoardwalk = i >= 150;
       const axis: 'x' | 'z' = isBoardwalk ? 'z' : i % 2 === 0 ? 'z' : 'x';
       const road = isBoardwalk
         ? coastalRoad
         : isCorePed
-          ? coreRoads[i % 6]
+          ? coreRoads[i % 8]
           : ROAD_CENTERS[(i * 2 + Math.floor(i / 5)) % ROAD_CENTERS.length];
       const side = isBoardwalk ? 10.2 : i % 4 < 2 ? 8.8 : -8.8;
       const along = isBoardwalk
-        ? -1060 + ((i - 112) * 132)
+        ? -1060 + ((i - 150) * 82)
         : isCorePed
-          ? -105 + ((i * 13) % 210)
+          ? -125 + ((i * 11) % 250)
           : -1100 + ((i * 73) % 2200);
       const x = axis === 'z' ? road + side : along;
       const z = axis === 'z' ? along : road + side;
@@ -2038,6 +2082,14 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (this.hud?.isWeaponWheelOpen() && k === 'escape') {
         this.hud.closeWeaponWheel(false);
+        return;
+      }
+      if (this.hud?.isWeaponWheelOpen() && k === 'r') {
+        const hovered = this.hud.getHoveredWeapon();
+        if (hovered && hovered !== this.currentWeapon) {
+          this.equipWeapon(hovered);
+        }
+        this.startReload();
         return;
       }
       if (k === 'tab' && this.mode === 'playing') {
@@ -3034,6 +3086,7 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel === 0) this.hasLastSpotted = false;
       if (this.wantedLevel < 2) this.roadblocks.clearAll();
       if (this.wantedLevel < 3) this.helicopters.clearAll();
+      if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
           ? "PAY 'N' SPRAY: CAŁY POŚCIG WYCZYSZCZONY!"
@@ -3066,6 +3119,7 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel === 0) this.hasLastSpotted = false;
       if (this.wantedLevel < 2) this.roadblocks.clearAll();
       if (this.wantedLevel < 3) this.helicopters.clearAll();
+      if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
           ? 'PAY \'N\' SPRAY: DUAL-TONE! ZGUBIONO POŚCIG!'
@@ -3102,6 +3156,7 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel === 0) this.hasLastSpotted = false;
       if (this.wantedLevel < 2) this.roadblocks.clearAll();
       if (this.wantedLevel < 3) this.helicopters.clearAll();
+      if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
           ? 'PAY \'N\' SPRAY: LAKIER CUSTOM! ZGUBIONO POŚCIG!'
@@ -4467,6 +4522,43 @@ export class GTAOpenWorldGame extends xb.Script {
         }
       }
 
+      // 7. Check rooftop snipers & SWAT rappel troopers during 4★+ wanted levels
+      const airHit = this.airSupport.hitTest(origin, dir, bestT, cfg.damage, hsMult, this.airSupportCallbacks);
+      if (airHit.hit && airHit.hitPoint) {
+        hitPoint = airHit.hitPoint;
+        hitTarget = null;
+        hitCar = null;
+        hitPed = null;
+        hitWall = false;
+        anyHit = true;
+        if (airHit.headshot) {
+          anyCritical = true;
+          this.spawnHeadshotExplosion(hitPoint.x, hitPoint.y, hitPoint.z);
+        }
+        if (airHit.killed) {
+          anyCritical = true;
+          this.triggerKillCam(hitPoint, !!airHit.headshot);
+        }
+      }
+
+      // 8. Check shootable police helicopters
+      const heliHit = this.helicopters.hitTest(origin, dir, bestT, cfg.damage, (blastPos) => {
+        this.onPoliceChopperDestroyed(blastPos);
+      });
+      if (heliHit.hit && heliHit.hitPoint) {
+        hitPoint = heliHit.hitPoint;
+        hitTarget = null;
+        hitCar = null;
+        hitPed = null;
+        hitWall = false;
+        anyHit = true;
+        this.spawnSparks(hitPoint.x, hitPoint.y, hitPoint.z, 9);
+        if (heliHit.destroyed) {
+          anyCritical = true;
+          this.triggerKillCam(hitPoint, true);
+        }
+      }
+
       // Spawn bright 80s action bullet tracer beam from muzzle to impact (shared geometry, zero per-shot GPU alloc!)
       const trRad = pellets > 1 ? 0.022 : firearmId === 'smg' ? 0.026 : 0.034;
       const trCol = pellets > 1 ? 0xff8c36 : firearmId === 'smg' ? 0xffb35c : 0xffec99;
@@ -4811,6 +4903,17 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     }
 
+    if (this.airSupport.applyExplosion(pos, radius, baseDmg, this.airSupportCallbacks)) {
+      anyHit = true;
+      anyCrit = true;
+    }
+    if (this.helicopters.applyExplosion(pos, radius, baseDmg, (blastPos) => {
+      this.onPoliceChopperDestroyed(blastPos);
+    })) {
+      anyHit = true;
+      anyCrit = true;
+    }
+
     if (anyHit) {
       this.hitMarkerTimer = 0.22;
       this.hitMarkerCritical = anyCrit;
@@ -4820,6 +4923,43 @@ export class GTAOpenWorldGame extends xb.Script {
       this.crimeCooldown = 2.0;
       this.raiseWantedLevel(copHit ? 2 : 1, copHit ? crimePoliceLabel : crimeLabel);
     }
+  }
+
+  private onPoliceChopperDestroyed(blastPos: THREE.Vector3) {
+    this.audio.playExplosion();
+    this.cameraShake = Math.max(this.cameraShake, 1.45);
+    this.spawnSparks(blastPos.x, blastPos.y, blastPos.z, 34);
+    const fireball = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff8a24, transparent: true, opacity: 0.94, depthWrite: false }),
+    );
+    fireball.position.copy(blastPos);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 2.4, 28).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.position.set(blastPos.x, blastPos.y, blastPos.z);
+    this.add(fireball, ring);
+    this.shockwaves.push({
+      mesh: fireball,
+      ring,
+      peakIntensity: 32,
+      pos: blastPos.clone(),
+      age: 0,
+      maxAge: 0.8,
+    });
+    for (let i = 0; i < 10; i++) {
+      this.spawnSmoke(
+        blastPos.x + (Math.random() - 0.5) * 4.5,
+        blastPos.y + (Math.random() - 0.5) * 3.0,
+        blastPos.z + (Math.random() - 0.5) * 4.5,
+        i % 3 === 0 ? 0xff7b29 : 0x262930,
+        2.8,
+      );
+    }
+    this.cash += 1500;
+    this.score += 2000;
+    this.showBanner('ŚMIGŁOWIEC LSPD ZESTRZELONY! +$1500', '#ffaa3b', 3.0);
   }
 
   private explodeVehicle(v: VehicleEntity) {
@@ -5863,6 +6003,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.waypointBeacon.visible = false;
     this.roadblocks.clearAll();
     this.helicopters.clearAll();
+    this.airSupport.reset();
     this.gangs.reset();
     this.bankHeist.reset();
     this.missions.cancelContract(true);
@@ -6534,6 +6675,13 @@ export class GTAOpenWorldGame extends xb.Script {
       heliSearchPos,
       playerAirborne,
     );
+    this.airSupport.update(
+      dt,
+      this.mode === 'playing' ? this.wantedLevel : 0,
+      followPos,
+      () => this.helicopters.getDropAnchor(followPos),
+      this.airSupportCallbacks,
+    );
 
     this.driftParticles.update(dt, xb.core?.camera ?? null, envState.nightFactor, envState.rainIntensity);
     this.stunts.update(dt);
@@ -6541,7 +6689,7 @@ export class GTAOpenWorldGame extends xb.Script {
     // Update vehicle lights & visual mesh transforms
     const flash = Math.floor(performance.now() / 120) % 2 === 0;
     const nowT = performance.now() * 0.001;
-    const hlOpacity = THREE.MathUtils.lerp(0.08, 0.42, Math.max(envState.nightFactor, envState.rainIntensity * 0.7));
+    const hlOpacity = THREE.MathUtils.lerp(0.08, 0.54, Math.max(envState.lampLevel, envState.nightFactor, envState.rainIntensity * 0.72));
     for (const v of this.vehicles) {
       const vdx = v.pos.x - followPos.x;
       const vdz = v.pos.z - followPos.z;
@@ -6754,7 +6902,7 @@ export class GTAOpenWorldGame extends xb.Script {
           this.playerCar.pos.z + cosY * 26.0,
         );
         this.carHeadlight.target.updateMatrixWorld();
-        this.carHeadlight.intensity = beamStrength * 18.0;
+        this.carHeadlight.intensity = beamStrength * 24.0;
       } else {
         this.carHeadlight.intensity = 0;
       }
@@ -8139,6 +8287,7 @@ export class GTAOpenWorldGame extends xb.Script {
       cinematicBars: this.mode === 'playing' && (this.cameraMode === 'cinematic' || this.slowMoActive || this.killCamTimer > 0),
       cinematicLabel: this.cinemaLabel,
       slowMoActive: this.slowMoActive,
+      timeScale: this.timeScale,
       stuntPopup: (() => {
         if (this.playerCar && this.playerCar.airborne && this.playerCar.jumpAirTime > 0.14) {
           const dist = Math.hypot(this.playerCar.pos.x - this.playerCar.jumpStartX, this.playerCar.pos.z - this.playerCar.jumpStartZ);
@@ -9625,11 +9774,11 @@ export class GTAOpenWorldGame extends xb.Script {
         if (v.isPolice) v.policeTactic = 'patrol';
         // Ambient proximity streaming: keep lively civilian & patrolling LSPD traffic cruising around the player's current blocks!
         const distFromPlayer = Math.hypot(v.pos.x - pPos.x, v.pos.z - pPos.z);
-        const streamDist = v.isPolice ? 210 : 225;
+        const streamDist = v.isPolice ? 195 : 178;
         if ((v.panicTimer ?? 0) <= 0 && distFromPlayer > streamDist) {
           const nextAxis: 'x' | 'z' = Math.random() > 0.5 ? 'z' : 'x';
           const refCoord = nextAxis === 'z' ? pPos.x : pPos.z;
-          const roadRadius = v.isPolice ? 165 : 185;
+          const roadRadius = v.isPolice ? 155 : 128;
           const nearbyRoads = ROAD_CENTERS.filter((rc) => Math.abs(rc - refCoord) < roadRadius);
           const pickRoad =
             nearbyRoads.length > 0
@@ -9641,16 +9790,29 @@ export class GTAOpenWorldGame extends xb.Script {
           const laneOff = nextAxis === 'z' ? (nextDir === 1 ? -3.4 : 3.4) : (nextDir === 1 ? 3.4 : -3.4);
           const baseAlong = nextAxis === 'z' ? pPos.z : pPos.x;
           const spawnSign = Math.random() > 0.5 ? 1 : -1;
-          const along = THREE.MathUtils.clamp(baseAlong + spawnSign * (76 + Math.random() * 72), -1110, 1110);
+          const along = THREE.MathUtils.clamp(baseAlong + spawnSign * (56 + Math.random() * 58), -1110, 1110);
           const sx = nextAxis === 'z' ? pickRoad + laneOff : along;
           const sz = nextAxis === 'z' ? along : pickRoad + laneOff;
-          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 64) {
+          let spotClear = Math.hypot(sx - pPos.x, sz - pPos.z) > 54;
+          if (spotClear) {
+            for (let oi = 0; oi < this.vehicles.length; oi++) {
+              const o = this.vehicles[oi];
+              if (o === v) continue;
+              const odx = o.pos.x - sx;
+              const odz = o.pos.z - sz;
+              if (odx * odx + odz * odz < 9.5 * 9.5) {
+                spotClear = false;
+                break;
+              }
+            }
+          }
+          if (spotClear) {
             v.laneAxis = nextAxis;
             v.laneDir = nextDir;
             v.laneCoord = pickRoad + laneOff;
             v.pos.set(sx, 0, sz);
             v.yaw = nextAxis === 'z' ? (nextDir === 1 ? 0 : Math.PI) : nextDir === 1 ? Math.PI / 2 : -Math.PI / 2;
-            v.speed = v.cruiseSpeed * 0.82;
+            v.speed = v.cruiseSpeed * 0.85;
             v.lastTurnKey = '';
             v.stuckTimer = 0;
             v.avoidTimer = 0;
@@ -10232,13 +10394,13 @@ export class GTAOpenWorldGame extends xb.Script {
       }
 
       // Ambient proximity streaming: keep bustling sidewalks in whichever district the player visits!
-      if (!p.fleeing && p.aiState !== 'cower' && dPlayer > 175) {
+      if (!p.fleeing && p.aiState !== 'cower' && dPlayer > 138) {
         const coastalRoad = ROAD_CENTERS[ROAD_CENTERS.length - 1];
         const nearBeach = pPos.x > BEACH_START_X - 95;
-        const useBoardwalk = nearBeach && Math.random() < 0.38;
+        const useBoardwalk = nearBeach && Math.random() < 0.4;
         const nextAxis: 'x' | 'z' = useBoardwalk ? 'z' : Math.random() > 0.5 ? 'z' : 'x';
         const refCoord = nextAxis === 'z' ? pPos.x : pPos.z;
-        const nearbyRoads = ROAD_CENTERS.filter((rc) => Math.abs(rc - refCoord) < 135);
+        const nearbyRoads = ROAD_CENTERS.filter((rc) => Math.abs(rc - refCoord) < 105);
         const pickRoad = useBoardwalk
           ? coastalRoad
           : nearbyRoads.length > 0
@@ -10249,13 +10411,13 @@ export class GTAOpenWorldGame extends xb.Script {
         const side = useBoardwalk ? 10.2 : Math.random() > 0.5 ? 8.8 : -8.8;
         const baseAlong = nextAxis === 'z' ? pPos.z : pPos.x;
         const along = THREE.MathUtils.clamp(
-          baseAlong + (Math.random() > 0.5 ? 1 : -1) * (52 + Math.random() * 68),
+          baseAlong + (Math.random() > 0.5 ? 1 : -1) * (36 + Math.random() * 54),
           -1120,
           1120,
         );
         const sx = nextAxis === 'z' ? pickRoad + side : along;
         const sz = nextAxis === 'z' ? along : pickRoad + side;
-        if (Math.hypot(sx - pPos.x, sz - pPos.z) > 42) {
+        if (Math.hypot(sx - pPos.x, sz - pPos.z) > 30) {
           p.axis = nextAxis;
           p.dir = Math.random() > 0.5 ? 1 : -1;
           p.laneCoord = pickRoad + side;
@@ -11832,6 +11994,9 @@ export class GTAOpenWorldGame extends xb.Script {
     for (const st of this.bankHeist.getCombatTargets()) {
       consider(st.pos.x, st.pos.y + 1.18, st.pos.z, st.hp / Math.max(1, st.maxHp), st.label, 'swat', 0);
     }
+    for (const at of this.airSupport.getCombatTargets()) {
+      consider(at.pos.x, at.pos.y + 1.18, at.pos.z, at.hp / Math.max(1, at.maxHp), at.label, 'swat', -4);
+    }
     for (const sg of this.storyGuards) {
       if (!sg.alive) continue;
       consider(
@@ -11962,6 +12127,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.stunts?.dispose();
     this.roadblocks?.dispose();
     this.helicopters?.dispose();
+    this.airSupport?.dispose();
     this.gangs?.dispose();
     this.clearAerialPursuit();
     this.heliports?.dispose();

@@ -24,6 +24,11 @@ export const WEAPON_WHEEL_SLOTS: WeaponWheelSlotSpec[] = [
   { id: 'unarmed', label: 'KNUCKLES', key: '1', cat: 'MELEE', accent: '#5ee68a', accentHex: 0x5ee68a },
 ];
 
+function wrapWheelAngle(angle: number): number {
+  if (!Number.isFinite(angle)) return 0;
+  return ((((angle + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+}
+
 interface SectorVisual {
   spec: WeaponWheelSlotSpec;
   index: number;
@@ -183,17 +188,32 @@ export class WeaponWheel3D {
     let isSoftwareGl = false;
     let pmremTarget: THREE.WebGLRenderTarget | null = null;
     try {
+      const probeCanvas = document.createElement('canvas');
+      const probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+      if (probeGl) {
+        const dbg = probeGl.getExtension('WEBGL_debug_renderer_info');
+        const info = String(
+          dbg
+            ? probeGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+            : probeGl.getParameter(probeGl.RENDERER) || '',
+        );
+        isSoftwareGl = /SwiftShader|Software|llvmpipe|Mesa|ANGLE.*Basic/i.test(info);
+      }
+
       renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
         alpha: true,
-        antialias: true,
+        antialias: !isSoftwareGl,
         powerPreference: 'high-performance',
       });
       const gl = renderer.getContext();
-      const glRenderer = String(gl.getParameter(gl.RENDERER) || '');
-      isSoftwareGl = /SwiftShader|Software|llvmpipe|Mesa/i.test(glRenderer);
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const glRenderer = String(
+        dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '',
+      );
+      isSoftwareGl = isSoftwareGl || /SwiftShader|Software|llvmpipe|Mesa|ANGLE.*Basic/i.test(glRenderer);
 
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.24;
@@ -266,7 +286,7 @@ export class WeaponWheel3D {
     this.disposables.push(selGeo, selMat);
     this.wheelRig.add(this.selectorArc);
 
-    // Build 8 radial 3D sectors + weapon models
+    // Build 9 radial 3D sectors + weapon models
     WEAPON_WHEEL_SLOTS.forEach((spec, idx) => {
       const midAngle = idx * step; // 0 = top, clockwise
       // Three.js RingGeometry theta=0 is +X (right) and increases CCW.
@@ -403,7 +423,11 @@ export class WeaponWheel3D {
       return true;
     };
 
-    const resolveSectorFromPointer = (clientX: number, clientY: number): WeaponId | 'center' | 'outside' => {
+    const resolveSectorFromPointer = (
+      clientX: number,
+      clientY: number,
+      allowWideFlick = false,
+    ): WeaponId | 'center' | 'outside' => {
       const rect = this.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return 'outside';
       updateNdc(clientX, clientY);
@@ -415,18 +439,20 @@ export class WeaponWheel3D {
       const dist = Math.hypot(clientX - cx, clientY - cy);
 
       if (dist < minSide * 0.165) return 'center';
-      if (dist > minSide * 0.495) return 'outside';
+      if (dist > minSide * (allowWideFlick ? 0.72 : 0.495)) return 'outside';
 
-      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-      const hits = this.raycaster.intersectObjects(this.hitTargets, false);
-      if (hits.length > 0) {
-        const wid = hits[0].object.userData.weaponId as WeaponId | undefined;
-        if (wid) return wid;
+      if (dist <= minSide * 0.495) {
+        this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+        const hits = this.raycaster.intersectObjects(this.hitTargets, false);
+        if (hits.length > 0) {
+          const wid = hits[0].object.userData.weaponId as WeaponId | undefined;
+          if (wid) return wid;
+        }
       }
 
-      // Polar fallback so hovering near the edge between wedges always feels responsive
+      // Polar fallback so flicking toward any sector feels instantaneous (GTA-style radial select)
       const angle = Math.atan2(clientX - cx, -(clientY - cy)); // 0=top, clockwise
-      const norm = (angle + Math.PI * 2) % (Math.PI * 2);
+      const norm = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const step = (Math.PI * 2) / this.sectors.length;
       const idx = Math.round(norm / step) % this.sectors.length;
       return this.sectors[idx].spec.id;
@@ -469,7 +495,7 @@ export class WeaponWheel3D {
       if (now - this.lastHitRayMs < 18) return;
       this.lastHitRayMs = now;
 
-      const target = resolveSectorFromPointer(e.clientX, e.clientY);
+      const target = resolveSectorFromPointer(e.clientX, e.clientY, true);
       if (target === 'center') {
         this.canvas.style.cursor = 'grab';
       } else if (target === 'outside') {
@@ -567,9 +593,7 @@ export class WeaponWheel3D {
     // Smoothly rotate selector wedge arc around to the hovered sector
     const hovSec = this.sectors.find((s) => s.spec.id === this.hoveredId) ?? this.sectors[0];
     const targetZ = -hovSec.midAngle;
-    let deltaAngle = targetZ - this.selectorAngle;
-    while (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
-    while (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+    const deltaAngle = wrapWheelAngle(targetZ - this.selectorAngle);
     this.selectorAngle += deltaAngle * (1 - Math.exp(-16 * dt));
     this.selectorArc.rotation.z = this.selectorAngle;
 

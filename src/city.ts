@@ -124,7 +124,7 @@ export interface CityLayout {
   puddleMat: THREE.MeshPhysicalMaterial;
   puddleRimMat: THREE.MeshBasicMaterial;
   roadCenters: number[];
-  buildingFootprints: Array<{ x: number; z: number; w: number; d: number }>;
+  buildingFootprints: Array<{ x: number; z: number; w: number; d: number; h?: number }>;
   trafficSignals: { ns: TrafficLightBulbMats; ew: TrafficLightBulbMats };
 }
 
@@ -823,7 +823,7 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
   const rng = cityRng(2026);
   const group = new THREE.Group();
   const colliders: AABB[] = [];
-  const buildingFootprints: Array<{ x: number; z: number; w: number; d: number }> = [];
+  const buildingFootprints: Array<{ x: number; z: number; w: number; d: number; h?: number }> = [];
   const lampEmissiveMats: Array<{ mat: THREE.MeshStandardMaterial; base: number }> = [];
   const neonEmissiveMats: Array<{ mat: THREE.MeshStandardMaterial; base: number; phase: number }> = [];
   const windowEmissiveMats: Array<{ mat: THREE.MeshStandardMaterial; base: number }> = [];
@@ -850,6 +850,10 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
   textures.asphaltNormal.repeat.set(560, 560);
   textures.asphaltRough.repeat.set(560, 560);
   textures.sandMap.repeat.set(18, 480);
+  textures.sandNormal.repeat.set(18, 480);
+  textures.grassMap.repeat.set(8, 8);
+  textures.grassBump.repeat.set(8, 8);
+  textures.grassNormal.repeat.set(8, 8);
   textures.waterMap.repeat.set(78, 186);
 
   const wetRoadUniforms: WetRoadUniforms = {
@@ -992,7 +996,10 @@ varying vec3 vWetAsphWorld;`,
     sandGeo,
     new THREE.MeshStandardMaterial({
       map: textures.sandMap,
-      roughness: 0.92,
+      normalMap: textures.sandNormal,
+      normalScale: new THREE.Vector2(0.62, 0.62),
+      roughness: 0.91,
+      metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     }),
@@ -1404,7 +1411,16 @@ varying vec3 vWetAsphWorld;`,
     metalness: 0.02,
   });
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x76726a, roughness: 0.86 });
-  const grassMat = new THREE.MeshStandardMaterial({ map: textures.grassMap, roughness: 0.95 });
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: textures.grassMap,
+    normalMap: textures.grassNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    bumpMap: textures.grassBump,
+    bumpScale: 0.16,
+    roughness: 0.90,
+    metalness: 0.0,
+  });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x353a42, roughness: 0.88 });
   const baseBlockMat = new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.6, metalness: 0.22, envMapIntensity: 0.65 });
   const acMat = new THREE.MeshStandardMaterial({ color: 0x7c848f, roughness: 0.48, metalness: 0.5 });
@@ -2043,6 +2059,8 @@ float gtxrPuddleHash(vec2 p) {
   const outerContainerBlueMats: THREE.Matrix4[] = [];
   const outerContainerGoldMats: THREE.Matrix4[] = [];
   const outerLawnMats: THREE.Matrix4[] = [];
+  const allParkCenters: Array<[number, number]> = [];
+  const suburbCenters: Array<[number, number]> = [];
   // Street-distinct architectural buckets:
   const cyberFinCyanMats: THREE.Matrix4[] = [];
   const cyberFinMagMats: THREE.Matrix4[] = [];
@@ -2213,6 +2231,7 @@ float gtxrPuddleHash(vec2 p) {
         }
         colliders.push({ minX: cx - 5.9, maxX: cx + 5.9, minZ: cz - 5.9, maxZ: cz + 5.9 });
         buildingFootprints.push({ x: cx, z: cz, w: 12, d: 12 });
+        allParkCenters.push([cx, cz]);
         continue;
       }
 
@@ -2246,6 +2265,7 @@ float gtxrPuddleHash(vec2 p) {
           const ang = (pi / 8) * Math.PI * 2;
           addPalm(cx + Math.cos(ang) * 12.5, 0.24, cz + Math.sin(ang) * 12.5, 8.2 + rng() * 3.2);
         }
+        allParkCenters.push([cx, cz]);
         continue;
       }
 
@@ -2473,6 +2493,7 @@ float gtxrPuddleHash(vec2 p) {
 
       // DISTRICT: Classic Suburban Neighborhoods (6-lot perimeter villas, garages, driveways, hedges & backyard pools!)
       if (isSuburb) {
+        suburbCenters.push([cx, cz]);
         _s.set(BLOCK_SIZE - 3.6, 0.08, BLOCK_SIZE - 3.6);
         _m.compose(new THREE.Vector3(cx, 0.26, cz), _q, _s);
         outerLawnMats.push(_m.clone());
@@ -2799,7 +2820,7 @@ float gtxrPuddleHash(vec2 p) {
         }
 
         colliders.push({ minX: tx - tw / 2, maxX: tx + tw / 2, minZ: tz - td / 2, maxZ: tz + td / 2 });
-        buildingFootprints.push({ x: tx, z: tz, w: tw, d: td });
+        buildingFootprints.push({ x: tx, z: tz, w: tw, d: td, h: th });
       };
 
       const massingStyle = (aveSig * 3 + stSig) % 4;
@@ -3314,42 +3335,52 @@ float gtxrPuddleHash(vec2 p) {
     attachInstancedFoliageWind(mat, swayAmp, heightScale, key, opts);
   };
 
-  // Multi-blade crossed tropical grass tuft geometry (3 fanned curved blades, 1 InstancedMesh draw call)
+  // Multi-blade arched tropical grass tuft geometry (7 curved tapered blades with root-to-tip AO vertex colors, 1 draw call!)
   const buildGrassClumpGeo = () => {
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
-    const bladeCount = 5;
+    const colors: number[] = [];
+    const bladeCount = 7;
+    const cBase = new THREE.Color(0x163417);
+    const cMid = new THREE.Color(0x348436);
+    const cTip = new THREE.Color(0x88c84e);
     for (let b = 0; b < bladeCount; b++) {
-      const ang = (b / bladeCount) * Math.PI * 2 + b * 0.17;
+      const ang = (b / bladeCount) * Math.PI * 2 + b * 0.23;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       const px = -sa;
       const pz = ca;
-      const wBase = 0.14;
-      const wMid = 0.095;
-      const hMid = 0.42 + (b % 2) * 0.1;
-      const hTop = 0.88 + (b % 3) * 0.16;
-      const leanMid = 0.12 + (b % 2) * 0.06;
-      const leanTop = 0.34 + (b % 3) * 0.08;
+      const rOff = 0.06 + (b % 3) * 0.08;
+      const ox = ca * rOff;
+      const oz = sa * rOff;
+      const wBase = 0.13 + (b % 2) * 0.03;
+      const wMid = 0.085 + (b % 2) * 0.015;
+      const hMid = 0.40 + (b % 3) * 0.11;
+      const hTop = 0.84 + (b % 4) * 0.16;
+      const leanMid = 0.14 + (b % 2) * 0.07;
+      const leanTop = 0.36 + (b % 3) * 0.11;
 
-      const bl = [-px * wBase, 0, -pz * wBase];
-      const br = [px * wBase, 0, pz * wBase];
-      const ml = [-px * wMid + ca * leanMid, hMid, -pz * wMid + sa * leanMid];
-      const mr = [px * wMid + ca * leanMid, hMid, pz * wMid + sa * leanMid];
-      const tip = [ca * leanTop, hTop, sa * leanTop];
+      const bl: [number, number, number] = [ox - px * wBase, 0, oz - pz * wBase];
+      const br: [number, number, number] = [ox + px * wBase, 0, oz + pz * wBase];
+      const ml: [number, number, number] = [ox - px * wMid + ca * leanMid, hMid, oz - pz * wMid + sa * leanMid];
+      const mr: [number, number, number] = [ox + px * wMid + ca * leanMid, hMid, oz + pz * wMid + sa * leanMid];
+      const tip: [number, number, number] = [ox + ca * leanTop, hTop, oz + sa * leanTop];
 
       // Quad base -> mid + triangle mid -> tip
       positions.push(...bl, ...br, ...mr, ...bl, ...mr, ...ml, ...ml, ...mr, ...tip);
+      const vCols = [cBase, cBase, cMid, cBase, cMid, cMid, cMid, cMid, cTip];
       for (let v = 0; v < 9; v++) {
-        normals.push(ca * 0.3, 0.9, sa * 0.3);
-        uvs.push(v % 2, v < 3 ? 0 : 1);
+        normals.push(ca * 0.32, 0.9, sa * 0.32);
+        uvs.push(v % 2, v < 3 ? 0 : v < 6 ? 0.5 : 1);
+        colors.push(vCols[v].r, vCols[v].g, vCols[v].b);
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     return geo;
   };
@@ -3357,81 +3388,109 @@ float gtxrPuddleHash(vec2 p) {
   const tuftGeo = buildGrassClumpGeo();
   const tuftMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.78,
+    roughness: 0.72,
     metalness: 0.0,
+    vertexColors: true,
     side: THREE.DoubleSide,
   });
-  applyFoliageWind(tuftMat, 0.26, 0.95, 'xb-grass-wind-v2', { backlit: true, gustPhaseScale: 1.15 });
+  applyFoliageWind(tuftMat, 0.30, 0.95, 'xb-grass-wind-v3', { backlit: true, gustPhaseScale: 1.18 });
 
-  const tuftSpots: Array<{ x: number; y: number; z: number; s: number; col: number }> = [];
-  const tuftPalette = [0x2e8c3d, 0x3ea844, 0x56bc48, 0x26753b, 0x70b844, 0x4b9e3e];
+  const tuftSpots: Array<{ x: number; y: number; z: number; s: number; h?: number; col: number }> = [];
+  const tuftPalette = [0xffffff, 0xe8f6dc, 0xd8f0c8, 0xf2f0be, 0xc8e8bc, 0xe6f0d0];
 
-  // Dense park grass patches (Central Palm Plaza + city & suburban parks)
-  const parkCenters = [
-    [CELL_STRIDE * 0.5, CELL_STRIDE * -0.5],
-    [CELL_STRIDE * -2.5, CELL_STRIDE * -1.5],
-    [CELL_STRIDE * 2.5, CELL_STRIDE * 2.5],
-    [CELL_STRIDE * -1.5, CELL_STRIDE * 2.5],
-    [CELL_STRIDE * -9.5, CELL_STRIDE * 2.5],
-    [CELL_STRIDE * 0.5, CELL_STRIDE * 8.5],
-  ];
+  // ALL 17 city & neighborhood parks get lush dense swaying grass carpets!
+  const parkCenters = allParkCenters.length
+    ? allParkCenters
+    : [
+        [CELL_STRIDE * 0.5, CELL_STRIDE * -0.5] as [number, number],
+        [CELL_STRIDE * -2.5, CELL_STRIDE * -1.5] as [number, number],
+        [CELL_STRIDE * 2.5, CELL_STRIDE * 2.5] as [number, number],
+        [CELL_STRIDE * -1.5, CELL_STRIDE * 2.5] as [number, number],
+      ];
   for (const [pcx, pcz] of parkCenters) {
-    for (let ti = 0; ti < 85; ti++) {
+    for (let ti = 0; ti < 190; ti++) {
       const ang = rng() * Math.PI * 2;
-      const rad = 6.6 + rng() * 9.5;
+      const rad = 6.2 + rng() * 14.5;
       tuftSpots.push({
         x: pcx + Math.cos(ang) * rad,
-        y: 0.27,
+        y: 0.25,
         z: pcz + Math.sin(ang) * rad,
-        s: 0.78 + rng() * 1.05,
+        s: 0.86 + rng() * 0.92,
+        h: 0.44 + rng() * 0.34,
         col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
       });
     }
   }
 
-  // Sidewalk planter & boulevard curb tropical grass beds
+  // Lush continuous suburban lawn grass carpets across every yard!
+  for (const [scx, scz] of suburbCenters) {
+    for (let gi = 0; gi < 26; gi++) {
+      const gx = (rng() - 0.5) * (BLOCK_SIZE - 5.2);
+      const gz = (rng() - 0.5) * (BLOCK_SIZE - 5.2);
+      tuftSpots.push({
+        x: scx + gx,
+        y: 0.25,
+        z: scz + gz,
+        s: 0.78 + rng() * 0.75,
+        h: 0.42 + rng() * 0.30,
+        col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
+      });
+    }
+  }
+
+  // Sidewalk planter, boulevard median & inner-city curb grass beds
   for (const bx of blockIndices) {
     for (const bz of blockIndices) {
       const cx = (bx + 0.5) * CELL_STRIDE;
       const cz = (bz + 0.5) * CELL_STRIDE;
-      if (Math.abs(bx) <= 6 && Math.abs(bz) <= 6) {
-        for (const sx of [-BLOCK_SIZE / 2 + 2.2, BLOCK_SIZE / 2 - 2.2]) {
-          for (let gi = 0; gi < 2; gi++) {
+      if (Math.abs(bx) <= 8 && Math.abs(bz) <= 8) {
+        for (const sx of [-BLOCK_SIZE / 2 + 2.0, BLOCK_SIZE / 2 - 2.0]) {
+          for (const sz of [-8.5, 0, 8.5]) {
             tuftSpots.push({
-              x: cx + sx + (rng() - 0.5) * 1.4,
-              y: 0.45,
-              z: cz + (rng() - 0.5) * 1.4,
-              s: 0.65 + rng() * 0.55,
+              x: cx + sx + (rng() - 0.5) * 1.2,
+              y: 0.25,
+              z: cz + sz + (rng() - 0.5) * 1.5,
+              s: 0.72 + rng() * 0.48,
+              h: 0.40 + rng() * 0.28,
               col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
             });
           }
         }
       }
-      if (bx <= -5 || bz >= 5) {
-        // Lush suburban lawn grass clumps
-        for (let gi = 0; gi < 8; gi++) {
-          tuftSpots.push({
-            x: cx + (rng() - 0.5) * (BLOCK_SIZE - 8),
-            y: 0.27,
-            z: cz + (rng() - 0.5) * (BLOCK_SIZE - 8),
-            s: 0.7 + rng() * 0.7,
-            col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
-          });
-        }
-      }
+    }
+  }
+
+  // Full-span boulevard curb grass strips along Los Santos Blvd & Crosstown Ocean Blvd
+  for (let p = -680; p <= 680; p += 6.5) {
+    if (Math.abs(p % CELL_STRIDE) < 10.5) continue;
+    for (const side of [-8.9, 8.9]) {
+      tuftSpots.push({
+        x: side + (rng() - 0.5) * 0.9,
+        y: 0.25,
+        z: p + (rng() - 0.5) * 1.2,
+        s: 0.65 + rng() * 0.62,
+        col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
+      });
+      tuftSpots.push({
+        x: p + (rng() - 0.5) * 1.2,
+        y: 0.25,
+        z: side + (rng() - 0.5) * 0.9,
+        s: 0.65 + rng() * 0.62,
+        col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
+      });
     }
   }
 
   // Dense coastal dune grass, sea oats & promenade planter tufts across the 2,288m beachfront
-  for (let ti = 0; ti < 1680; ti++) {
+  for (let ti = 0; ti < 2450; ti++) {
     const z = -1120 + rng() * 2240;
     if (Math.abs(z - PIER_Z) < 11 || Math.abs(z - 364) < 9 || Math.abs(z + 364) < 9) continue;
-    const onPromenade = ti < 240;
+    const onPromenade = ti < 380;
     tuftSpots.push({
-      x: onPromenade ? BEACH_START_X - 1.2 + (rng() > 0.5 ? 7.0 : 0) + (rng() - 0.5) * 1.2 : BEACH_START_X + 8.5 + rng() * 36,
+      x: onPromenade ? BEACH_START_X - 1.2 + (rng() > 0.5 ? 7.0 : 0) + (rng() - 0.5) * 1.2 : BEACH_START_X + 8.5 + rng() * 38,
       y: onPromenade ? 0.44 : 0.02,
       z,
-      s: onPromenade ? 0.72 + rng() * 0.48 : 0.85 + rng() * 1.25,
+      s: onPromenade ? 0.72 + rng() * 0.52 : 0.85 + rng() * 1.32,
       col: tuftPalette[Math.floor(rng() * tuftPalette.length)],
     });
   }
@@ -3441,17 +3500,317 @@ float gtxrPuddleHash(vec2 p) {
     const tc = new THREE.Color();
     tuftSpots.forEach((sp, i) => {
       const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
-      _s.set(sp.s, sp.s * (0.85 + rng() * 0.55), sp.s);
+      _s.set(sp.s, sp.h ?? sp.s * (0.72 + rng() * 0.44), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), tq, _s);
       tuftInst.setMatrixAt(i, _m);
       tc.setHex(sp.col);
       tuftInst.setColorAt(i, tc);
     });
     tuftInst.frustumCulled = false;
+    tuftInst.castShadow = false;
     tuftInst.receiveShadow = true;
     if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
     tuftInst.computeBoundingSphere();
     group.add(tuftInst);
+  }
+
+  // Sculpted tropical wildflower clusters woven across all parks, lawns, boulevards & coastal promenade (1 draw call!)
+  const buildWildflowerGeo = () => {
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const uv: number[] = [];
+    const petals = 5;
+    for (let f = 0; f < 3; f++) {
+      const fx = Math.cos(f * 2.1) * 0.24;
+      const fz = Math.sin(f * 2.1) * 0.24;
+      const fy = 0.26 + f * 0.08;
+      // Stem
+      pos.push(fx - 0.025, 0, fz, fx + 0.025, 0, fz, fx, fy, fz);
+      for (let i = 0; i < 3; i++) {
+        norm.push(0, 0.85, 0.45);
+        uv.push(0.5, i === 2 ? 1 : 0);
+      }
+      // 5 splayed flower petals
+      for (let p = 0; p < petals; p++) {
+        const a = (p / petals) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const px = -sa;
+        const pz = ca;
+        const rad = 0.14 + (f % 2) * 0.04;
+        pos.push(
+          fx, fy, fz,
+          fx + ca * rad * 0.65 - px * 0.06, fy + 0.04, fz + sa * rad * 0.65 - pz * 0.06,
+          fx + ca * rad, fy + 0.015, fz + sa * rad,
+          fx, fy, fz,
+          fx + ca * rad, fy + 0.015, fz + sa * rad,
+          fx + ca * rad * 0.65 + px * 0.06, fy + 0.04, fz + sa * rad * 0.65 + pz * 0.06,
+        );
+        for (let i = 0; i < 6; i++) {
+          norm.push(ca * 0.25, 0.94, sa * 0.25);
+          uv.push(0.5, 0.8);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  };
+  const flowerGeo = buildWildflowerGeo();
+  const flowerMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.48,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  applyFoliageWind(flowerMat, 0.22, 0.95, 'xb-flower-wind-v1', { backlit: true, gustPhaseScale: 1.2 });
+  const flowerPalette = [0xff5b77, 0xffc83b, 0xee4eb8, 0xffffff, 0xff7b39, 0xa87cff];
+  const flowerSpots: Array<{ x: number; y: number; z: number; s: number; col: number }> = [];
+  for (const [pcx, pcz] of parkCenters) {
+    for (let fi = 0; fi < 52; fi++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 7.0 + rng() * 12.8;
+      flowerSpots.push({
+        x: pcx + Math.cos(ang) * rad,
+        y: 0.27,
+        z: pcz + Math.sin(ang) * rad,
+        s: 0.82 + rng() * 0.85,
+        col: flowerPalette[Math.floor(rng() * flowerPalette.length)],
+      });
+    }
+  }
+  for (const [scx, scz] of suburbCenters) {
+    for (let fi = 0; fi < 9; fi++) {
+      flowerSpots.push({
+        x: scx + (rng() - 0.5) * (BLOCK_SIZE - 8.5),
+        y: 0.27,
+        z: scz + (rng() - 0.5) * (BLOCK_SIZE - 8.5),
+        s: 0.78 + rng() * 0.68,
+        col: flowerPalette[Math.floor(rng() * flowerPalette.length)],
+      });
+    }
+  }
+  for (let p = -640; p <= 640; p += 14) {
+    if (Math.abs(p % CELL_STRIDE) < 10.5) continue;
+    for (const side of [-8.8, 8.8]) {
+      flowerSpots.push({
+        x: side + (rng() - 0.5) * 0.8,
+        y: 0.26,
+        z: p + (rng() - 0.5) * 1.4,
+        s: 0.75 + rng() * 0.55,
+        col: flowerPalette[Math.floor(rng() * flowerPalette.length)],
+      });
+    }
+  }
+  for (let z = -1080; z <= 1080; z += 16) {
+    if (Math.abs(z - PIER_Z) < 12 || Math.abs(z - 364) < 10 || Math.abs(z + 364) < 10) continue;
+    flowerSpots.push({
+      x: BEACH_START_X - 1.2 + (rng() - 0.5) * 0.9,
+      y: 0.44,
+      z: z + (rng() - 0.5) * 1.8,
+      s: 0.72 + rng() * 0.48,
+      col: flowerPalette[Math.floor(rng() * flowerPalette.length)],
+    });
+  }
+  if (flowerSpots.length) {
+    const flInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerSpots.length);
+    const flc = new THREE.Color();
+    flowerSpots.forEach((sp, i) => {
+      const fq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
+      _s.set(sp.s, sp.s * (0.85 + rng() * 0.45), sp.s);
+      _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), fq, _s);
+      flInst.setMatrixAt(i, _m);
+      flc.setHex(sp.col);
+      flInst.setColorAt(i, flc);
+    });
+    flInst.frustumCulled = false;
+    flInst.castShadow = false;
+    flInst.receiveShadow = true;
+    if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
+    flInst.computeBoundingSphere();
+    group.add(flInst);
+  }
+
+  // Broadleaf tropical shade trees (royal poinciana / banyan / coastal oak) filling parks & neighborhoods (2 draw calls total!)
+  const shadeTrunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 4.6, 8);
+  shadeTrunkGeo.translate(0, 2.3, 0);
+  const shadeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.92, metalness: 0.0 });
+  const buildShadeCrownGeo = () => {
+    const lobes: Array<[number, number, number, number]> = [
+      [0, 5.2, 0, 2.75],
+      [1.85, 4.6, 0.95, 2.05],
+      [-1.75, 4.7, -0.9, 2.1],
+      [0.85, 4.5, -1.8, 1.95],
+      [-0.95, 4.6, 1.75, 1.9],
+      [0, 6.25, 0.25, 1.85],
+    ];
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const col: number[] = [];
+    const tmpGeo = new THREE.IcosahedronGeometry(1, 1);
+    const nonIdx = tmpGeo.toNonIndexed();
+    const gp = nonIdx.attributes.position;
+    const gn = nonIdx.attributes.normal;
+    const cLow = new THREE.Color(0x184222);
+    const cHigh = new THREE.Color(0x4c9e3e);
+    const cTmp = new THREE.Color();
+    for (const [lx, ly, lz, lr] of lobes) {
+      for (let i = 0; i < gp.count; i++) {
+        const vx = gp.getX(i);
+        const vy = gp.getY(i);
+        const vz = gp.getZ(i);
+        const bump = 1 + Math.sin(vx * 5.2 + ly) * 0.08 + Math.cos(vz * 4.7 + lx) * 0.08;
+        const wx = lx + vx * lr * bump;
+        const wy = ly + vy * lr * 0.68 * bump;
+        const wz = lz + vz * lr * bump;
+        pos.push(wx, wy, wz);
+        norm.push(gn.getX(i), gn.getY(i), gn.getZ(i));
+        const hT = Math.max(0, Math.min(1, (wy - 3.2) / 4.2));
+        cTmp.copy(cLow).lerp(cHigh, hT);
+        col.push(cTmp.r, cTmp.g, cTmp.b);
+      }
+    }
+    tmpGeo.dispose();
+    nonIdx.dispose();
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return out;
+  };
+  const shadeCrownGeo = buildShadeCrownGeo();
+  const shadeCrownMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.72,
+    metalness: 0.02,
+    vertexColors: true,
+  });
+  applyFoliageWind(shadeCrownMat, 0.14, 0.25, 'xb-canopy-wind-v1', { backlit: true, gustPhaseScale: 0.65 });
+  const shadeTreeSpots: Array<{ x: number; y: number; z: number; s: number; col: number }> = [];
+  const canopyTints = [0xffffff, 0xe8f6dc, 0xd4ebc8, 0xf2f0cf, 0xf08c62]; // last tint adds occasional royal poinciana bloom!
+  for (const [pcx, pcz] of parkCenters) {
+    for (let ti = 0; ti < 5; ti++) {
+      const ang = (ti / 5) * Math.PI * 2 + rng() * 0.5;
+      const rad = 9.5 + rng() * 5.2;
+      shadeTreeSpots.push({
+        x: pcx + Math.cos(ang) * rad,
+        y: 0.24,
+        z: pcz + Math.sin(ang) * rad,
+        s: 0.85 + rng() * 0.52,
+        col: canopyTints[rng() < 0.18 ? 4 : Math.floor(rng() * 4)],
+      });
+    }
+  }
+  for (const [scx, scz] of suburbCenters) {
+    if (rng() > 0.35) {
+      shadeTreeSpots.push({
+        x: scx + (rng() > 0.5 ? 11.2 : -11.2),
+        y: 0.24,
+        z: scz + (rng() - 0.5) * 8.0,
+        s: 0.78 + rng() * 0.38,
+        col: canopyTints[rng() < 0.16 ? 4 : Math.floor(rng() * 4)],
+      });
+    }
+  }
+  for (let z = -980; z <= 980; z += 64) {
+    if (Math.abs(z - PIER_Z) < 18 || Math.abs(z - 364) < 14 || Math.abs(z + 364) < 14) continue;
+    shadeTreeSpots.push({
+      x: BEACH_START_X - 18.8 + (rng() - 0.5) * 1.2,
+      y: 0.24,
+      z: z + (rng() - 0.5) * 8.0,
+      s: 0.82 + rng() * 0.35,
+      col: canopyTints[rng() < 0.2 ? 4 : Math.floor(rng() * 4)],
+    });
+  }
+  if (shadeTreeSpots.length) {
+    const tInst = new THREE.InstancedMesh(shadeTrunkGeo, shadeTrunkMat, shadeTreeSpots.length);
+    const cInst = new THREE.InstancedMesh(shadeCrownGeo, shadeCrownMat, shadeTreeSpots.length);
+    const cc = new THREE.Color();
+    shadeTreeSpots.forEach((sp, i) => {
+      const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
+      _s.set(sp.s, sp.s * (0.9 + rng() * 0.25), sp.s);
+      _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), tq, _s);
+      tInst.setMatrixAt(i, _m);
+      cInst.setMatrixAt(i, _m);
+      cc.setHex(sp.col);
+      cInst.setColorAt(i, cc);
+    });
+    tInst.frustumCulled = false;
+    cInst.frustumCulled = false;
+    tInst.castShadow = true;
+    tInst.receiveShadow = true;
+    cInst.castShadow = false;
+    cInst.receiveShadow = true;
+    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
+    tInst.computeBoundingSphere();
+    cInst.computeBoundingSphere();
+    group.add(tInst, cInst);
+  }
+
+  // Colorful striped coastal beach umbrellas along the sandy Ocean Beach (2 draw calls total!)
+  const umbPoleGeo = new THREE.CylinderGeometry(0.045, 0.055, 2.45, 6);
+  umbPoleGeo.translate(0, 1.22, 0);
+  const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0xe6d8c0, roughness: 0.72, metalness: 0.2 });
+  const umbTopGeo = new THREE.ConeGeometry(1.75, 0.65, 10, 1, true);
+  umbTopGeo.translate(0, 2.38, 0);
+  const umbTopMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.65,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const umbPalette = [0xff5252, 0x26c6da, 0xffca3a, 0xff7043, 0x42a5f5, 0xec407a, 0xffffff];
+  const umbSpots: Array<{ x: number; z: number; tilt: number; yaw: number; col: number }> = [];
+  for (let z = -1040; z <= 1040; z += 19) {
+    if (Math.abs(z - PIER_Z) < 26 || Math.abs(z - 364) < 22 || Math.abs(z + 364) < 22) continue;
+    umbSpots.push({
+      x: BEACH_START_X + 26 + rng() * 24,
+      z: z + (rng() - 0.5) * 6.5,
+      tilt: (rng() - 0.5) * 0.26,
+      yaw: rng() * Math.PI * 2,
+      col: umbPalette[Math.floor(rng() * umbPalette.length)],
+    });
+  }
+  if (umbSpots.length) {
+    const upInst = new THREE.InstancedMesh(umbPoleGeo, umbPoleMat, umbSpots.length);
+    const utInst = new THREE.InstancedMesh(umbTopGeo, umbTopMat, umbSpots.length);
+    const uc = new THREE.Color();
+    const tiltEul = new THREE.Euler();
+    umbSpots.forEach((sp, i) => {
+      tiltEul.set(sp.tilt * 0.5, sp.yaw, sp.tilt);
+      const uq = new THREE.Quaternion().setFromEuler(tiltEul);
+      _s.set(1, 1, 1);
+      _m.compose(new THREE.Vector3(sp.x, 0.02, sp.z), uq, _s);
+      upInst.setMatrixAt(i, _m);
+      utInst.setMatrixAt(i, _m);
+      uc.setHex(sp.col);
+      utInst.setColorAt(i, uc);
+    });
+    upInst.frustumCulled = false;
+    utInst.frustumCulled = false;
+    utInst.castShadow = false;
+    utInst.receiveShadow = true;
+    if (utInst.instanceColor) utInst.instanceColor.needsUpdate = true;
+    group.add(upInst, utInst);
+
+    // Instanced wooden beach loungers paired right beside each umbrella (1 draw call!)
+    const loungerGeo = new THREE.BoxGeometry(0.78, 0.22, 1.95);
+    loungerGeo.translate(0, 0.14, 0);
+    const loungerMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.78, metalness: 0.02 });
+    const lInst = new THREE.InstancedMesh(loungerGeo, loungerMat, umbSpots.length);
+    const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.5);
+    umbSpots.forEach((sp, i) => {
+      _s.set(1, 1, 1);
+      _m.compose(new THREE.Vector3(sp.x + 1.35, 0.02, sp.z + 0.2), lq, _s);
+      lInst.setMatrixAt(i, _m);
+    });
+    lInst.frustumCulled = false;
+    lInst.castShadow = false;
+    lInst.receiveShadow = true;
+    group.add(lInst);
   }
 
   // Wind-reactive sculpted multi-lobe broadleaf coastal shrubs lining sidewalks, parks & beaches (1 draw call)
@@ -3973,7 +4332,7 @@ float gtxrPuddleHash(vec2 p) {
     }
 
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
-    buildingFootprints.push({ x, z, w, d });
+    buildingFootprints.push({ x, z, w, d, h });
   }
 
   return {

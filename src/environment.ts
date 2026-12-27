@@ -863,9 +863,9 @@ export class EnvironmentController {
         (1 - THREE.MathUtils.smoothstep(this.timeOfDay, 18.8, 20.4));
       const baseDens = THREE.MathUtils.lerp(k0.fogDensity, k1.fogDensity, t);
       fog.density =
-        baseDens * (0.38 + goldenHazeWindow * 0.14) +
+        baseDens * (0.31 + goldenHazeWindow * 0.12) +
         this.fogIntensity * 0.0052 +
-        this.rainIntensity * 0.0013;
+        this.rainIntensity * 0.0012;
       if (this.scene.background instanceof THREE.Color) {
         this.scene.background.copy(fog.color);
       }
@@ -873,7 +873,7 @@ export class EnvironmentController {
 
     if (this.renderer) {
       this.renderer.toneMappingExposure =
-        THREE.MathUtils.lerp(k0.exposure, k1.exposure, t) * (0.88 - this.stormDark * 0.05) +
+        THREE.MathUtils.lerp(k0.exposure, k1.exposure, t) * (0.94 - this.stormDark * 0.05) +
         this.lightningFlash * 0.13;
     }
 

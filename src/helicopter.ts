@@ -40,6 +40,10 @@ interface ChopperEntity {
   fireTimer: number;
   leaving: boolean;
   isPatrol: boolean;
+  hp: number;
+  maxHp: number;
+  hoverTimer: number;
+  hoverPos: THREE.Vector3;
 }
 
 function createLensFlareTexture(): THREE.CanvasTexture {
@@ -456,6 +460,10 @@ export class PoliceHelicopterManager {
       fireTimer: 1.4,
       leaving: false,
       isPatrol: false,
+      hp: 260,
+      maxHp: 260,
+      hoverTimer: 0,
+      hoverPos: new THREE.Vector3(),
     };
   }
 
@@ -631,11 +639,23 @@ export class PoliceHelicopterManager {
         );
         c.lockBlend = THREE.MathUtils.damp(c.lockBlend, 0, 4, dt);
       } else {
-        // Orbit smoothly around search focus (player or LKP search center) with realistic banking roll & forward pitch
-        c.orbitAngle += dt * (0.48 + (c.phaseOffset > 0 ? 0.1 : 0));
-        const destX = focusPos.x + Math.cos(c.orbitAngle) * c.orbitRadius;
-        const destZ = focusPos.z + Math.sin(c.orbitAngle) * c.orbitRadius;
-        const destY = (playerAirborne ? Math.max(c.targetAlt, targetPos.y + 16) : c.targetAlt) + Math.sin(nowMs * 0.0014 + c.phaseOffset) * 2.2;
+        // Hold steady hover above drop zone while SWAT troopers fast-rope down!
+        let destX: number;
+        let destZ: number;
+        let destY: number;
+        if (c.hoverTimer > 0) {
+          c.hoverTimer = Math.max(0, c.hoverTimer - dt);
+          destX = c.hoverPos.x;
+          destZ = c.hoverPos.z;
+          destY = c.hoverPos.y;
+        } else {
+          c.orbitAngle += dt * (0.48 + (c.phaseOffset > 0 ? 0.1 : 0));
+          destX = focusPos.x + Math.cos(c.orbitAngle) * c.orbitRadius;
+          destZ = focusPos.z + Math.sin(c.orbitAngle) * c.orbitRadius;
+          destY =
+            (playerAirborne ? Math.max(c.targetAlt, targetPos.y + 16) : c.targetAlt) +
+            Math.sin(nowMs * 0.0014 + c.phaseOffset) * 2.2;
+        }
 
         const dx = destX - c.pos.x;
         const dz = destZ - c.pos.z;
@@ -761,6 +781,80 @@ export class PoliceHelicopterManager {
         c.spotLight.intensity = THREE.MathUtils.lerp(24, 78, hazeBoost) + c.lockBlend * 22;
       }
     }
+  }
+
+  public getDropAnchor(playerPos: THREE.Vector3): { x: number; y: number; z: number; yaw: number } | null {
+    for (const c of this.choppers) {
+      if (c.leaving || c.isPatrol || c.hoverTimer > 0) continue;
+      const dist = Math.hypot(c.pos.x - playerPos.x, c.pos.z - playerPos.z);
+      if (dist > 64) continue;
+      // Pick a clear hover point near the helicopter facing the player
+      c.hoverTimer = 4.6;
+      c.hoverPos.set(c.pos.x, Math.max(16, Math.min(26, c.pos.y)), c.pos.z);
+      return { x: c.pos.x, y: c.hoverPos.y, z: c.pos.z, yaw: c.yaw };
+    }
+    return null;
+  }
+
+  public hitTest(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    maxDist: number,
+    dmg: number,
+    onDestroy?: (pos: THREE.Vector3) => void,
+  ): { hit: boolean; hitPoint: THREE.Vector3 | null; destroyed: boolean } {
+    let bestT = maxDist;
+    let bestIdx = -1;
+    let hitPoint: THREE.Vector3 | null = null;
+    for (let i = 0; i < this.choppers.length; i++) {
+      const c = this.choppers[i];
+      if (c.leaving) continue;
+      this._gunAimPos.subVectors(c.pos, origin);
+      const proj = this._gunAimPos.dot(dir);
+      if (proj < 0 || proj > bestT) continue;
+      const closestSq = this._gunAimPos.lengthSq() - proj * proj;
+      if (closestSq <= 3.8 * 3.8) {
+        bestT = proj;
+        bestIdx = i;
+        hitPoint = origin.clone().addScaledVector(dir, proj);
+      }
+    }
+    if (bestIdx < 0 || !hitPoint) return { hit: false, hitPoint: null, destroyed: false };
+    const ch = this.choppers[bestIdx];
+    ch.hp -= dmg;
+    if (ch.hp <= 0) {
+      const blastPos = ch.pos.clone();
+      this.disposeChopper(ch);
+      this.choppers.splice(bestIdx, 1);
+      onDestroy?.(blastPos);
+      return { hit: true, hitPoint, destroyed: true };
+    }
+    return { hit: true, hitPoint, destroyed: false };
+  }
+
+  public applyExplosion(
+    pos: THREE.Vector3,
+    radius: number,
+    dmg: number,
+    onDestroy?: (blastPos: THREE.Vector3) => void,
+  ): boolean {
+    let hitAny = false;
+    for (let i = this.choppers.length - 1; i >= 0; i--) {
+      const ch = this.choppers[i];
+      if (ch.leaving) continue;
+      const d = ch.pos.distanceTo(pos);
+      if (d <= radius + 4.0) {
+        ch.hp -= dmg * 1.45;
+        hitAny = true;
+        if (ch.hp <= 0) {
+          const blastPos = ch.pos.clone();
+          this.disposeChopper(ch);
+          this.choppers.splice(i, 1);
+          onDestroy?.(blastPos);
+        }
+      }
+    }
+    return hitAny;
   }
 
   public dispose() {

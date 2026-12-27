@@ -746,6 +746,7 @@ export interface HudSnapshot {
   cinematicBars?: boolean;
   cinematicLabel?: string;
   slowMoActive?: boolean;
+  timeScale?: number;
   stuntPopup?: {
     active: boolean;
     landed: boolean;

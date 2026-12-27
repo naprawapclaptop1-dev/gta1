@@ -22,7 +22,10 @@ export interface ProceduralTextures {
   sidewalkNormal: THREE.CanvasTexture;
   tireNormal: THREE.CanvasTexture;
   sandMap: THREE.CanvasTexture;
+  sandNormal: THREE.CanvasTexture;
   grassMap: THREE.CanvasTexture;
+  grassBump: THREE.CanvasTexture;
+  grassNormal: THREE.CanvasTexture;
   waterMap: THREE.CanvasTexture;
   palmFrondMap: THREE.CanvasTexture;
   palmBarkMap: THREE.CanvasTexture;
@@ -624,30 +627,145 @@ function createPalmBarkTexture(aniso: number): THREE.CanvasTexture {
   return finishTex(c, true, aniso, 1, 5);
 }
 
-function createSandTexture(aniso: number): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
+function createSandSet(aniso: number) {
+  const S = 512;
   const rng = mulberry32(12);
-  ctx.fillStyle = '#d4b483';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 8000; i++) {
-    const d = Math.floor((rng() - 0.5) * 32);
-    ctx.fillStyle = `rgb(${210 + d},${178 + d},${128 + d})`;
-    ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hCtx] = makeCanvas(S, S);
+
+  ctx.fillStyle = '#d6b888';
+  ctx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, S, S);
+
+  // Organic wind-blown coastal dune ripples (color shading + height relief)
+  const cImg = ctx.getImageData(0, 0, S, S);
+  const hImg = hCtx.getImageData(0, 0, S, S);
+  const cd = cImg.data;
+  const hd = hImg.data;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * Math.PI * 2;
+      const v = (y / S) * Math.PI * 2;
+      const warp = Math.sin(u * 2 + Math.cos(v * 3) * 0.65) * 0.8 + Math.cos(v * 2 - u) * 0.35;
+      const ripple = Math.sin(v * 14 + warp * 2.1) * 0.5 + 0.5;
+      const macro = Math.sin(u * 3 + v * 2) * 0.5 + 0.5;
+      const grain = (rng() - 0.5) * 26;
+      const shell = rng() > 0.994 ? 32 : 0;
+      const shade = (ripple - 0.5) * 18 + (macro - 0.5) * 10 + grain + shell;
+      const idx = (y * S + x) * 4;
+      cd[idx] = Math.max(0, Math.min(255, 216 + shade));
+      cd[idx + 1] = Math.max(0, Math.min(255, 186 + shade * 0.92));
+      cd[idx + 2] = Math.max(0, Math.min(255, 138 + shade * 0.82));
+      cd[idx + 3] = 255;
+
+      const hv = Math.max(0, Math.min(255, 128 + (ripple - 0.5) * 86 + grain * 1.4));
+      hd[idx] = hv;
+      hd[idx + 1] = hv;
+      hd[idx + 2] = hv;
+      hd[idx + 3] = 255;
+    }
   }
-  return finishTex(c, true, aniso, 10, 28);
+  ctx.putImageData(cImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+
+  return {
+    sandMap: finishTex(c, true, aniso, 18, 480),
+    sandNormal: heightToNormalTex(hc, 1.45, aniso, 18, 480),
+  };
 }
 
-function createGrassTexture(aniso: number): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
+function createGrassSet(aniso: number) {
+  const S = 512;
   const rng = mulberry32(27);
-  ctx.fillStyle = '#406a38';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 12000; i++) {
-    const g = 82 + Math.floor(rng() * 54);
-    ctx.fillStyle = `rgb(${Math.floor(g * 0.58)},${g},${Math.floor(g * 0.45)})`;
-    ctx.fillRect(rng() * 256, rng() * 256, 2, 4);
+  const [c, ctx] = makeCanvas(S, S);
+  const [hc, hCtx] = makeCanvas(S, S);
+
+  // Rich organic soil & shaded turf base
+  ctx.fillStyle = '#24451f';
+  ctx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#4a4a4a';
+  hCtx.fillRect(0, 0, S, S);
+
+  // Broad moisture, sun-dappled patch & thatch variation (kills flat green tiling!)
+  for (let i = 0; i < 64; i++) {
+    const px = rng() * S;
+    const py = rng() * S;
+    const rad = 28 + rng() * 88;
+    const mode = rng();
+    const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+    if (mode < 0.35) {
+      g.addColorStop(0, 'rgba(20, 48, 18, 0.36)');
+      g.addColorStop(1, 'rgba(20, 48, 18, 0)');
+    } else if (mode < 0.72) {
+      g.addColorStop(0, 'rgba(66, 122, 42, 0.28)');
+      g.addColorStop(1, 'rgba(66, 122, 42, 0)');
+    } else {
+      g.addColorStop(0, 'rgba(116, 134, 58, 0.22)'); // warm sun-kissed thatch
+      g.addColorStop(1, 'rgba(116, 134, 58, 0)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+
+    const hg = hCtx.createRadialGradient(px, py, 2, px, py, rad);
+    hg.addColorStop(0, mode < 0.35 ? 'rgba(40,40,40,0.3)' : 'rgba(190,190,190,0.28)');
+    hg.addColorStop(1, 'rgba(128,128,128,0)');
+    hCtx.fillStyle = hg;
+    hCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
   }
-  return finishTex(c, true, aniso, 8, 8);
+
+  // Dense layered angled grass blades (deep shadow underlayer -> sunlit meadow highlights)
+  for (let i = 0; i < 16500; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const len = 4 + rng() * 12;
+    const ang = -Math.PI * 0.5 + (rng() - 0.5) * 1.45;
+    const ex = x + Math.cos(ang) * len;
+    const ey = y + Math.sin(ang) * len;
+    const pick = rng();
+    if (pick < 0.24) {
+      ctx.strokeStyle = `rgb(${24 + Math.floor(rng() * 16)},${54 + Math.floor(rng() * 24)},${20 + Math.floor(rng() * 14)})`;
+      hCtx.strokeStyle = '#555555';
+    } else if (pick < 0.72) {
+      ctx.strokeStyle = `rgb(${44 + Math.floor(rng() * 26)},${88 + Math.floor(rng() * 44)},${30 + Math.floor(rng() * 18)})`;
+      hCtx.strokeStyle = '#9e9e9e';
+    } else if (pick < 0.93) {
+      ctx.strokeStyle = `rgb(${76 + Math.floor(rng() * 34)},${132 + Math.floor(rng() * 42)},${44 + Math.floor(rng() * 20)})`;
+      hCtx.strokeStyle = '#e0e0e0';
+    } else {
+      ctx.strokeStyle = `rgb(${128 + Math.floor(rng() * 32)},${138 + Math.floor(rng() * 28)},${64 + Math.floor(rng() * 20)})`;
+      hCtx.strokeStyle = '#c8c8c8';
+    }
+    ctx.lineWidth = 1.0 + rng() * 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    if (i % 2 === 0) {
+      hCtx.lineWidth = 1.4;
+      hCtx.beginPath();
+      hCtx.moveTo(x, y);
+      hCtx.lineTo(ex, ey);
+      hCtx.stroke();
+    }
+  }
+
+  // Tiny wild clover & sunlit micro-blossom flecks
+  for (let i = 0; i < 240; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    ctx.fillStyle = rng() > 0.35 ? 'rgba(116, 178, 72, 0.55)' : 'rgba(244, 240, 212, 0.55)';
+    ctx.beginPath();
+    ctx.arc(x, y, 0.9 + rng() * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return {
+    grassMap: finishTex(c, true, aniso, 8, 8),
+    grassBump: finishTex(hc, false, aniso, 8, 8),
+    grassNormal: heightToNormalTex(hc, 2.2, aniso, 8, 8),
+  };
 }
 
 function createWaterTexture(aniso: number): THREE.CanvasTexture {
@@ -799,8 +917,8 @@ export function createProceduralTextures(anisotropy: number): ProceduralTextures
   const { asphaltMap, asphaltBump, asphaltNormal, asphaltRough } = createAsphaltSet(anisotropy);
   const { sidewalkMap, sidewalkBump, sidewalkNormal } = createSidewalkSet(anisotropy);
   const tireNormal = createTireNormalTexture(anisotropy);
-  const sandMap = createSandTexture(anisotropy);
-  const grassMap = createGrassTexture(anisotropy);
+  const { sandMap, sandNormal } = createSandSet(anisotropy);
+  const { grassMap, grassBump, grassNormal } = createGrassSet(anisotropy);
   const waterMap = createWaterTexture(anisotropy);
   const palmFrondMap = createPalmFrondTexture(anisotropy);
   const palmBarkMap = createPalmBarkTexture(anisotropy);
@@ -852,7 +970,10 @@ export function createProceduralTextures(anisotropy: number): ProceduralTextures
     sidewalkNormal,
     tireNormal,
     sandMap,
+    sandNormal,
     grassMap,
+    grassBump,
+    grassNormal,
     waterMap,
     palmFrondMap,
     palmBarkMap,
@@ -875,7 +996,10 @@ export function createProceduralTextures(anisotropy: number): ProceduralTextures
     sidewalkNormal,
     tireNormal,
     sandMap,
+    sandNormal,
     grassMap,
+    grassBump,
+    grassNormal,
     waterMap,
     palmFrondMap,
     palmBarkMap,
