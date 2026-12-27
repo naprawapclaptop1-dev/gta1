@@ -638,11 +638,12 @@ attachChromeShader(_chromeMat, 0.56);
 export const sharedChromeMat = _chromeMat;
 
 const _glassMat = createVehicleGlassMaterial({
-  color: 0x0f2634,
-  opacity: 0.68,
-  absorbRgb: [0.42, 0.22, 0.14],
-  reflScale: 0.76,
-  opacityBoost: 0.30,
+  color: 0x163242,
+  opacity: 0.36,
+  depthWrite: false,
+  absorbRgb: [0.34, 0.18, 0.12],
+  reflScale: 0.58,
+  opacityBoost: 0.24,
   cacheTag: 'car',
 });
 export const sharedGlassMat = _glassMat;
@@ -2201,15 +2202,21 @@ export function buildVehicleModel(
   const roofZ = (roofTopF + roofTopR) / 2;
 
   if (!isBus) {
-  // Interior headrests & dashboard silhouette visible through smoked tinted glass
-  for (const sx of [-0.34, 0.34]) {
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.16), _interiorMat);
-    seat.position.set(sx, rideY + beltH + 0.15, 0.02);
+  // Interior headrests, steering wheel & dashboard visible clearly through tinted automotive glass
+  const driverSeatX = -0.35;
+  const driverSeatZ = isSports ? -0.06 : isSuv ? 0.04 : 0.0;
+  for (const sx of [-0.35, 0.35]) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.14), _interiorMat);
+    seat.position.set(sx, rideY + beltH + 0.14, driverSeatZ - 0.12);
     bodyPivot.add(seat);
   }
   const dash = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.68, 0.18, 0.34), _interiorMat);
   dash.position.set(0, rideY + beltH + 0.09, cabLenFront - 0.32);
   bodyPivot.add(dash);
+  const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 7, 14), _darkTrimMat);
+  steerWheel.position.set(driverSeatX, rideY + beltH + 0.19, cabLenFront - 0.44);
+  steerWheel.rotation.x = 0.38;
+  bodyPivot.add(steerWheel);
 
   const cabShape = new THREE.Shape();
   cabShape.moveTo(cabLenRear, 0);
@@ -2229,7 +2236,7 @@ export function buildVehicleModel(
   cabGeo.rotateY(-Math.PI / 2);
   const cabin = new THREE.Mesh(cabGeo, _glassMat);
   cabin.position.y = rideY + beltH - 0.02;
-  cabin.castShadow = true;
+  cabin.renderOrder = 3;
   bodyPivot.add(cabin);
 
   // Body-color roof cap & crisp A/B/C pillars framing the windows
@@ -2683,6 +2690,46 @@ export function buildVehicleModel(
   underglowGroup.visible = resolvedNeon !== null;
   group.add(underglowGroup);
 
+  // Seated NPC driver visible through clear tinted windows on moving traffic cars & buses
+  const npcRider = new THREE.Group();
+  const carDriverShirts = [0x1f2937, 0x7c2d12, 0x1e3a8a, 0x065f46, 0x581c87, 0x9f1239, 0x374151];
+  const shirtIdx = Math.abs(Math.floor((rawColor * 7 + len * 31) % carDriverShirts.length));
+  const drvShirtMat = new THREE.MeshStandardMaterial({
+    color: isPolice ? 0x132038 : isAmbulance ? 0xf8fafc : carDriverShirts[shirtIdx],
+    roughness: 0.72,
+  });
+  const drvSkinMat = new THREE.MeshStandardMaterial({ color: 0xd8a37e, roughness: 0.62 });
+  const drvHairMat = new THREE.MeshStandardMaterial({ color: isPolice ? 0x111827 : 0x261c14, roughness: 0.85 });
+
+  const drvX = isBus ? -0.78 : -0.35;
+  const drvY = isBus ? rideY + 0.88 : rideY + beltH + (isSports ? 0.02 : isSuv ? 0.09 : 0.05);
+  const drvZ = isBus ? halfL - 1.35 : isSports ? -0.06 : isSuv ? 0.04 : 0.0;
+
+  const drvTorso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.20), drvShirtMat);
+  drvTorso.position.set(drvX, drvY + 0.14, drvZ - 0.02);
+  drvTorso.rotation.x = 0.1;
+  npcRider.add(drvTorso);
+
+  const drvHead = new THREE.Mesh(new THREE.SphereGeometry(0.112, 10, 8), drvSkinMat);
+  drvHead.position.set(drvX, drvY + 0.38, drvZ);
+  npcRider.add(drvHead);
+
+  const drvHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.118, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    drvHairMat,
+  );
+  drvHair.position.set(drvX, drvY + 0.395, drvZ - 0.01);
+  npcRider.add(drvHair);
+
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.34, 6), drvShirtMat);
+    arm.position.set(drvX + sx * 0.15, drvY + 0.17, drvZ + 0.16);
+    arm.rotation.set(1.28, 0, sx * 0.12);
+    npcRider.add(arm);
+  }
+  npcRider.visible = false;
+  bodyPivot.add(npcRider);
+
   return {
     group,
     bodyPivot,
@@ -2707,6 +2754,7 @@ export function buildVehicleModel(
     lightbarBlue,
     lightbarGlowRed,
     lightbarGlowBlue,
+    npcRider,
   };
 }
 

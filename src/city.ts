@@ -866,6 +866,12 @@ function buildBeachPierAndWheel(
   const gazeboBulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), lampMat);
   gazeboBulb.position.set(startX + southCoralLen - 10, 4.9, southCoralZ);
   pierGroup.add(coralDeck, coralRamp, gazeboBase, gazeboRoof, gazeboBulb);
+  colliders.push({
+    minX: startX + southCoralLen - 15.6,
+    maxX: startX + southCoralLen - 4.4,
+    minZ: southCoralZ - 5.6,
+    maxZ: southCoralZ + 5.6,
+  });
 
   // Fifth Far-North Aerospace Bay Observation Pier at z = -988!
   const northObsZ = -988;
@@ -921,6 +927,8 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
       yaw: rng() * Math.PI * 2,
       variant: Math.floor(rng() * 4),
     });
+    // Solid palm trunk collider so cars and motorcycles cannot drive through palm trees
+    colliders.push({ minX: x - 0.42, maxX: x + 0.42, minZ: z - 0.42, maxZ: z + 0.42 });
   };
 
   const { mesh: skyMesh, uniforms: skyUniforms } = createSunsetSkyDome();
@@ -2329,11 +2337,13 @@ float gtxrPuddleHash(vec2 p) {
           tl.position.set(cx + lx, 0.24, cz + lz);
           tl.rotation.y = isNS ? (lz < 0 ? 0 : Math.PI) : (lx < 0 ? Math.PI / 2 : -Math.PI / 2);
           group.add(tl);
+          colliders.push({ minX: cx + lx - 0.28, maxX: cx + lx + 0.28, minZ: cz + lz - 0.28, maxZ: cz + lz + 0.28 });
         } else if ((isHeroZone || (bx === 17 && Math.abs(bz) <= 9)) && (ci === 1 || (isInner && ci === 2))) {
           const lamp = buildStreetLamp(streetLampBulbMat, lampHaloMat, lampOuterHaloMat);
           lamp.position.set(cx + lx, 0.24, cz + lz);
           lamp.rotation.y = yaw;
           group.add(lamp);
+          colliders.push({ minX: cx + lx - 0.26, maxX: cx + lx + 0.26, minZ: cz + lz - 0.26, maxZ: cz + lz + 0.26 });
           const lpx = cx + lx + Math.sin(yaw) * 1.55;
           const lpz = cz + lz + Math.cos(yaw) * 1.55;
           streetLampPositions.push({ x: lpx, z: lpz });
@@ -2835,6 +2845,7 @@ float gtxrPuddleHash(vec2 p) {
           _s.set(2.4, 24, 2.4);
           _m.compose(new THREE.Vector3(cx + 8.5, 0.24 + 12, cz + 8.5), _q, _s);
           craneMats.push(_m.clone());
+          colliders.push({ minX: cx + 7.2, maxX: cx + 9.8, minZ: cz + 7.2, maxZ: cz + 9.8 });
           _s.set(22, 1.8, 2.2);
           _m.compose(new THREE.Vector3(cx + 2, 0.24 + 23.5, cz + 8.5), _q, _s);
           craneMats.push(_m.clone());
@@ -3448,8 +3459,10 @@ float gtxrPuddleHash(vec2 p) {
     _s.set(0.28, 3.8, 0.28);
     _m.compose(new THREE.Vector3(BEACH_START_X + 3.2, 2.0, pz), _q, _s);
     pergPillarMats.push(_m.clone());
+    colliders.push({ minX: BEACH_START_X + 2.95, maxX: BEACH_START_X + 3.45, minZ: pz - 0.25, maxZ: pz + 0.25 });
     _m.compose(new THREE.Vector3(BEACH_START_X + 7.6, 2.0, pz), _q, _s);
     pergPillarMats.push(_m.clone());
+    colliders.push({ minX: BEACH_START_X + 7.35, maxX: BEACH_START_X + 7.85, minZ: pz - 0.25, maxZ: pz + 0.25 });
     _s.set(5.2, 0.32, 0.42);
     _m.compose(new THREE.Vector3(BEACH_START_X + 5.4, 3.95, pz), _q, _s);
     pergBeamMats.push(_m.clone());
@@ -3465,6 +3478,7 @@ float gtxrPuddleHash(vec2 p) {
     if (Math.abs(cz - PIER_Z) < 28 || Math.abs(cz - 364) < 26 || Math.abs(cz + 364) < 26 || Math.abs(cz - 988) < 26 || Math.abs(cz + 988) < 26) continue;
     const cab = new THREE.Group();
     cab.position.set(BEACH_START_X + 16.5, 0.02, cz);
+    colliders.push({ minX: BEACH_START_X + 14.5, maxX: BEACH_START_X + 18.5, minZ: cz - 2.0, maxZ: cz + 2.0 });
     for (const sx of [-1.8, 1.8]) {
       for (const sz of [-1.8, 1.8]) {
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.7, 6), cabanaPostMat);
@@ -3507,6 +3521,7 @@ float gtxrPuddleHash(vec2 p) {
         promLamp.position.set(BEACH_START_X - 2.2, 0.24, z + 6.5);
         promLamp.rotation.y = Math.PI / 2;
         group.add(promLamp);
+        colliders.push({ minX: BEACH_START_X - 2.46, maxX: BEACH_START_X - 1.94, minZ: z + 6.24, maxZ: z + 6.76 });
         const plx = BEACH_START_X - 0.65;
         const plz = z + 6.5;
         streetLampPositions.push({ x: plx, z: plz });

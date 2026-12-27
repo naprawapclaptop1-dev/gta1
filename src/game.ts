@@ -324,9 +324,9 @@ export class GTAOpenWorldGame extends xb.Script {
   private outOfCombatTimer = 0;
   private armorRegenTimer = 35;
 
-  // Weapon & combat state
-  private currentWeapon: WeaponId = 'pistol';
-  private previousWeapon: WeaponId = 'smg';
+  // Weapon & combat state (always start unarmed; equip via TAB wheel or 1-9 keys!)
+  private currentWeapon: WeaponId = 'unarmed';
+  private previousWeapon: WeaponId = 'pistol';
   private weaponAmmo: Record<WeaponId, number> = {
     unarmed: 0,
     bat: 0,
@@ -354,7 +354,7 @@ export class GTAOpenWorldGame extends xb.Script {
   private driveByRecoil = 0;
   private driveByBrokenCars = new WeakSet<VehicleEntity>();
   private lastDriveByWeapon: 'pistol' | 'smg' | 'grenade' = 'smg';
-  private lastOnFootWeapon: WeaponId = 'pistol';
+  private lastOnFootWeapon: WeaponId = 'unarmed';
   private tabPressedAt = 0;
   private fpPitch = 0;
   private fpRecoil = 0;
@@ -1512,8 +1512,11 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerFoot.leftArm.rotation.z = 0;
     this.playerFoot.rightArm.rotation.z = 0;
     if (this.returnToCarOnSpawn && this.playerCar) {
-      this.playerFoot.group.visible = false;
+      this.playerFoot.group.visible =
+        this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && (isTwoWheelerKind(this.playerCar.config.kind) || this.cameraMode !== 'hood');
     } else {
+      this.currentWeapon = 'unarmed';
+      this.lastOnFootWeapon = 'unarmed';
       this.playerFoot.group.position.copy(this.playerFootPos);
       this.playerFoot.group.visible = true;
     }
@@ -3980,7 +3983,8 @@ export class GTAOpenWorldGame extends xb.Script {
   }
 
   private syncWeaponMeshes() {
-    const showWeapons = this.mode !== 'select';
+    const insideClosedCar = !!this.playerCar && !isTwoWheelerKind(this.playerCar.config.kind);
+    const showWeapons = this.mode !== 'select' && !insideClosedCar;
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) {
         mesh.visible = showWeapons && this.currentWeapon === id;
@@ -5252,7 +5256,10 @@ export class GTAOpenWorldGame extends xb.Script {
     const ridingTwoWheeler = !!this.playerCar && isTwoWheelerKind(this.playerCar.config.kind);
     this.playerFoot.group.visible =
       (!this.playerCar && !this.playerHeli && !isFps) ||
-      (ridingTwoWheeler && this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood');
+      (!!this.playerCar &&
+        this.cameraMode !== 'fps' &&
+        this.cameraMode !== 'cockpit' &&
+        (ridingTwoWheeler || this.cameraMode !== 'hood'));
     if (this.fpWeaponRig) this.fpWeaponRig.visible = isFps;
     if (this.cameraMode === 'fps') {
       this.showBanner('WIDOK 1. OSOBY (FPS) — CELOWANIE I STRZAŁ Z RĘKI', '#26e6ff', 2.4);
@@ -5636,16 +5643,19 @@ export class GTAOpenWorldGame extends xb.Script {
     car.driftGraceTimer = 0;
     car.drifting = false;
     this.playerFoot.group.visible =
-      isHijack || (twoWheeler && this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood');
+      isHijack ||
+      (this.cameraMode !== 'fps' &&
+        this.cameraMode !== 'cockpit' &&
+        (twoWheeler || this.cameraMode !== 'hood'));
     this.lastOnFootWeapon = this.currentWeapon;
-    if (!WEAPON_PRESETS[this.currentWeapon].driveBy) {
+    if (this.currentWeapon !== 'unarmed' && !WEAPON_PRESETS[this.currentWeapon].driveBy) {
       this.currentWeapon = this.lastDriveByWeapon;
       this.reloading = false;
       this.reloadTimer = 0;
-      this.syncWeaponMeshes();
     } else if (this.currentWeapon === 'pistol' || this.currentWeapon === 'smg' || this.currentWeapon === 'grenade') {
       this.lastDriveByWeapon = this.currentWeapon;
     }
+    this.syncWeaponMeshes();
     this.driveByHoldTimer = 0;
     this.audio.unlock();
     this.radio.connect(this.audio.getContext(), this.audio.getMasterGain(), this.audio.getNoiseBuffer());
@@ -6199,7 +6209,10 @@ export class GTAOpenWorldGame extends xb.Script {
     this.fpRecoil = 0;
     this.policeFireCooldown = 0;
     this.weaponAmmo = { unarmed: 0, bat: 0, katana: 0, pistol: 12, smg: 32, shotgun: 8, rifle: 30, rpg: 3, grenade: 6 };
-    this.previousWeapon = 'smg';
+    this.currentWeapon = 'unarmed';
+    this.lastOnFootWeapon = 'unarmed';
+    this.previousWeapon = 'pistol';
+    this.syncWeaponMeshes();
     this.reloading = false;
     this.reloadTimer = 0;
     this.aimHeld = false;
@@ -7555,47 +7568,79 @@ export class GTAOpenWorldGame extends xb.Script {
       !!this.playerCar &&
       !ridingTwoWheelerNow &&
       !this.playerHeli;
-    // Sync visible rider silhouette & lean when driving motorcycles, scooters & e-scooters
-    if (ridingTwoWheelerNow && this.playerCar && this.playerFoot && this.carjackTimer <= 0) {
+    // Sync visible player character seated cleanly on motorcycles/scooters AND inside all cars/buses!
+    if (this.playerCar && this.playerFoot && this.carjackTimer <= 0) {
       const c = this.playerCar;
-      const showRider = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit';
-      this.playerFoot.group.visible = showRider;
-      if (showRider) {
-        const isEsc = c.config.kind === 'escooter';
-        const isScoot = c.config.kind === 'scooter';
-        // Pelvis in buildCharacterModel sits at local y=0.82; align cleanly onto saddle (y=0.75-0.80) or e-scooter deck
-        const seatY = isEsc ? 0.17 : isScoot ? -0.02 : -0.01;
-        const seatBack = isEsc ? -0.06 : isScoot ? -0.28 : -0.24;
-        const leanShift = Math.sin(c.roll) * (isEsc ? 0.12 : 0.08);
-        const sinY = Math.sin(c.yaw);
-        const cosY = Math.cos(c.yaw);
-        this.playerFoot.group.position.set(
-          c.pos.x + sinY * seatBack - cosY * leanShift,
-          c.pos.y + seatY,
-          c.pos.z + cosY * seatBack + sinY * leanShift,
-        );
-        this.playerFoot.group.rotation.order = 'YXZ';
-        this.playerFoot.group.rotation.set(
-          c.pitch * 0.55 + (isEsc ? 0.05 : isScoot ? 0.08 : 0.24),
-          c.yaw,
-          c.roll * 0.92,
-        );
-        if (isEsc) {
-          this.playerFoot.leftLeg.rotation.set(0.06, 0, 0.03);
-          this.playerFoot.rightLeg.rotation.set(-0.10, 0, -0.03);
-          this.playerFoot.leftArm.rotation.set(-0.82, 0, 0.06);
-          this.playerFoot.rightArm.rotation.set(-0.82, 0, -0.06);
-        } else if (isScoot) {
-          this.playerFoot.leftLeg.rotation.set(-1.05, 0, 0.07);
-          this.playerFoot.rightLeg.rotation.set(-1.05, 0, -0.07);
-          this.playerFoot.leftArm.rotation.set(-0.98, 0, 0.10);
-          this.playerFoot.rightArm.rotation.set(-0.98, 0, -0.10);
-        } else {
-          // Sportbike tuck: legs straddling fuel tank/pegs, hands gripping clip-on handlebars
-          this.playerFoot.leftLeg.rotation.set(-0.84, 0, 0.24);
-          this.playerFoot.rightLeg.rotation.set(-0.84, 0, -0.24);
-          this.playerFoot.leftArm.rotation.set(-1.18, 0, 0.14);
-          this.playerFoot.rightArm.rotation.set(-1.18, 0, -0.14);
+      const sinY = Math.sin(c.yaw);
+      const cosY = Math.cos(c.yaw);
+      const steerArmShift = THREE.MathUtils.clamp(c.steerAngle * 0.28, -0.22, 0.22);
+
+      if (ridingTwoWheelerNow) {
+        const showRider = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit';
+        this.playerFoot.group.visible = showRider;
+        if (showRider) {
+          const isEsc = c.config.kind === 'escooter';
+          const isScoot = c.config.kind === 'scooter';
+          // Pelvis in buildCharacterModel sits at local y=0.82; align cleanly onto saddle (y=0.75-0.80) or e-scooter deck
+          const seatY = isEsc ? 0.17 : isScoot ? -0.02 : -0.01;
+          const seatBack = isEsc ? -0.06 : isScoot ? -0.28 : -0.24;
+          const leanShift = Math.sin(c.roll) * (isEsc ? 0.12 : 0.08);
+          this.playerFoot.group.position.set(
+            c.pos.x + sinY * seatBack - cosY * leanShift,
+            c.pos.y + seatY,
+            c.pos.z + cosY * seatBack + sinY * leanShift,
+          );
+          this.playerFoot.group.rotation.order = 'YXZ';
+          this.playerFoot.group.rotation.set(
+            c.pitch * 0.55 + (isEsc ? 0.05 : isScoot ? 0.08 : 0.24),
+            c.yaw,
+            c.roll * 0.92,
+          );
+          if (isEsc) {
+            this.playerFoot.leftLeg.rotation.set(0.06, 0, 0.03);
+            this.playerFoot.rightLeg.rotation.set(-0.10, 0, -0.03);
+            this.playerFoot.leftArm.rotation.set(-0.82 + steerArmShift, 0, 0.06);
+            this.playerFoot.rightArm.rotation.set(-0.82 - steerArmShift, 0, -0.06);
+          } else if (isScoot) {
+            this.playerFoot.leftLeg.rotation.set(-1.05, 0, 0.07);
+            this.playerFoot.rightLeg.rotation.set(-1.05, 0, -0.07);
+            this.playerFoot.leftArm.rotation.set(-0.98 + steerArmShift, 0, 0.10);
+            this.playerFoot.rightArm.rotation.set(-0.98 - steerArmShift, 0, -0.10);
+          } else {
+            // Sportbike tuck: legs straddling fuel tank/pegs, hands gripping clip-on handlebars
+            this.playerFoot.leftLeg.rotation.set(-0.84, 0, 0.24);
+            this.playerFoot.rightLeg.rotation.set(-0.84, 0, -0.24);
+            this.playerFoot.leftArm.rotation.set(-1.18 + steerArmShift, 0, 0.14);
+            this.playerFoot.rightArm.rotation.set(-1.18 - steerArmShift, 0, -0.14);
+          }
+        }
+      } else {
+        // Seated visibly inside the car / SUV / taxi / police / ambulance / bus driver's seat!
+        const showDriver = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
+        this.playerFoot.group.visible = showDriver;
+        if (showDriver) {
+          const kind = c.config.kind;
+          const isBusCar = kind === 'bus';
+          const isSuvCar = kind === 'suv' || kind === 'ambulance';
+          const isSportCar = kind === 'sports';
+          // In car local space, +X = driver right (wait: vehicle faces +Z, so local -X is left-hand driver seat: -0.35!)
+          // World right vector of car facing (sinY, cosY) is (cosY, -sinY), so local X = driverSide maps to (+cosY*driverSide, -sinY*driverSide)
+          const driverSide = isBusCar ? -0.78 : -0.35;
+          const seatFwd = isBusCar ? c.config.length * 0.5 - 1.35 : isSportCar ? -0.06 : isSuvCar ? 0.04 : 0.0;
+          // Player head sits at local y ~ 1.62; position so head & shoulders sit naturally inside the cabin greenhouse
+          const seatY = isBusCar ? 0.56 : isSportCar ? -0.26 : isSuvCar ? -0.06 : -0.16;
+          this.playerFoot.group.position.set(
+            c.pos.x + sinY * seatFwd + cosY * driverSide,
+            c.pos.y + seatY,
+            c.pos.z + cosY * seatFwd - sinY * driverSide,
+          );
+          this.playerFoot.group.rotation.order = 'YXZ';
+          this.playerFoot.group.rotation.set(c.pitch * 0.45 + 0.06, c.yaw, c.roll * 0.85);
+          // Seated car driver posture with hands actively turning the steering wheel
+          this.playerFoot.leftLeg.rotation.set(-1.32, 0, 0.06);
+          this.playerFoot.rightLeg.rotation.set(-1.32, 0, -0.06);
+          this.playerFoot.leftArm.rotation.set(-1.06 + steerArmShift * 1.15, 0, 0.14);
+          this.playerFoot.rightArm.rotation.set(-1.06 - steerArmShift * 1.15, 0, -0.14);
         }
       }
     }
@@ -7760,8 +7805,6 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.carjackTimer <= 0 || (accelerating && t > 0.35)) {
         this.carjackTimer = 0;
         this.playerFoot.group.rotation.x = 0;
-        const twoW = isTwoWheelerKind(this.carjackCar.config.kind);
-        if (!twoW) this.playerFoot.group.visible = false;
         this.carjackCar = null;
       }
     }
