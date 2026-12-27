@@ -20,8 +20,14 @@ export interface LocationInfo {
   streetAccent?: string;
 }
 
-// Named North-South avenues (fixed X, running along Z) matching ROAD_CENTERS (-1248..1248)
+// Named North-South avenues (fixed X, running along Z) matching ROAD_CENTERS (-1560..1560)
 export const AVENUE_NAMES: Record<number, { name: string; shortName: string }> = {
+  [-1560]: { name: 'WEST FRONTIER PKWY', shortName: 'FRONTIER' },
+  [-1508]: { name: 'RED MESA LOOP', shortName: 'RED MESA' },
+  [-1456]: { name: 'SONORA BADLANDS RD', shortName: 'SONORA' },
+  [-1404]: { name: 'DESERT WIND HWY', shortName: 'DESERT HWY' },
+  [-1352]: { name: 'SOLAR HORIZON BLVD', shortName: 'SOLAR BLVD' },
+  [-1300]: { name: 'GOLD CANYON DR', shortName: 'GOLD CANYON' },
   [-1248]: { name: 'WEST INTERSTATE 95', shortName: 'I-95 WEST' },
   [-1196]: { name: 'MOJAVE OUTLOOK BLVD', shortName: 'MOJAVE' },
   [-1144]: { name: 'SOLAR RIDGE FWY', shortName: 'SOLAR FWY' },
@@ -71,10 +77,22 @@ export const AVENUE_NAMES: Record<number, { name: string; shortName: string }> =
   [1144]: { name: 'OCEAN DRIVE', shortName: 'OCEAN DR' },
   [1196]: { name: 'SUNSET BOARDWALK', shortName: 'BOARDWALK' },
   [1248]: { name: 'ATLANTIC CORNICHE', shortName: 'ATLANTIC' },
+  [1300]: { name: 'MARINA VISTA WAY', shortName: 'MARINA V.' },
+  [1352]: { name: 'PALM ISLAND BLVD', shortName: 'PALM ISL.' },
+  [1404]: { name: 'EMERALD SURF DR', shortName: 'SURF DR' },
+  [1456]: { name: 'PELICAN COVE AVE', shortName: 'PELICAN' },
+  [1508]: { name: 'BOARDWALK PROMENADE', shortName: 'BOARDWALK' },
+  [1560]: { name: 'PACIFIC ESPLANADE', shortName: 'ESPLANADE' },
 };
 
-// Named East-West streets (fixed Z, running along X) matching ROAD_CENTERS (-1248..1248)
+// Named East-West streets (fixed Z, running along X) matching ROAD_CENTERS (-1560..1560)
 export const STREET_NAMES: Record<number, { name: string; shortName: string }> = {
+  [-1560]: { name: 'NORTH FRONTIER SKYWAY', shortName: 'N. FRONTIER' },
+  [-1508]: { name: 'TITAN AEROSPACE RD', shortName: 'TITAN RD' },
+  [-1456]: { name: 'VALKYRIE RUNWAY BLVD', shortName: 'VALKYRIE' },
+  [-1404]: { name: 'HIGH RIDGE EXPRESS', shortName: 'HIGH RIDGE' },
+  [-1352]: { name: 'GLACIER PEAK WAY', shortName: 'GLACIER' },
+  [-1300]: { name: 'NORTH INTERSTATE 10', shortName: 'I-10 NORTH' },
   [-1248]: { name: 'NORTH ORBITAL EXPRESS', shortName: 'N. ORBITAL' },
   [-1196]: { name: 'AIRPORT PERIMETER RD', shortName: 'PERIMETER' },
   [-1144]: { name: 'NORTH FREEWAY LOOP', shortName: 'N. FREEWAY' },
@@ -124,6 +142,12 @@ export const STREET_NAMES: Record<number, { name: string; shortName: string }> =
   [1144]: { name: 'SOUTH COAST LOOP', shortName: 'COAST LOOP' },
   [1196]: { name: 'CORAL REEF PKWY', shortName: 'CORAL REEF' },
   [1248]: { name: 'CAPE HORIZON BLVD', shortName: 'HORIZON' },
+  [1300]: { name: 'LAGOON HARBOR WAY', shortName: 'LAGOON' },
+  [1352]: { name: 'SOUTH COVE PKWY', shortName: 'S. COVE' },
+  [1404]: { name: 'TROPIC BAY ST', shortName: 'TROPIC BAY' },
+  [1456]: { name: 'ANCHOR POINT RD', shortName: 'ANCHOR' },
+  [1508]: { name: 'SOUTH INTERSTATE 10', shortName: 'I-10 SOUTH' },
+  [1560]: { name: 'SUNSET CAPE CORNICHE', shortName: 'SUNSET CAPE' },
 };
 
 export const ALL_ROAD_LABELS: RoadLabel[] = [
@@ -168,14 +192,21 @@ function nearestRoadIndex(v: number): number {
 }
 
 export function getDistrictName(x: number, z: number): string {
-  if (x > BEACH_START_X + 10) return 'PLAŻA / MOLO';
-  if (x > BEACH_START_X - 96) return 'OCEAN DRIVE (ART DECO)';
+  if (x > BEACH_START_X + 10) return 'PLAŻA / PROMENADA MORSKA';
+  if (x > BEACH_START_X - 110) return 'OCEAN DRIVE (ART DECO)';
   const bx = Math.floor(x / CELL_STRIDE);
   const bz = Math.floor(z / CELL_STRIDE);
+  if (bx >= 20 && bz >= 14) return 'CORAL LAGOON MARINA';
+  if (bx >= 20 && bz <= -16) return 'AEROSPACE SKYPORT';
+  if (bx <= -21 && bz <= -14) return 'SOLAR BADLANDS';
+  if (bx <= -21 && bz >= 14) return 'EMERALD CANYON ESTATES';
   if (bx >= 14 && bz >= 10) return 'GRAND MARINA';
   if (bx <= -16 && bz <= -10) return 'PUSTYNNE KANIONY';
   if (bx <= -15 && bz >= 10) return 'ZIELONE DOLINY';
   if (bx >= 12 && bz <= -12) return 'SKYPORT LOGISTYKA';
+  if (bx >= 6 && bx <= 13 && bz >= 1 && bz <= 9) return 'SUNSET ARTS DISTRICT';
+  if (bx >= -10 && bx <= -5 && bz >= -10 && bz <= -3) return 'NEO-BRUTALIST QUARTER';
+  if (bx >= -10 && bx <= -4 && bz >= 4 && bz <= 10) return 'OLD TOWN COURTYARDS';
   if (bx <= -11 || (bz <= -11 && bx < 2)) return 'WZGÓRZA VINEWOOD';
   if (bx >= 4 && bz <= -4) return 'PORT PRZEMYSŁOWY';
   if (bx >= 2 && bx <= 7 && bz >= -3 && bz <= 0) return 'CHINATOWN / LITTLE TOKYO';
@@ -194,6 +225,8 @@ const STREET_STYLES: Array<{ label: string; accent: string }> = [
   { label: 'ALEJA ART DECO • 60 KM/H', accent: '#fbbf24' },
   { label: 'BULWAR MIAMI • 65 KM/H', accent: '#ff5ec4' },
   { label: 'SZLAK KANIONU • 100 KM/H', accent: '#fb923c' },
+  { label: 'PROMENADA ARTS • 45 KM/H', accent: '#a855f7' },
+  { label: 'KORYTARZ TRAMWAJOWY • 60 KM/H', accent: '#38bdf8' },
 ];
 
 export function getStreetTheme(coord: number, axis: 'x' | 'z'): { label: string; accent: string; index: number } {

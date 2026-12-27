@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { CityLayout } from './city';
 
-const MAX_BLDG_SHAFTS = 44;
-const MAX_PALM_SHAFTS = 40;
-const DUST_COUNT = 260;
+const MAX_BLDG_SHAFTS = 64;
+const MAX_PALM_SHAFTS = 56;
+const DUST_COUNT = 380;
 
 // Reusable module-scope math helpers (zero per-frame GC)
 const _up = new THREE.Vector3(0, 1, 0);
@@ -14,12 +14,12 @@ const _scale = new THREE.Vector3();
 const _mat4 = new THREE.Matrix4();
 const _topColor = new THREE.Color();
 const _botColor = new THREE.Color();
-const _colGoldenTop = new THREE.Color(0xffd284);
-const _colGoldenBot = new THREE.Color(0xff8e6c);
+const _colGoldenTop = new THREE.Color(0xffcf6e);
+const _colGoldenBot = new THREE.Color(0xff5a8a);
 const _colDayTop = new THREE.Color(0xfff4de);
 const _colDayBot = new THREE.Color(0xd6e8ff);
-const _colDuskTop = new THREE.Color(0xff9f68);
-const _colDuskBot = new THREE.Color(0xd65e88);
+const _colDuskTop = new THREE.Color(0xff8c5a);
+const _colDuskBot = new THREE.Color(0xc83e9e);
 const _colFogMix = new THREE.Color(0xd6cfc8);
 
 /**
@@ -417,11 +417,11 @@ export class VolumetricAtmosphere {
     const goldenPeak = Math.exp(-Math.pow((sunDir.y - 0.16) / 0.24, 2));
 
     const bldgIntensity =
-      elevMask * nightFade * rainFade * fogScatterBoost * (0.025 + goldenPeak * 0.056);
+      elevMask * nightFade * rainFade * fogScatterBoost * (0.064 + goldenPeak * 0.145);
     const palmIntensity =
-      elevMask * nightFade * rainFade * fogScatterBoost * (0.029 + goldenPeak * 0.068);
+      elevMask * nightFade * rainFade * fogScatterBoost * (0.072 + goldenPeak * 0.165);
     const dustIntensity =
-      elevMask * nightFade * rainFade * (0.16 + goldenPeak * 0.34);
+      elevMask * nightFade * rainFade * (0.28 + goldenPeak * 0.56);
 
     const visible = bldgIntensity > 0.002;
     this.group.visible = visible;
@@ -480,9 +480,9 @@ export class VolumetricAtmosphere {
       for (let i = 0; i < count; i++) {
         const a = this.activeBldgAnchors[i];
         // Ray length along slope so shaft hits street level smoothly
-        const length = Math.min(138, a.topY / _rayDir.y);
+        const length = Math.min(185, a.topY / _rayDir.y);
         _pos.set(a.x, a.topY, a.z);
-        _scale.set(a.width, length, a.width);
+        _scale.set(a.width * 1.18, length, a.width * 1.18);
         _mat4.compose(_pos, _quat, _scale);
         this.bldgMesh.setMatrixAt(i, _mat4);
       }
@@ -496,8 +496,8 @@ export class VolumetricAtmosphere {
       for (let i = 0; i < count; i++) {
         const p = this.activePalmAnchors[i];
         const crownY = p.y + p.scale * 9.0;
-        const length = Math.min(34, (crownY + 1.0) / _rayDir.y);
-        const w = 3.2 * p.scale;
+        const length = Math.min(46, (crownY + 1.0) / _rayDir.y);
+        const w = 3.8 * p.scale;
         _pos.set(p.x, crownY, p.z);
         _scale.set(w, length, w);
         _mat4.compose(_pos, _quat, _scale);

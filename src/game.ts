@@ -1979,6 +1979,7 @@ export class GTAOpenWorldGame extends xb.Script {
       lightbarBlue: built.lightbarBlue,
       lightbarGlowRed: built.lightbarGlowRed,
       lightbarGlowBlue: built.lightbarGlowBlue,
+      npcRider: built.npcRider,
       pos: new THREE.Vector3(x, 0, z),
       yaw,
       vx: 0,
@@ -2010,6 +2011,9 @@ export class GTAOpenWorldGame extends xb.Script {
       lastTurnKey: '',
       braking: false,
     };
+    if (v.npcRider) {
+      v.npcRider.visible = !isParked && !isPlayer;
+    }
     this.vehicles.push(v);
     return v;
   }
@@ -5371,10 +5375,10 @@ export class GTAOpenWorldGame extends xb.Script {
       this.playerFoot.group.visible = true;
       this.playerFoot.group.position.copy(this.playerFootPos);
       this.playerFoot.group.rotation.set(0, this.playerFootYaw, 0);
-      this.playerFoot.leftLeg.rotation.x = 0;
-      this.playerFoot.rightLeg.rotation.x = 0;
-      this.playerFoot.leftArm.rotation.x = 0;
-      this.playerFoot.rightArm.rotation.x = 0;
+      this.playerFoot.leftLeg.rotation.set(0, 0, 0);
+      this.playerFoot.rightLeg.rotation.set(0, 0, 0);
+      this.playerFoot.leftArm.rotation.set(0, 0, 0);
+      this.playerFoot.rightArm.rotation.set(0, 0, 0);
       this.audio.playCarDoor();
       return;
     }
@@ -6395,6 +6399,187 @@ export class GTAOpenWorldGame extends xb.Script {
     return { x, z, hit, nx, nz };
   }
 
+  private getVehicleMass(kind: VehicleKind): number {
+    switch (kind) {
+      case 'escooter': return 0.28;
+      case 'scooter': return 0.45;
+      case 'motorcycle': return 0.72;
+      case 'sports': return 1.45;
+      case 'taxi': return 1.55;
+      case 'muscle': return 1.65;
+      case 'police': return 1.75;
+      case 'suv': return 2.35;
+      case 'ambulance': return 2.55;
+      case 'bus': return 6.8;
+      default: return 1.5;
+    }
+  }
+
+  /**
+   * Multi-point spine collision against city buildings & highway piers so long vehicles
+   * (cars, SUVs, 11.4m buses) and fast motorcycles never clip nose/tail into walls.
+   */
+  private resolveVehicleBuildingCollision(
+    x: number,
+    z: number,
+    yaw: number,
+    halfW: number,
+    halfL: number,
+  ): { x: number; z: number; hit: boolean; nx: number; nz: number } {
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const r = Math.max(0.42, halfW * 0.94);
+    const spine = Math.max(0, halfL - r * 0.85);
+    const sampleCount = halfL > 3.6 ? 5 : spine > 0.15 ? 3 : 1;
+
+    let curX = x;
+    let curZ = z;
+    let anyHit = false;
+    let sumNx = 0;
+    let sumNz = 0;
+
+    for (let pass = 0; pass < 2; pass++) {
+      let passHit = false;
+      for (let s = 0; s < sampleCount; s++) {
+        const frac = sampleCount === 1 ? 0 : (s / (sampleCount - 1)) * 2 - 1;
+        const off = frac * spine;
+        const sx = curX + fx * off;
+        const sz = curZ + fz * off;
+        const res = this.resolveBuildingCollision(sx, sz, r);
+        if (res.hit) {
+          curX += res.x - sx;
+          curZ += res.z - sz;
+          sumNx += res.nx;
+          sumNz += res.nz;
+          anyHit = true;
+          passHit = true;
+        }
+      }
+      if (!passHit) break;
+    }
+
+    const nLen = Math.hypot(sumNx, sumNz);
+    return {
+      x: curX,
+      z: curZ,
+      hit: anyHit,
+      nx: nLen > 1e-4 ? sumNx / nLen : 0,
+      nz: nLen > 1e-4 ? sumNz / nLen : 0,
+    };
+  }
+
+  /**
+   * Exact 2D Oriented Bounding Box (OBB) SAT intersection test in the XZ plane.
+   * Returns minimum translation vector (nx, nz) pointing from A toward B, and penetration depth.
+   */
+  private testObbVsObb(
+    ax: number,
+    az: number,
+    aYaw: number,
+    aHW: number,
+    aHL: number,
+    bx: number,
+    bz: number,
+    bYaw: number,
+    bHW: number,
+    bHL: number,
+  ): { hit: boolean; nx: number; nz: number; pen: number } | null {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const maxR = Math.hypot(aHW, aHL) + Math.hypot(bHW, bHL);
+    if (dx * dx + dz * dz >= maxR * maxR) return null;
+
+    const aFx = Math.sin(aYaw);
+    const aFz = Math.cos(aYaw);
+    const aRx = aFz;
+    const aRz = -aFx;
+
+    const bFx = Math.sin(bYaw);
+    const bFz = Math.cos(bYaw);
+    const bRx = bFz;
+    const bRz = -bFx;
+
+    let minPen = 1e9;
+    let bestNx = 1;
+    let bestNz = 0;
+
+    // Test all 4 separating axes (A right, A forward, B right, B forward)
+    for (let k = 0; k < 4; k++) {
+      const ux = k === 0 ? aRx : k === 1 ? aFx : k === 2 ? bRx : bFx;
+      const uz = k === 0 ? aRz : k === 1 ? aFz : k === 2 ? bRz : bFz;
+
+      const projA = Math.abs(ux * aRx + uz * aRz) * aHW + Math.abs(ux * aFx + uz * aFz) * aHL;
+      const projB = Math.abs(ux * bRx + uz * bRz) * bHW + Math.abs(ux * bFx + uz * bFz) * bHL;
+      const dist = dx * ux + dz * uz;
+      const pen = projA + projB - Math.abs(dist);
+      if (pen <= 0) return null;
+      if (pen < minPen) {
+        minPen = pen;
+        const sign = dist < 0 ? -1 : 1;
+        bestNx = ux * sign;
+        bestNz = uz * sign;
+      }
+    }
+
+    return { hit: true, nx: bestNx, nz: bestNz, pen: minPen };
+  }
+
+  /**
+   * Exact circle vs 2D OBB test in XZ plane. Returns push-out normal (nx, nz) from box toward circle.
+   */
+  private testObbVsCircle(
+    cx: number,
+    cz: number,
+    r: number,
+    bx: number,
+    bz: number,
+    bYaw: number,
+    bHW: number,
+    bHL: number,
+  ): { hit: boolean; nx: number; nz: number; pen: number } | null {
+    const dx = cx - bx;
+    const dz = cz - bz;
+    const maxR = Math.hypot(bHW, bHL) + r;
+    if (dx * dx + dz * dz >= maxR * maxR) return null;
+
+    const fx = Math.sin(bYaw);
+    const fz = Math.cos(bYaw);
+    const rx = fz;
+    const rz = -fx;
+
+    const localR = dx * rx + dz * rz;
+    const localF = dx * fx + dz * fz;
+    const clampedR = Math.max(-bHW, Math.min(bHW, localR));
+    const clampedF = Math.max(-bHL, Math.min(bHL, localF));
+
+    const diffR = localR - clampedR;
+    const diffF = localF - clampedF;
+    const dSq = diffR * diffR + diffF * diffF;
+    if (dSq >= r * r) return null;
+
+    if (dSq > 1e-6) {
+      const d = Math.sqrt(dSq);
+      const lnx = diffR / d;
+      const lnz = diffF / d;
+      return {
+        hit: true,
+        nx: lnx * rx + lnz * fx,
+        nz: lnx * rz + lnz * fz,
+        pen: r - d,
+      };
+    }
+
+    // Circle center is inside OBB: push out through nearest face
+    const penR = bHW - Math.abs(localR);
+    const penF = bHL - Math.abs(localF);
+    if (penR < penF) {
+      const s = localR >= 0 ? 1 : -1;
+      return { hit: true, nx: rx * s, nz: rz * s, pen: penR + r };
+    }
+    const s = localF >= 0 ? 1 : -1;
+    return { hit: true, nx: fx * s, nz: fz * s, pen: penF + r };
+  }
+
   private hasLineOfSight(x1: number, z1: number, x2: number, z2: number): boolean {
     const dx = x2 - x1;
     const dz = z2 - z1;
@@ -6921,6 +7106,7 @@ export class GTAOpenWorldGame extends xb.Script {
     } else if (this.mode === 'select') {
       // Animate ambient civilian traffic & walking pedestrians in the background while customizing character
       this.updateTrafficAndPolice(dt, nsSignal, ewSignal);
+      this.updateVehicleVsVehicleCollisions();
       this.updatePedestrians(dt, nsSignal, ewSignal);
     }
     const heliSearchPos =
@@ -6983,6 +7169,9 @@ export class GTAOpenWorldGame extends xb.Script {
       v.mesh.rotation.y = v.yaw;
       v.bodyPivot.rotation.z = v.roll;
       v.bodyPivot.rotation.x = v.pitch;
+      if (v.npcRider) {
+        v.npcRider.visible = !v.isParked && !v.isPlayer && v.health > 0;
+      }
 
       if (v.headlightPools) {
         for (const hp of v.headlightPools) {
@@ -7367,28 +7556,47 @@ export class GTAOpenWorldGame extends xb.Script {
       !ridingTwoWheelerNow &&
       !this.playerHeli;
     // Sync visible rider silhouette & lean when driving motorcycles, scooters & e-scooters
-    if (ridingTwoWheelerNow && this.playerCar && this.playerFoot) {
+    if (ridingTwoWheelerNow && this.playerCar && this.playerFoot && this.carjackTimer <= 0) {
       const c = this.playerCar;
-      const showRider = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
+      const showRider = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit';
       this.playerFoot.group.visible = showRider;
       if (showRider) {
         const isEsc = c.config.kind === 'escooter';
         const isScoot = c.config.kind === 'scooter';
-        const seatY = isEsc ? 0.17 : isScoot ? 0.30 : 0.28;
-        const seatBack = isEsc ? -0.10 : isScoot ? -0.26 : -0.18;
+        // Pelvis in buildCharacterModel sits at local y=0.82; align cleanly onto saddle (y=0.75-0.80) or e-scooter deck
+        const seatY = isEsc ? 0.17 : isScoot ? -0.02 : -0.01;
+        const seatBack = isEsc ? -0.06 : isScoot ? -0.28 : -0.24;
+        const leanShift = Math.sin(c.roll) * (isEsc ? 0.12 : 0.08);
         const sinY = Math.sin(c.yaw);
         const cosY = Math.cos(c.yaw);
         this.playerFoot.group.position.set(
-          c.pos.x + sinY * seatBack,
+          c.pos.x + sinY * seatBack - cosY * leanShift,
           c.pos.y + seatY,
-          c.pos.z + cosY * seatBack,
+          c.pos.z + cosY * seatBack + sinY * leanShift,
         );
         this.playerFoot.group.rotation.order = 'YXZ';
-        this.playerFoot.group.rotation.set(c.pitch * 0.5, c.yaw, c.roll * 0.88);
-        this.playerFoot.leftLeg.rotation.x = isEsc ? 0.08 : -0.58;
-        this.playerFoot.rightLeg.rotation.x = isEsc ? -0.12 : -0.58;
-        this.playerFoot.leftArm.rotation.x = isEsc ? -0.78 : -1.05;
-        this.playerFoot.rightArm.rotation.x = isEsc ? -0.78 : -1.05;
+        this.playerFoot.group.rotation.set(
+          c.pitch * 0.55 + (isEsc ? 0.05 : isScoot ? 0.08 : 0.24),
+          c.yaw,
+          c.roll * 0.92,
+        );
+        if (isEsc) {
+          this.playerFoot.leftLeg.rotation.set(0.06, 0, 0.03);
+          this.playerFoot.rightLeg.rotation.set(-0.10, 0, -0.03);
+          this.playerFoot.leftArm.rotation.set(-0.82, 0, 0.06);
+          this.playerFoot.rightArm.rotation.set(-0.82, 0, -0.06);
+        } else if (isScoot) {
+          this.playerFoot.leftLeg.rotation.set(-1.05, 0, 0.07);
+          this.playerFoot.rightLeg.rotation.set(-1.05, 0, -0.07);
+          this.playerFoot.leftArm.rotation.set(-0.98, 0, 0.10);
+          this.playerFoot.rightArm.rotation.set(-0.98, 0, -0.10);
+        } else {
+          // Sportbike tuck: legs straddling fuel tank/pegs, hands gripping clip-on handlebars
+          this.playerFoot.leftLeg.rotation.set(-0.84, 0, 0.24);
+          this.playerFoot.rightLeg.rotation.set(-0.84, 0, -0.24);
+          this.playerFoot.leftArm.rotation.set(-1.18, 0, 0.14);
+          this.playerFoot.rightArm.rotation.set(-1.18, 0, -0.14);
+        }
       }
     }
     for (const v of this.vehicles) {
@@ -8305,7 +8513,7 @@ export class GTAOpenWorldGame extends xb.Script {
             : '',
       vehicleHealth: this.playerCar ? this.playerCar.health : 100,
       prompt: activeTransitSnap
-        ? `[E] WYSIĄDŹ  •  [W/S] PRĘDKOŚĆ  •  [H] SYGNAŁ`
+        ? `[E] WYSIĄDŹ  •  [C] WNĘTRZE / KAMERA  •  [W/S] PRĘDKOŚĆ  •  [H] SYGNAŁ`
         : nearTransit
           ? nearTransit.label
           : nearAmmu
@@ -9082,37 +9290,151 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     }
 
-    // Integrate position and resolve building collisions
-    const nextX = car.pos.x + car.vx * dt;
-    const nextZ = car.pos.z + car.vz * dt;
-    const col = this.resolveBuildingCollision(nextX, nextZ, car.config.width * 0.62);
-    car.pos.x = col.x;
-    car.pos.z = col.z;
+    // Substepped position integration + multi-point vehicle building/pier collision (prevents high-speed tunneling!)
+    const stepDist = Math.hypot(car.vx * dt, car.vz * dt);
+    const subSteps = Math.max(1, Math.min(6, Math.ceil(stepDist / 0.72)));
+    const subDt = dt / subSteps;
+    const halfW = car.config.width * 0.5;
+    const halfL = car.config.length * 0.5;
+    let wallHit = false;
+    let wallNx = 0;
+    let wallNz = 0;
+    let worstVn = 0;
+    let hitPosX = car.pos.x;
+    let hitPosZ = car.pos.z;
 
-    if (col.hit) {
-      const vn = car.vx * col.nx + car.vz * col.nz;
-      if (vn < -2.2) {
-        const impact = Math.min(1, -vn / 24);
-        this.audio.playCrash(impact);
-        this.cameraShake = Math.max(this.cameraShake, impact * 0.55);
-        this.spawnSparks(col.x - col.nx * 1.0, 0.65, col.z - col.nz * 1.0, 8);
-        if (vn < -6.5) {
-          car.driftPoints = 0;
-          car.driftMultiplier = 1;
-          car.driftGraceTimer = 0;
-          car.drifting = false;
+    const nearVehs: VehicleEntity[] = [];
+    if (subSteps > 1) {
+      const searchR = stepDist + 14;
+      const searchRSq = searchR * searchR;
+      for (let vi = 0; vi < this.vehicles.length; vi++) {
+        const ov = this.vehicles[vi];
+        if (ov === car || Math.abs(ov.pos.y - car.pos.y) > 2.5) continue;
+        const ddx = ov.pos.x - car.pos.x;
+        const ddz = ov.pos.z - car.pos.z;
+        if (ddx * ddx + ddz * ddz < searchRSq) nearVehs.push(ov);
+      }
+    }
+    const subTrams = subSteps > 1 && this.transit ? this.transit.getStreetTramColliders() : [];
+    const carMass = this.getVehicleMass(car.config.kind);
+    let subCrashDone = false;
+
+    for (let st = 0; st < subSteps; st++) {
+      const tryX = car.pos.x + car.vx * subDt;
+      const tryZ = car.pos.z + car.vz * subDt;
+      const col = this.resolveVehicleBuildingCollision(tryX, tryZ, car.yaw, halfW, halfL);
+      car.pos.x = col.x;
+      car.pos.z = col.z;
+      if (col.hit) {
+        wallHit = true;
+        wallNx = col.nx;
+        wallNz = col.nz;
+        hitPosX = col.x;
+        hitPosZ = col.z;
+        const vn = car.vx * col.nx + car.vz * col.nz;
+        if (vn < worstVn) worstVn = vn;
+        if (vn < 0) {
+          // Always cancel inward velocity (clean wall slide on graze, solid bounce on hard impact)
+          const bounce = vn < -2.2 ? 1.38 : 1.02;
+          car.vx -= col.nx * vn * bounce;
+          car.vz -= col.nz * vn * bounce;
+          car.speed = car.vx * nfx + car.vz * nfz;
         }
-        if (impact > 0.24) {
-          this.applyChassisDeformation(car, col.x - col.nx * 0.9, col.z - col.nz * 0.9, impact);
+      }
+
+      // Anti-tunneling substep OBB check against nearby vehicles & street trams at high speed
+      for (let ni = 0; ni < nearVehs.length; ni++) {
+        const ov = nearVehs[ni];
+        const hit = this.testObbVsObb(
+          car.pos.x,
+          car.pos.z,
+          car.yaw,
+          halfW,
+          halfL,
+          ov.pos.x,
+          ov.pos.z,
+          ov.yaw,
+          ov.config.width * 0.5,
+          ov.config.length * 0.5,
+        );
+        if (!hit) continue;
+        const oMass = this.getVehicleMass(ov.config.kind) * (ov.isParked ? 1.25 : 1.0);
+        const invA = 1 / carMass;
+        const invB = 1 / oMass;
+        const invSum = invA + invB;
+        const push = hit.pen + 0.02;
+        car.pos.x -= hit.nx * push * (invA / invSum);
+        car.pos.z -= hit.nz * push * (invA / invSum);
+        ov.pos.x += hit.nx * push * (invB / invSum);
+        ov.pos.z += hit.nz * push * (invB / invSum);
+        const relN = (ov.vx - car.vx) * hit.nx + (ov.vz - car.vz) * hit.nz;
+        if (relN < 0) {
+          const j = (-1.28 * relN) / invSum;
+          car.vx -= hit.nx * j * invA;
+          car.vz -= hit.nz * j * invA;
+          ov.vx += hit.nx * j * invB;
+          ov.vz += hit.nz * j * invB;
+          car.speed = car.vx * nfx + car.vz * nfz;
+          ov.speed = ov.vx * Math.sin(ov.yaw) + ov.vz * Math.cos(ov.yaw);
+          if (!subCrashDone && -relN > 2.8) {
+            subCrashDone = true;
+            const impact = Math.min(1, -relN / 20);
+            const midX = (car.pos.x + ov.pos.x) * 0.5;
+            const midZ = (car.pos.z + ov.pos.z) * 0.5;
+            this.audio.playCrash(impact);
+            this.cameraShake = Math.max(this.cameraShake, impact * 0.62);
+            this.spawnSparks(midX, 0.8, midZ, 14);
+            this.applyChassisDeformation(car, midX, midZ, impact * 0.9);
+            this.applyChassisDeformation(ov, midX, midZ, impact * 0.9);
+            car.health = Math.max(12, car.health - impact * 7);
+            ov.health = Math.max(8, ov.health - impact * 10);
+          }
         }
-        if (impact > 0.35) {
-          const armorMult = this.gangs ? this.gangs.getActivePerks().vehicleDmgMult : 1.0;
-          this.applyDamage(impact * 12);
-          car.health = Math.max(15, car.health - impact * 10 * armorMult);
+      }
+
+      for (let ti = 0; ti < subTrams.length; ti++) {
+        const tr = subTrams[ti];
+        if (Math.abs(car.pos.y - tr.y) > 2.8) continue;
+        const hit = this.testObbVsObb(car.pos.x, car.pos.z, car.yaw, halfW, halfL, tr.x, tr.z, tr.yaw, tr.halfW, tr.halfL);
+        if (!hit) continue;
+        car.pos.x -= hit.nx * (hit.pen + 0.04);
+        car.pos.z -= hit.nz * (hit.pen + 0.04);
+        const relN = (tr.vx - car.vx) * hit.nx + (tr.vz - car.vz) * hit.nz;
+        if (relN < 0) {
+          car.vx += hit.nx * relN * 1.32;
+          car.vz += hit.nz * relN * 1.32;
+          car.speed = car.vx * nfx + car.vz * nfz;
+          if (!subCrashDone && -relN > 2.4) {
+            subCrashDone = true;
+            const impact = Math.min(1, -relN / 18);
+            this.audio.playCrash(Math.max(0.4, impact));
+            this.cameraShake = Math.max(this.cameraShake, impact * 0.72);
+            this.spawnSparks(car.pos.x + hit.nx * halfW, 0.9, car.pos.z + hit.nz * halfW, 16);
+            this.applyChassisDeformation(car, car.pos.x + hit.nx * halfW, car.pos.z + hit.nz * halfW, impact);
+            car.health = Math.max(10, car.health - impact * 14);
+          }
         }
-        car.vx -= col.nx * vn * 1.45;
-        car.vz -= col.nz * vn * 1.45;
-        car.speed *= -0.25;
+      }
+    }
+
+    if (wallHit && worstVn < -2.2) {
+      const impact = Math.min(1, -worstVn / 24);
+      this.audio.playCrash(impact);
+      this.cameraShake = Math.max(this.cameraShake, impact * 0.55);
+      this.spawnSparks(hitPosX - wallNx * Math.max(0.7, halfW), 0.65, hitPosZ - wallNz * Math.max(0.7, halfW), 10);
+      if (worstVn < -6.5) {
+        car.driftPoints = 0;
+        car.driftMultiplier = 1;
+        car.driftGraceTimer = 0;
+        car.drifting = false;
+      }
+      if (impact > 0.24) {
+        this.applyChassisDeformation(car, hitPosX - wallNx * 0.9, hitPosZ - wallNz * 0.9, impact);
+      }
+      if (impact > 0.35) {
+        const armorMult = this.gangs ? this.gangs.getActivePerks().vehicleDmgMult : 1.0;
+        this.applyDamage(impact * 12);
+        car.health = Math.max(15, car.health - impact * 10 * armorMult);
       }
     }
 
@@ -9749,6 +10071,71 @@ export class GTAOpenWorldGame extends xb.Script {
       this.playerWalkPhase = 0;
     }
 
+    // Solid on-foot collision against all nearby vehicles, street trams & grounded helicopters (never phase through!)
+    if (padY === null) {
+      const footR = 0.44;
+      for (let vi = 0; vi < this.vehicles.length; vi++) {
+        const v = this.vehicles[vi];
+        if (Math.abs(v.pos.y - this.playerFootPos.y) > 2.2) continue;
+        const hit = this.testObbVsCircle(
+          this.playerFootPos.x,
+          this.playerFootPos.z,
+          footR,
+          v.pos.x,
+          v.pos.z,
+          v.yaw,
+          v.config.width * 0.5 + 0.06,
+          v.config.length * 0.5 + 0.06,
+        );
+        if (hit) {
+          this.playerFootPos.x += hit.nx * hit.pen;
+          this.playerFootPos.z += hit.nz * hit.pen;
+          const vSpd = Math.abs(v.speed);
+          if (vSpd > 5.2 && !v.isParked) {
+            const push = Math.min(1.8, vSpd * 0.085);
+            this.playerFootPos.x += hit.nx * push;
+            this.playerFootPos.z += hit.nz * push;
+            this.cameraShake = Math.max(this.cameraShake, Math.min(0.65, vSpd * 0.032));
+            this.audio.playCrash(Math.min(0.65, vSpd * 0.035));
+            this.applyDamage(Math.min(14, vSpd * 0.55));
+          }
+        }
+      }
+      const trams = this.transit?.getStreetTramColliders();
+      if (trams) {
+        for (let ti = 0; ti < trams.length; ti++) {
+          const tr = trams[ti];
+          if (Math.abs(tr.y - this.playerFootPos.y) > 2.8) continue;
+          const hit = this.testObbVsCircle(
+            this.playerFootPos.x,
+            this.playerFootPos.z,
+            footR,
+            tr.x,
+            tr.z,
+            tr.yaw,
+            tr.halfW + 0.08,
+            tr.halfL + 0.08,
+          );
+          if (hit) {
+            this.playerFootPos.x += hit.nx * hit.pen;
+            this.playerFootPos.z += hit.nz * hit.pen;
+            const tSpd = Math.abs(tr.speed);
+            if (tSpd > 3.5) {
+              this.playerFootPos.x += hit.nx * Math.min(2.2, tSpd * 0.12);
+              this.playerFootPos.z += hit.nz * Math.min(2.2, tSpd * 0.12);
+              this.cameraShake = Math.max(this.cameraShake, 0.72);
+              this.audio.playCrash(0.7);
+              this.applyDamage(Math.min(20, tSpd * 0.8));
+            }
+          }
+        }
+      }
+      // Keep final pushed foot position outside buildings too
+      const clampWall = this.resolveBuildingCollision(this.playerFootPos.x, this.playerFootPos.z, 0.45);
+      this.playerFootPos.x = clampWall.x;
+      this.playerFootPos.z = clampWall.z;
+    }
+
     // Smoothly step up onto raised concrete sidewalks (y = 0.24) or stay flush on rooftop pad
     this.playerFootPos.y = THREE.MathUtils.damp(this.playerFootPos.y, groundY, 14, dt);
 
@@ -9835,9 +10222,23 @@ export class GTAOpenWorldGame extends xb.Script {
           v.vx *= damp;
           v.vz *= damp;
           v.speed *= damp;
-          const col = this.resolveBuildingCollision(v.pos.x + v.vx * dt, v.pos.z + v.vz * dt, v.config.width * 0.6);
+          const col = this.resolveVehicleBuildingCollision(
+            v.pos.x + v.vx * dt,
+            v.pos.z + v.vz * dt,
+            v.yaw,
+            v.config.width * 0.5,
+            v.config.length * 0.5,
+          );
           v.pos.x = col.x;
           v.pos.z = col.z;
+          if (col.hit) {
+            const vn = v.vx * col.nx + v.vz * col.nz;
+            if (vn < 0) {
+              v.vx -= col.nx * vn * 1.25;
+              v.vz -= col.nz * vn * 1.25;
+              v.speed = v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw);
+            }
+          }
           for (const w of v.wheels) w.rotation.x += (v.speed / 0.38) * dt;
         } else {
           v.vx = 0;
@@ -10027,11 +10428,19 @@ export class GTAOpenWorldGame extends xb.Script {
 
         v.vx = Math.sin(v.yaw) * v.speed;
         v.vz = Math.cos(v.yaw) * v.speed;
-        const col = this.resolveBuildingCollision(v.pos.x + v.vx * dt, v.pos.z + v.vz * dt, v.config.width * 0.6);
+        const col = this.resolveVehicleBuildingCollision(
+          v.pos.x + v.vx * dt,
+          v.pos.z + v.vz * dt,
+          v.yaw,
+          v.config.width * 0.5,
+          v.config.length * 0.5,
+        );
         v.pos.x = col.x;
         v.pos.z = col.z;
         if (col.hit) {
           v.speed *= -0.3;
+          v.vx = Math.sin(v.yaw) * v.speed;
+          v.vz = Math.cos(v.yaw) * v.speed;
           v.avoidDir = Math.random() > 0.5 ? 1 : -1;
           v.avoidTimer = 0.65;
           v.stuckTimer += 0.35;
@@ -10251,21 +10660,43 @@ export class GTAOpenWorldGame extends xb.Script {
         const nearForAi = distSqToP < 155 * 155;
         let blockedByStationary = false;
         if (nearForAi) {
+          const myHalfL = v.config.length * 0.5;
+          const myHalfW = v.config.width * 0.5;
           for (const other of this.vehicles) {
             if (other === v) continue;
             const odx = other.pos.x - v.pos.x;
-            if (odx > 16 || odx < -16) continue;
+            if (odx > 18 || odx < -18) continue;
             const odz = other.pos.z - v.pos.z;
-            if (odz > 16 || odz < -16) continue;
+            if (odz > 18 || odz < -18) continue;
             const fwd = odx * fx + odz * fz;
-            if (fwd > 0 && fwd < 14.5) {
+            const minGap = myHalfL + other.config.length * 0.5 + 1.8;
+            if (fwd > 0 && fwd < minGap + 11.5) {
               const lat = Math.abs(-odx * fz + odz * fx);
-              if (lat < (isPanicked ? 2.1 : 2.55)) {
-                const gapSpeed = fwd < 5.2 ? 0 : Math.max(0, desiredSpeed * ((fwd - 5.2) / 9.3));
+              const latBound = myHalfW + other.config.width * 0.5 + (isPanicked ? 0.35 : 0.72);
+              if (lat < latBound) {
+                const gapSpeed = fwd < minGap ? 0 : Math.max(0, desiredSpeed * ((fwd - minGap) / 11.5));
                 if (gapSpeed < desiredSpeed) desiredSpeed = gapSpeed;
-                if (fwd < 9.5 && (other.isParked || Math.abs(other.speed) < 0.8)) {
+                if (fwd < minGap + 4.2 && (other.isParked || Math.abs(other.speed) < 0.8)) {
                   blockedByStationary = true;
                 }
+              }
+            }
+          }
+          // Yield cleanly to street trams crossing intersections ahead!
+          const trams = this.transit?.getStreetTramColliders();
+          if (trams) {
+            for (let ti = 0; ti < trams.length; ti++) {
+              const tr = trams[ti];
+              const tdx = tr.x - v.pos.x;
+              if (tdx > 20 || tdx < -20) continue;
+              const tdz = tr.z - v.pos.z;
+              if (tdz > 20 || tdz < -20) continue;
+              const fwd = tdx * fx + tdz * fz;
+              const lat = Math.abs(-tdx * fz + tdz * fx);
+              const minTramGap = myHalfL + tr.halfL + 1.6;
+              if (fwd > 0 && fwd < minTramGap + 10 && lat < myHalfW + tr.halfL + 0.8) {
+                const gapSpeed = fwd < minTramGap ? 0 : Math.max(0, desiredSpeed * ((fwd - minTramGap) / 10));
+                if (gapSpeed < desiredSpeed) desiredSpeed = gapSpeed;
               }
             }
           }
@@ -10328,27 +10759,39 @@ export class GTAOpenWorldGame extends xb.Script {
         v.vx = Math.sin(v.yaw) * v.speed;
         v.vz = Math.cos(v.yaw) * v.speed;
 
-        const next = this.resolveBuildingCollision(v.pos.x + v.vx * dt, v.pos.z + v.vz * dt, 1.35);
+        const next = this.resolveVehicleBuildingCollision(
+          v.pos.x + v.vx * dt,
+          v.pos.z + v.vz * dt,
+          v.yaw,
+          v.config.width * 0.5,
+          v.config.length * 0.5,
+        );
         v.pos.x = next.x;
         v.pos.z = next.z;
         if (next.hit) {
           v.laneDir = v.laneDir === 1 ? -1 : 1;
           v.speed *= -0.2;
+          v.vx = Math.sin(v.yaw) * v.speed;
+          v.vz = Math.cos(v.yaw) * v.speed;
         }
 
-        // Turn around smoothly at full 48x48 metropolis road limits
-        if (v.laneAxis === 'z' && Math.abs(v.pos.z) > 1242) {
+        // Turn around smoothly at full 60x60 metropolis road limits
+        if (v.laneAxis === 'z' && Math.abs(v.pos.z) > 1554) {
           v.laneDir = v.pos.z > 0 ? -1 : 1;
-          v.pos.z = Math.sign(v.pos.z) * 1240;
+          v.pos.z = Math.sign(v.pos.z) * 1552;
           v.lastTurnKey = '';
-        } else if (v.laneAxis === 'x' && Math.abs(v.pos.x) > 1242) {
+        } else if (v.laneAxis === 'x' && Math.abs(v.pos.x) > 1554) {
           v.laneDir = v.pos.x > 0 ? -1 : 1;
-          v.pos.x = Math.sign(v.pos.x) * 1240;
+          v.pos.x = Math.sign(v.pos.x) * 1552;
           v.lastTurnKey = '';
         }
 
         if (v.mesh.visible) {
-          v.roll = THREE.MathUtils.damp(v.roll, THREE.MathUtils.clamp(-diff * 0.08, -0.07, 0.07), 7, dt);
+          const npcTwoWheel = isTwoWheelerKind(v.config.kind);
+          const rollTarget = npcTwoWheel
+            ? THREE.MathUtils.clamp(-diff * 0.45, -0.36, 0.36)
+            : THREE.MathUtils.clamp(-diff * 0.08, -0.07, 0.07);
+          v.roll = THREE.MathUtils.damp(v.roll, rollTarget, npcTwoWheel ? 9 : 7, dt);
           for (const fp of v.frontPivots) fp.rotation.y = THREE.MathUtils.clamp(diff * 1.25, -0.42, 0.42);
           for (const w of v.wheels) w.rotation.x += (v.speed / 0.38) * dt;
           for (const bl of v.brakeLights) {
@@ -10371,55 +10814,93 @@ export class GTAOpenWorldGame extends xb.Script {
 
   private updateVehicleVsVehicleCollisions() {
     const pPos = this.getPlayerPos();
-    const minDist = 2.6;
-    const minDistSq = minDist * minDist;
-    const activeDistSq = 155 * 155;
+    const activeDistSq = 185 * 185;
+    const trams = this.transit ? this.transit.getStreetTramColliders() : [];
+
+    // Collect active vehicle indices once to avoid scanning distant parked/background traffic
+    const activeIndices: number[] = [];
     for (let i = 0; i < this.vehicles.length; i++) {
-      const a = this.vehicles[i];
-      const aNear = a.isPlayer || a.isPolice || ((a.pos.x - pPos.x) * (a.pos.x - pPos.x) + (a.pos.z - pPos.z) * (a.pos.z - pPos.z) < activeDistSq);
-      if (!aNear) continue;
-      for (let j = i + 1; j < this.vehicles.length; j++) {
-        const b = this.vehicles[j];
-        if (a.isParked && b.isParked) continue;
-        const dx = b.pos.x - a.pos.x;
-        if (dx > minDist || dx < -minDist) continue;
-        const dz = b.pos.z - a.pos.z;
-        if (dz > minDist || dz < -minDist) continue;
-        const distSq = dx * dx + dz * dz;
-        if (distSq < minDistSq && distSq > 0.000001) {
-          const dist = Math.sqrt(distSq);
-          const nx = dx / dist;
-          const nz = dz / dist;
-          const overlap = (minDist - dist) * 0.5;
-          a.pos.x -= nx * overlap;
-          a.pos.z -= nz * overlap;
-          b.pos.x += nx * overlap;
-          b.pos.z += nz * overlap;
+      const v = this.vehicles[i];
+      const dx = v.pos.x - pPos.x;
+      const dz = v.pos.z - pPos.z;
+      if (v.isPlayer || v.isPolice || dx * dx + dz * dz < activeDistSq) {
+        activeIndices.push(i);
+      }
+    }
+
+    // 2-pass exact OBB-vs-OBB SAT solver with realistic mass weighting & speed sync
+    for (let iter = 0; iter < 2; iter++) {
+      // 1. Vehicle vs Vehicle solid OBB collisions (covers sports, muscle, SUV, buses, motorcycles, parked cars!)
+      for (let ai = 0; ai < activeIndices.length; ai++) {
+        const a = this.vehicles[activeIndices[ai]];
+        const aHW = a.config.width * 0.5;
+        const aHL = a.config.length * 0.5;
+        const aMass = this.getVehicleMass(a.config.kind) * (a.isParked ? 1.25 : 1.0);
+
+        for (let bi = ai + 1; bi < activeIndices.length; bi++) {
+          const b = this.vehicles[activeIndices[bi]];
+          if (a.isParked && b.isParked) continue;
+          if (Math.abs(a.pos.y - b.pos.y) > 2.5) continue;
+
+          const bHW = b.config.width * 0.5;
+          const bHL = b.config.length * 0.5;
+          const hit = this.testObbVsObb(a.pos.x, a.pos.z, a.yaw, aHW, aHL, b.pos.x, b.pos.z, b.yaw, bHW, bHL);
+          if (!hit) continue;
+
+          const bMass = this.getVehicleMass(b.config.kind) * (b.isParked ? 1.25 : 1.0);
+          const invA = 1 / aMass;
+          const invB = 1 / bMass;
+          const invSum = invA + invB;
+
+          // 100% penetration resolution (+ slight slop margin so meshes never z-fight or pass through)
+          const pushTotal = hit.pen + 0.015;
+          const shareA = invA / invSum;
+          const shareB = invB / invSum;
+          a.pos.x -= hit.nx * pushTotal * shareA;
+          a.pos.z -= hit.nz * pushTotal * shareA;
+          b.pos.x += hit.nx * pushTotal * shareB;
+          b.pos.z += hit.nz * pushTotal * shareB;
 
           const rvx = b.vx - a.vx;
           const rvz = b.vz - a.vz;
-          const relNormal = rvx * nx + rvz * nz;
+          const relNormal = rvx * hit.nx + rvz * hit.nz;
           if (relNormal < 0) {
-            const impulse = -relNormal * 0.72;
-            a.vx -= nx * impulse;
-            a.vz -= nz * impulse;
-            b.vx += nx * impulse;
-            b.vz += nz * impulse;
+            const restitution = 0.28;
+            const j = (-(1 + restitution) * relNormal) / invSum;
+            a.vx -= hit.nx * j * invA;
+            a.vz -= hit.nz * j * invA;
+            b.vx += hit.nx * j * invB;
+            b.vz += hit.nz * j * invB;
 
-            if (a.isPlayer || b.isPlayer) {
+            // CRITICAL: Re-project signed forward speed onto each vehicle's yaw so neither car keeps ghost velocity!
+            a.speed = a.vx * Math.sin(a.yaw) + a.vz * Math.cos(a.yaw);
+            b.speed = b.vx * Math.sin(b.yaw) + b.vz * Math.cos(b.yaw);
+
+            // Subtle yaw kick on glancing / T-bone hits so collisions feel weighty and physical
+            const impactSpd = -relNormal;
+            if (iter === 0 && impactSpd > 3.5) {
+              const aFwdX = Math.sin(a.yaw);
+              const aFwdZ = Math.cos(a.yaw);
+              const sideCrossA = (b.pos.x - a.pos.x) * aFwdZ - (b.pos.z - a.pos.z) * aFwdX;
+              const spinA = Math.sign(sideCrossA) * Math.min(0.18, impactSpd * 0.005) * shareA;
+              a.yaw += spinA;
+              b.yaw -= Math.sign(sideCrossA) * Math.min(0.22, impactSpd * 0.006) * shareB;
+            }
+
+            if (iter === 0 && (a.isPlayer || b.isPlayer)) {
               const other = a.isPlayer ? b : a;
-              const impact = Math.min(1, Math.abs(relNormal) / 20);
-              if (impact > 0.18) {
-                const hitMidX = (a.pos.x + b.pos.x) / 2;
-                const hitMidZ = (a.pos.z + b.pos.z) / 2;
+              const impact = Math.min(1, impactSpd / 20);
+              if (impact > 0.14) {
+                const hitMidX = (a.pos.x + b.pos.x) * 0.5;
+                const hitMidZ = (a.pos.z + b.pos.z) * 0.5;
                 this.audio.playCrash(impact);
-                this.cameraShake = Math.max(this.cameraShake, impact * 0.55);
-                this.spawnSparks(hitMidX, 0.75, hitMidZ, 10);
-                if (impact > 0.24) {
+                this.cameraShake = Math.max(this.cameraShake, impact * 0.58);
+                this.spawnSparks(hitMidX, 0.78, hitMidZ, 12);
+                if (impact > 0.22) {
                   this.applyChassisDeformation(a, hitMidX, hitMidZ, impact * 0.95);
                   this.applyChassisDeformation(b, hitMidX, hitMidZ, impact * 0.95);
-                  a.health = Math.max(12, a.health - impact * 8);
-                  b.health = Math.max(8, b.health - impact * 10);
+                  a.health = Math.max(12, a.health - impact * 8 * shareA * 2);
+                  b.health = Math.max(8, b.health - impact * 10 * shareB * 2);
                 }
                 if (this.crimeCooldown <= 0 && (other.isPolice || impact > 0.3)) {
                   this.crimeCooldown = 2.5;
@@ -10440,6 +10921,97 @@ export class GTAOpenWorldGame extends xb.Script {
           }
         }
       }
+
+      // 2. Vehicle vs Street Tram Cars (45-ton solid steel trams cannot be driven through!)
+      if (trams.length > 0) {
+        for (let ai = 0; ai < activeIndices.length; ai++) {
+          const v = this.vehicles[activeIndices[ai]];
+          const vHW = v.config.width * 0.5;
+          const vHL = v.config.length * 0.5;
+          for (let ti = 0; ti < trams.length; ti++) {
+            const tr = trams[ti];
+            if (Math.abs(v.pos.y - tr.y) > 2.8) continue;
+            const hit = this.testObbVsObb(v.pos.x, v.pos.z, v.yaw, vHW, vHL, tr.x, tr.z, tr.yaw, tr.halfW, tr.halfL);
+            if (!hit) continue;
+
+            // Tram is unstoppable heavy rail: push vehicle 100% clear of the steel carbody
+            const push = hit.pen + 0.04;
+            v.pos.x -= hit.nx * push;
+            v.pos.z -= hit.nz * push;
+
+            const rvx = tr.vx - v.vx;
+            const rvz = tr.vz - v.vz;
+            const relNormal = rvx * hit.nx + rvz * hit.nz;
+            if (relNormal < 0) {
+              const bounce = 1.32;
+              v.vx += hit.nx * relNormal * bounce;
+              v.vz += hit.nz * relNormal * bounce;
+              v.speed = v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw);
+
+              const impactSpd = -relNormal;
+              if (iter === 0 && impactSpd > 2.4) {
+                const impact = Math.min(1, impactSpd / 18);
+                if (v.isPlayer || tr.isPlayer) {
+                  this.audio.playCrash(Math.max(0.35, impact));
+                  this.cameraShake = Math.max(this.cameraShake, impact * 0.72);
+                  this.spawnSparks(v.pos.x + hit.nx * vHW, 0.9, v.pos.z + hit.nz * vHW, 16);
+                  this.applyChassisDeformation(v, v.pos.x + hit.nx * vHW, v.pos.z + hit.nz * vHW, impact);
+                  v.health = Math.max(10, v.health - impact * 14);
+                  if (v.isPlayer && impact > 0.35) {
+                    this.applyDamage(impact * 10);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Vehicle vs Street Race Rivals (solid OBB collision against racing opponents!)
+      if (this.raceRivals.length > 0) {
+        for (let ai = 0; ai < activeIndices.length; ai++) {
+          const v = this.vehicles[activeIndices[ai]];
+          const vHW = v.config.width * 0.5;
+          const vHL = v.config.length * 0.5;
+          for (let ri = 0; ri < this.raceRivals.length; ri++) {
+            const r = this.raceRivals[ri];
+            const hit = this.testObbVsObb(v.pos.x, v.pos.z, v.yaw, vHW, vHL, r.pos.x, r.pos.z, r.yaw, 1.02, 2.35);
+            if (!hit) continue;
+            const halfPush = (hit.pen + 0.02) * 0.5;
+            v.pos.x -= hit.nx * halfPush;
+            v.pos.z -= hit.nz * halfPush;
+            r.pos.x += hit.nx * halfPush;
+            r.pos.z += hit.nz * halfPush;
+
+            const rVx = Math.sin(r.yaw) * r.speed;
+            const rVz = Math.cos(r.yaw) * r.speed;
+            const relNormal = (rVx - v.vx) * hit.nx + (rVz - v.vz) * hit.nz;
+            if (relNormal < 0) {
+              const imp = -relNormal * 0.65;
+              v.vx -= hit.nx * imp;
+              v.vz -= hit.nz * imp;
+              v.speed = v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw);
+              r.speed = Math.max(0, r.speed - imp * 0.45);
+              if (iter === 0 && v.isPlayer && -relNormal > 3.0) {
+                const impact = Math.min(1, -relNormal / 20);
+                this.audio.playCrash(impact);
+                this.cameraShake = Math.max(this.cameraShake, impact * 0.45);
+                this.spawnSparks((v.pos.x + r.pos.x) * 0.5, 0.75, (v.pos.z + r.pos.z) * 0.5, 10);
+              }
+            }
+            r.mesh.position.copy(r.pos);
+          }
+        }
+      }
+    }
+
+    // Re-clamp any pushed vehicles against buildings & sync visual meshes immediately
+    for (let ai = 0; ai < activeIndices.length; ai++) {
+      const v = this.vehicles[activeIndices[ai]];
+      const wall = this.resolveVehicleBuildingCollision(v.pos.x, v.pos.z, v.yaw, v.config.width * 0.5, v.config.length * 0.5);
+      v.pos.x = wall.x;
+      v.pos.z = wall.z;
+      v.mesh.position.set(v.pos.x, v.pos.y, v.pos.z);
     }
   }
 
@@ -11363,7 +11935,7 @@ export class GTAOpenWorldGame extends xb.Script {
       p.pos.x = next.x;
       p.pos.z = next.z;
 
-      if (!p.fleeing && ((p.axis === 'z' && Math.abs(p.pos.z) > 1242) || (p.axis === 'x' && Math.abs(p.pos.x) > 1242))) {
+      if (!p.fleeing && ((p.axis === 'z' && Math.abs(p.pos.z) > 1554) || (p.axis === 'x' && Math.abs(p.pos.x) > 1554))) {
         p.dir = p.dir === 1 ? -1 : 1;
         p.lastTurnKey = '';
       }
@@ -11757,25 +12329,51 @@ export class GTAOpenWorldGame extends xb.Script {
       targetRoll = 0;
       this.cinemaLabel = 'LS CUSTOMS • PODGLĄD 360°';
     } else if (activeTransit) {
-      const tYaw = activeTransit.yaw + this.camOrbitYaw;
-      const dist = (activeTransit.kind === 'metro' ? 20.5 : 15.8) * this.camZoomScale;
-      const height = (activeTransit.kind === 'metro' ? 5.6 : 5.2) * Math.sqrt(this.camZoomScale);
-      const pitchDelta = this.camOrbitPitch - 0.24;
-      _camPos.set(
-        activeTransit.pos.x - Math.sin(tYaw) * dist,
-        Math.max(1.5, activeTransit.pos.y + height + Math.sin(pitchDelta) * dist * 0.45),
-        activeTransit.pos.z - Math.cos(tYaw) * dist,
-      );
-      cam.position.lerp(_camPos, 1 - Math.exp(-16.0 * dt));
-      _vecB.set(
-        activeTransit.pos.x + Math.sin(activeTransit.yaw) * 6,
-        activeTransit.pos.y + 1.9,
-        activeTransit.pos.z + Math.cos(activeTransit.yaw) * 6,
-      );
-      cam.lookAt(_vecB);
-      targetFov = activeTransit.kind === 'metro' ? 64 : 60;
-      targetRoll = 0;
-      this.cinemaLabel = '';
+      const isInteriorView = this.cameraMode === 'cockpit' || this.cameraMode === 'fps';
+      if (isInteriorView) {
+        // Boardable first-person passenger cabin interior view looking down the aisle & out panoramic windows!
+        const sinY = Math.sin(activeTransit.yaw);
+        const cosY = Math.cos(activeTransit.yaw);
+        const lookYaw = activeTransit.yaw + this.camOrbitYaw;
+        const lookPitch = THREE.MathUtils.clamp(-(this.camOrbitPitch - 0.16) * 0.9, -0.45, 0.45);
+        const fwdOffset = activeTransit.kind === 'metro' ? 1.8 : 0.4;
+        const eyeY = activeTransit.pos.y + (activeTransit.kind === 'metro' ? 2.18 : 1.98);
+        _camPos.set(
+          activeTransit.pos.x + sinY * fwdOffset,
+          eyeY,
+          activeTransit.pos.z + cosY * fwdOffset,
+        );
+        cam.position.lerp(_camPos, 1 - Math.exp(-22.0 * dt));
+        _vecB.set(
+          cam.position.x + Math.sin(lookYaw) * Math.cos(lookPitch) * 14,
+          cam.position.y + Math.sin(lookPitch) * 14,
+          cam.position.z + Math.cos(lookYaw) * Math.cos(lookPitch) * 14,
+        );
+        cam.lookAt(_vecB);
+        targetFov = 74;
+        targetRoll = 0;
+        this.cinemaLabel = `${activeTransit.name} • WNĘTRZE PASAŻERSKIE`;
+      } else {
+        const tYaw = activeTransit.yaw + this.camOrbitYaw;
+        const dist = (activeTransit.kind === 'metro' ? 20.5 : 15.8) * this.camZoomScale;
+        const height = (activeTransit.kind === 'metro' ? 5.6 : 5.2) * Math.sqrt(this.camZoomScale);
+        const pitchDelta = this.camOrbitPitch - 0.24;
+        _camPos.set(
+          activeTransit.pos.x - Math.sin(tYaw) * dist,
+          Math.max(1.5, activeTransit.pos.y + height + Math.sin(pitchDelta) * dist * 0.45),
+          activeTransit.pos.z - Math.cos(tYaw) * dist,
+        );
+        cam.position.lerp(_camPos, 1 - Math.exp(-16.0 * dt));
+        _vecB.set(
+          activeTransit.pos.x + Math.sin(activeTransit.yaw) * 6,
+          activeTransit.pos.y + 1.9,
+          activeTransit.pos.z + Math.cos(activeTransit.yaw) * 6,
+        );
+        cam.lookAt(_vecB);
+        targetFov = activeTransit.kind === 'metro' ? 64 : 60;
+        targetRoll = 0;
+        this.cinemaLabel = '';
+      }
     } else if (this.playerHeli) {
       const dist = 18.5 * this.camZoomScale;
       const height = 6.2 * Math.sqrt(this.camZoomScale);

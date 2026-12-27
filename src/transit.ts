@@ -470,6 +470,30 @@ export class TransitManager {
         'T7',
         '#a855f7',
       ),
+      // T8 — Grand Frontier Outer Ring (11.6km loop traversing Solar Badlands, Emerald Canyon, Coral Lagoon, Boardwalk & Aerospace Skyport!)
+      buildLoop(
+        [
+          [-1456, -1456],
+          [-1456, 1456],
+          [1456, 1456],
+          [1456, -1456],
+        ],
+        0.06,
+        'T8',
+        '#22d3ee',
+      ),
+      // T9 — Arts, Brutalist & Old Town Heritage Loop traversing all 3 new inner architectural neighborhoods!
+      buildLoop(
+        [
+          [-416, -416],
+          [-416, 468],
+          [572, 468],
+          [572, -416],
+        ],
+        0.06,
+        'T9',
+        '#f472b6',
+      ),
     ];
 
     // 3 Elevated Sky-Rail Metro rings covering Downtown Core, Midtown & Grand City Express at y = 8.4m
@@ -597,7 +621,9 @@ export class TransitManager {
         messengerWire.position.set(0, 5.15, 0);
         segGroup.add(contactWire, messengerWire);
 
-        // Sidewalk catenary support masts + cantilever arms
+        // Sidewalk catenary support masts + cantilever arms + ceramic insulators + steadying registration arm
+        const insulatorMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.25, metalness: 0.15 });
+        const insGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.14, 6);
         const numMasts = Math.max(2, Math.floor(len / mastStep));
         for (let mi = 0; mi < numMasts; mi++) {
           const mz = -len * 0.5 + mastStep * 0.5 + mi * mastStep;
@@ -610,7 +636,12 @@ export class TransitManager {
           brace.rotation.z = 0.45;
           const dropper = new THREE.Mesh(dropperGeo, wireMat);
           dropper.position.set(0, 4.88, mz);
-          segGroup.add(mast, arm, brace, dropper);
+          const ins = new THREE.Mesh(insGeo, insulatorMat);
+          ins.position.set(-2.9, 5.15, mz);
+          ins.rotation.z = Math.PI / 2;
+          const regArm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.04), catenaryPoleMat);
+          regArm.position.set(-0.72, 4.64, mz);
+          segGroup.add(mast, arm, brace, dropper, ins, regArm);
         }
 
         this.group.add(segGroup);
@@ -676,14 +707,34 @@ export class TransitManager {
                         { name: 'CHINATOWN EXPRESS T6', dist: 2740, side: -1 },
                         { name: 'NORTH SKYPORT T6', dist: 3360, side: -1 },
                       ]
-                    : [
-                        { name: 'BEL AIR WEST T7', dist: 180, side: -1 },
-                        { name: 'LAGUNA SQUARE T7', dist: 640, side: -1 },
-                        { name: 'SAKURA CROSS T7', dist: 1120, side: -1 },
-                        { name: 'FOUNDRY PLAZA T7', dist: 1620, side: -1 },
-                        { name: 'VINEWOOD ARCH T7', dist: 2140, side: -1 },
-                        { name: 'HARBOR MIDTOWN T7', dist: 2620, side: -1 },
-                      ];
+                      : li === 6
+                        ? [
+                            { name: 'BEL AIR WEST T7', dist: 180, side: -1 },
+                            { name: 'LAGUNA SQUARE T7', dist: 640, side: -1 },
+                            { name: 'SAKURA CROSS T7', dist: 1120, side: -1 },
+                            { name: 'FOUNDRY PLAZA T7', dist: 1620, side: -1 },
+                            { name: 'VINEWOOD ARCH T7', dist: 2140, side: -1 },
+                            { name: 'HARBOR MIDTOWN T7', dist: 2620, side: -1 },
+                          ]
+                        : li === 7
+                          ? [
+                              { name: 'SOLAR BADLANDS T8', dist: 480, side: -1 },
+                              { name: 'EMERALD CANYON T8', dist: 1960, side: -1 },
+                              { name: 'SOUTH COVE T8', dist: 3440, side: -1 },
+                              { name: 'CORAL LAGOON T8', dist: 4920, side: -1 },
+                              { name: 'BOARDWALK EAST T8', dist: 6400, side: -1 },
+                              { name: 'PACIFIC PIER T8', dist: 7880, side: -1 },
+                              { name: 'AEROSPACE PORT T8', dist: 9360, side: -1 },
+                              { name: 'NORTH FRONTIER T8', dist: 10840, side: -1 },
+                            ]
+                          : [
+                              { name: 'BRUTALIST PLAZA T9', dist: 220, side: -1 },
+                              { name: 'OLD TOWN GATE T9', dist: 740, side: -1 },
+                              { name: 'COURTYARD SQ T9', dist: 1260, side: -1 },
+                              { name: 'SUNSET ARTS S T9', dist: 1780, side: -1 },
+                              { name: 'GALLERY ROW T9', dist: 2300, side: -1 },
+                              { name: 'NEO-QUARTER N T9', dist: 2820, side: -1 },
+                            ];
 
       for (const def of tramStopDefs) {
         const p = new THREE.Vector3();
@@ -1250,6 +1301,20 @@ export class TransitManager {
       g.add(ledStrip);
     }
 
+    // Interior overhead digital LCD route/next-stop display & luggage/bike rack for authentic boardable cabin view!
+    const lcdMat = new THREE.MeshBasicMaterial({ map: makeLedSignTexture(spec.ledLabel, spec.ledBg, spec.ledFg), toneMapped: false });
+    const lcdHousing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.08), darkMat);
+    lcdHousing.position.set(0, 2.48, bodyMidZ + bodySpan * 0.22);
+    const lcdScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.16), lcdMat);
+    lcdScreen.position.set(0, 2.48, bodyMidZ + bodySpan * 0.22 - 0.044);
+    lcdScreen.rotation.y = Math.PI;
+    g.add(lcdHousing, lcdScreen);
+    if (role === 'center') {
+      const bikeRack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.92, 1.3), poleMat);
+      bikeRack.position.set(0.92, floorY + 0.48, 0);
+      g.add(bikeRack);
+    }
+
     // Overhead longitudinal yellow grab handrails + hanging passenger loops + stanchion poles
     for (const rx of [-0.52, 0.52]) {
       const rail = new THREE.Mesh(
@@ -1808,6 +1873,16 @@ export class TransitManager {
       { id: 'tram_t7_1', name: 'MIDNIGHT MAGLEV T7-1', loopIdx: 6, startDist: 220, stopName: 'BEL AIR WEST T7', classId: 'royal_obsidian' },
       { id: 'tram_t7_2', name: 'MIDNIGHT MAGLEV T7-2', loopIdx: 6, startDist: 1120, stopName: 'SAKURA CROSS T7', classId: 'royal_obsidian' },
       { id: 'tram_t7_3', name: 'CORAL COAST T7-3', loopIdx: 6, startDist: 2040, stopName: 'VINEWOOD ARCH T7', classId: 'sunset_coral' },
+      // T8 — Grand Frontier Outer Ring (11.6km!)
+      { id: 'tram_t8_1', name: 'SHINKANSEN T8-1', loopIdx: 7, startDist: 520, stopName: 'SOLAR BADLANDS T8', classId: 'arctic_turbo' },
+      { id: 'tram_t8_2', name: 'SOLAR ECO T8-2', loopIdx: 7, startDist: 2800, stopName: 'EMERALD CANYON T8', classId: 'emerald_eco' },
+      { id: 'tram_t8_3', name: 'CORAL COAST T8-3', loopIdx: 7, startDist: 5200, stopName: 'CORAL LAGOON T8', classId: 'sunset_coral' },
+      { id: 'tram_t8_4', name: 'CRIMSON VIPER T8-4', loopIdx: 7, startDist: 7900, stopName: 'PACIFIC PIER T8', classId: 'cyber_crimson' },
+      { id: 'tram_t8_5', name: 'MIDNIGHT MAGLEV T8-5', loopIdx: 7, startDist: 10200, stopName: 'AEROSPACE PORT T8', classId: 'royal_obsidian' },
+      // T9 — Arts, Brutalist & Old Town Heritage Loop
+      { id: 'tram_t9_1', name: 'VINTAGE GOLD T9-1', loopIdx: 8, startDist: 220, stopName: 'BRUTALIST PLAZA T9', classId: 'heritage_gold' },
+      { id: 'tram_t9_2', name: 'NEON BULLET T9-2', loopIdx: 8, startDist: 1260, stopName: 'COURTYARD SQ T9', classId: 'neon_express' },
+      { id: 'tram_t9_3', name: 'VICE CLASSIC T9-3', loopIdx: 8, startDist: 2300, stopName: 'GALLERY ROW T9', classId: 'classic_red' },
     ];
     for (const def of tramDefs) {
       const loop = this.tramLoops[def.loopIdx];
@@ -1945,6 +2020,53 @@ export class TransitManager {
 
   public getActiveVehicle(): TransitVehicle | null {
     return this.activeVehicle;
+  }
+
+  public getStreetTramColliders(): Array<{
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    halfW: number;
+    halfL: number;
+    speed: number;
+    vx: number;
+    vz: number;
+    isPlayer: boolean;
+  }> {
+    const out: Array<{
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      halfW: number;
+      halfL: number;
+      speed: number;
+      vx: number;
+      vz: number;
+      isPlayer: boolean;
+    }> = [];
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (v.kind !== 'tram') continue;
+      for (let c = 0; c < v.cars.length; c++) {
+        const car = v.cars[c];
+        const yaw = car.rotation.y;
+        out.push({
+          x: car.position.x,
+          y: car.position.y,
+          z: car.position.z,
+          yaw,
+          halfW: 1.32,
+          halfL: 4.35,
+          speed: v.speed,
+          vx: Math.sin(yaw) * v.speed,
+          vz: Math.cos(yaw) * v.speed,
+          isPlayer: v.isPlayerControlled,
+        });
+      }
+    }
+    return out;
   }
 
   public getNearestBoardable(x: number, y: number, z: number): { kind: TransitKind; label: string; vehicle: TransitVehicle; stop?: TransitStop } | null {

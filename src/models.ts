@@ -708,6 +708,7 @@ export interface BuiltVehicle {
   lightbarBlue?: THREE.Mesh;
   lightbarGlowRed?: THREE.Sprite;
   lightbarGlowBlue?: THREE.Sprite;
+  npcRider?: THREE.Group;
 }
 
 function makeCustomRimMaterial(rimColorHex: number, style: RimStyle): THREE.MeshPhysicalMaterial {
@@ -1588,6 +1589,160 @@ function buildTwoWheelerModel(
   underglowGroup.visible = resolvedNeon !== null;
   group.add(underglowGroup);
 
+  // Articulated NPC rider mounted to bodyPivot (leans naturally with the bike in traffic!)
+  const npcRider = new THREE.Group();
+  const riderJackets = [0x1b202b, 0x9b1d35, 0x155e75, 0xc2410c, 0x3b2f63, 0x166534, 0x4b5563];
+  const riderPick = Math.abs(Math.floor((rawColor * 13 + config.width * 97) % riderJackets.length));
+  const riderJacketMat = new THREE.MeshStandardMaterial({
+    color: isMoto ? riderJackets[riderPick] : isScooter ? 0x26b5c8 : 0x334155,
+    roughness: isMoto ? 0.42 : 0.72,
+    metalness: isMoto ? 0.18 : 0.04,
+  });
+  const riderPantsMat = new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 0.82 });
+  const riderSkinMat = new THREE.MeshStandardMaterial({ color: 0xd6a17c, roughness: 0.62 });
+  const riderBootMat = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.45, metalness: 0.12 });
+  const riderHelmetMat = new THREE.MeshPhysicalMaterial({
+    color: isMoto ? rawColor : 0xf4f1ea,
+    roughness: 0.16,
+    metalness: 0.35,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  const riderVisorMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0b101b,
+    roughness: 0.06,
+    metalness: 0.85,
+    clearcoat: 1.0,
+  });
+
+  if (isMoto) {
+    // Forward-tucked sportbike rider with racing helmet, gloved arms on bars & boots on rearsets
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.24), riderPantsMat);
+    hips.position.set(0, 0.84, -0.25);
+    npcRider.add(hips);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.48, 0.22), riderJacketMat);
+    torso.position.set(0, 1.10, -0.14);
+    torso.rotation.x = 0.42;
+    torso.castShadow = true;
+    npcRider.add(torso);
+
+    // Racing spine hump & collar
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.44, 0.235), accentMat);
+    stripe.position.set(0, 1.11, -0.14);
+    stripe.rotation.x = 0.42;
+    npcRider.add(stripe);
+
+    // Full-face glossy racing helmet + dark tinted visor
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), riderHelmetMat);
+    helmet.scale.set(0.95, 1.02, 1.12);
+    helmet.position.set(0, 1.40, 0.02);
+    helmet.castShadow = true;
+    npcRider.add(helmet);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.095, 0.09), riderVisorMat);
+    visor.position.set(0, 1.395, 0.13);
+    visor.rotation.x = 0.18;
+    npcRider.add(visor);
+
+    for (const sx of [-1, 1]) {
+      // Arms reaching forward from shoulders to handlebar grips
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.34, 8), riderJacketMat);
+      upperArm.position.set(sx * 0.22, 1.14, 0.06);
+      upperArm.rotation.set(1.12, 0, sx * 0.18);
+      npcRider.add(upperArm);
+
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.32, 8), riderJacketMat);
+      forearm.position.set(sx * 0.29, 1.00, 0.28);
+      forearm.rotation.set(1.32, 0, sx * 0.12);
+      npcRider.add(forearm);
+
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.042, 7, 6), riderBootMat);
+      glove.position.set(sx * 0.31, 0.94, 0.42);
+      npcRider.add(glove);
+
+      // Thighs hugging tank + shins down to footpegs
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.38, 8), riderPantsMat);
+      thigh.position.set(sx * 0.18, 0.74, -0.08);
+      thigh.rotation.set(-0.98, 0, sx * -0.14);
+      npcRider.add(thigh);
+
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.042, 0.38, 8), riderPantsMat);
+      shin.position.set(sx * 0.20, 0.50, -0.10);
+      shin.rotation.set(0.32, 0, 0);
+      npcRider.add(shin);
+
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.20), riderBootMat);
+      boot.position.set(sx * 0.20, 0.34, -0.14);
+      npcRider.add(boot);
+    }
+  } else if (isScooter) {
+    // Upright seated Vespa/Faggio scooter rider
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.26), riderPantsMat);
+    hips.position.set(0, 0.86, -0.32);
+    npcRider.add(hips);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.22), riderJacketMat);
+    torso.position.set(0, 1.15, -0.30);
+    torso.rotation.x = 0.08;
+    torso.castShadow = true;
+    npcRider.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), riderSkinMat);
+    head.position.set(0, 1.50, -0.26);
+    npcRider.add(head);
+
+    const helmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      riderHelmetMat,
+    );
+    helmet.position.set(0, 1.515, -0.27);
+    npcRider.add(helmet);
+
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.58, 8), riderJacketMat);
+      arm.position.set(sx * 0.24, 1.14, 0.06);
+      arm.rotation.set(1.25, 0, sx * 0.12);
+      npcRider.add(arm);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.054, 0.38, 8), riderPantsMat);
+      thigh.position.set(sx * 0.12, 0.78, -0.08);
+      thigh.rotation.set(-1.35, 0, 0);
+      npcRider.add(thigh);
+
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.42, 8), riderPantsMat);
+      shin.position.set(sx * 0.12, 0.50, 0.08);
+      npcRider.add(shin);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.07, 0.18), riderBootMat);
+      shoe.position.set(sx * 0.12, 0.32, 0.12);
+      npcRider.add(shoe);
+    }
+  } else {
+    // Standing electric scooter commuter
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.20), riderJacketMat);
+    torso.position.set(0, 1.24, -0.06);
+    torso.rotation.x = 0.08;
+    npcRider.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), riderSkinMat);
+    head.position.set(0, 1.60, -0.04);
+    npcRider.add(head);
+
+    for (const sx of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.76, 8), riderPantsMat);
+      leg.position.set(sx * 0.08, 0.58, sx > 0 ? 0.02 : -0.10);
+      npcRider.add(leg);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.48, 8), riderJacketMat);
+      arm.position.set(sx * 0.19, 1.25, 0.14);
+      arm.rotation.set(1.22, 0, sx * 0.06);
+      npcRider.add(arm);
+    }
+  }
+  npcRider.visible = false;
+  bodyPivot.add(npcRider);
+
   const spoilerMount = new THREE.Group();
   bodyPivot.add(spoilerMount);
 
@@ -1611,6 +1766,7 @@ function buildTwoWheelerModel(
     brakeGlowSprites,
     brakeGlowPools,
     headlightPools,
+    npcRider,
   };
 }
 

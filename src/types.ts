@@ -101,6 +101,7 @@ export interface VehicleEntity {
   lightbarBlue?: THREE.Mesh;
   lightbarGlowRed?: THREE.Sprite;
   lightbarGlowBlue?: THREE.Sprite;
+  npcRider?: THREE.Group;
   pos: THREE.Vector3;
   yaw: number;
   vx: number;

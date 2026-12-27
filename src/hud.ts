@@ -7942,18 +7942,22 @@ export class GameHud {
       ctx.restore();
     }
 
-    // Elevated interstate highway ring + crosstown straddling skyways
+    // Elevated interstate highway ring + 4 crosstown straddling skyways
     ctx.strokeStyle = '#687484';
     ctx.lineWidth = Math.max(2.5, 14 * scale);
     ctx.beginPath();
-    ctx.moveTo((1258 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
-    ctx.lineTo((-1274 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
-    ctx.lineTo((-1274 - s.playerX) * scale, (1274 - s.playerZ) * scale);
-    ctx.lineTo((1258 - s.playerX) * scale, (1274 - s.playerZ) * scale);
-    ctx.moveTo((-624 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
-    ctx.lineTo((-624 - s.playerX) * scale, (1274 - s.playerZ) * scale);
-    ctx.moveTo((-1274 - s.playerX) * scale, (-624 - s.playerZ) * scale);
-    ctx.lineTo((1258 - s.playerX) * scale, (-624 - s.playerZ) * scale);
+    ctx.moveTo((1570 - s.playerX) * scale, (-1582 - s.playerZ) * scale);
+    ctx.lineTo((-1582 - s.playerX) * scale, (-1582 - s.playerZ) * scale);
+    ctx.lineTo((-1582 - s.playerX) * scale, (1582 - s.playerZ) * scale);
+    ctx.lineTo((1570 - s.playerX) * scale, (1582 - s.playerZ) * scale);
+    ctx.moveTo((-624 - s.playerX) * scale, (-1582 - s.playerZ) * scale);
+    ctx.lineTo((-624 - s.playerX) * scale, (1582 - s.playerZ) * scale);
+    ctx.moveTo((884 - s.playerX) * scale, (-1582 - s.playerZ) * scale);
+    ctx.lineTo((884 - s.playerX) * scale, (1582 - s.playerZ) * scale);
+    ctx.moveTo((-1582 - s.playerX) * scale, (-624 - s.playerZ) * scale);
+    ctx.lineTo((1570 - s.playerX) * scale, (-624 - s.playerZ) * scale);
+    ctx.moveTo((-1582 - s.playerX) * scale, (728 - s.playerZ) * scale);
+    ctx.lineTo((1570 - s.playerX) * scale, (728 - s.playerZ) * scale);
     ctx.stroke();
 
     // City road grid (deep violet curb border + crisp GTA asphalt fill + neon Ocean Drive accent)

@@ -21,17 +21,17 @@ import { buildCoastalBeachFoliage } from './beachFoliage';
 export const BLOCK_SIZE = 38;
 export const ROAD_WIDTH = 14;
 export const CELL_STRIDE = BLOCK_SIZE + ROAD_WIDTH; // 52m
-// 48x48 colossal sprawling metropolis (~2,496m x 2,496m: supertall financial core, neon cyber strip, Chinatown, brownstone lofts, Art Deco coast, Vinewood modern villas, industrial docks, Grand Marina, Desert Canyon Solar Flats, Botanical Estates, Outer Interstates & Skyport!)
+// 60x60 colossal sprawling metropolis (~3,120m x 3,120m = 3,600 unique blocks: supertall core, Cyber Strip, Chinatown, Brutalist Quarter, Old Town Courtyards, Sunset Arts, Art Deco Coast, Vinewood Villas, Industrial Docks, Grand Marina, Solar Badlands, Emerald Canyon, Aerospace Skyport & 3.1km Coastal Boardwalk!)
 export const ROAD_CENTERS = [
-  -1248, -1196, -1144, -1092, -1040, -988, -936, -884, -832, -780, -728, -676, -624, -572, -520, -468, -416, -364, -312, -260, -208, -156, -104, -52,
+  -1560, -1508, -1456, -1404, -1352, -1300, -1248, -1196, -1144, -1092, -1040, -988, -936, -884, -832, -780, -728, -676, -624, -572, -520, -468, -416, -364, -312, -260, -208, -156, -104, -52,
   0,
-  52, 104, 156, 208, 260, 312, 364, 416, 468, 520, 572, 624, 676, 728, 780, 832, 884, 936, 988, 1040, 1092, 1144, 1196, 1248,
+  52, 104, 156, 208, 260, 312, 364, 416, 468, 520, 572, 624, 676, 728, 780, 832, 884, 936, 988, 1040, 1092, 1144, 1196, 1248, 1300, 1352, 1404, 1456, 1508, 1560,
 ];
-export const CITY_LIMIT = 1258;
-export const BEACH_START_X = 1258;
-export const WORLD_MIN = -1294;
-export const WORLD_MAX_X = 1424;
-export const WORLD_MAX_Z = 1294;
+export const CITY_LIMIT = 1570;
+export const BEACH_START_X = 1570;
+export const WORLD_MIN = -1610;
+export const WORLD_MAX_X = 1760;
+export const WORLD_MAX_Z = 1610;
 export const PIER_Z = 0;
 
 /** O(1) check returning true if world coordinate (x, z) lies on a raised city sidewalk slab (y = 0.24). */
@@ -39,7 +39,7 @@ export function isOnSidewalk(x: number, z: number): boolean {
   const half = BLOCK_SIZE / 2;
   const bx = Math.floor(x / CELL_STRIDE);
   const bz = Math.floor(z / CELL_STRIDE);
-  if (bx < -24 || bx > 23 || bz < -24 || bz > 23) return false;
+  if (bx < -30 || bx > 29 || bz < -30 || bz > 29) return false;
   const cx = (bx + 0.5) * CELL_STRIDE;
   const cz = (bz + 0.5) * CELL_STRIDE;
   return Math.abs(x - cx) <= half && Math.abs(z - cz) <= half;
@@ -129,7 +129,7 @@ export interface CityLayout {
 }
 
 function createSunsetSkyDome(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
-  const skyGeo = new THREE.SphereGeometry(4800, 56, 36);
+  const skyGeo = new THREE.SphereGeometry(5800, 56, 36);
   const uniforms: SkyUniforms = {
     topColor: { value: new THREE.Color(0x164a96) },
     midColor: { value: new THREE.Color(0x5269aa) },
@@ -191,15 +191,15 @@ function createSunsetSkyDome(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
         vec3 viceCoral = vec3(1.0, 0.34, 0.54);
         vec3 viceGold = vec3(1.0, 0.70, 0.22);
         vec3 viceViolet = vec3(0.46, 0.18, 0.66);
-        float viceBand = exp(-pow((h - 0.13) / 0.19, 2.0)) * goldenness * (1.0 - cloudDark * 0.72);
-        col = mix(col, mix(viceViolet, viceCoral, 0.42 + sunAz * 0.54), viceBand * 0.54);
+        float viceBand = exp(-pow((h - 0.13) / 0.21, 2.0)) * goldenness * (1.0 - cloudDark * 0.72);
+        col = mix(col, mix(viceViolet, viceCoral, 0.44 + sunAz * 0.56), viceBand * 0.72);
 
         // Dual-layer Rayleigh / golden-hour horizon scattering + anti-solar Venus Belt lavender-rose glow
-        float hBand = exp(-abs(dir.y - 0.018) * 9.5) * (1.0 - cloudDark * 0.60);
-        vec3 glowHue = mix(horizonColor, mix(viceCoral, viceGold, sunAz * 0.84), 0.45 + goldenness * 0.55);
-        col += glowHue * hBand * (0.42 + sunAz * 0.62) * (1.0 - starIntensity * 0.76);
-        float venusBelt = exp(-pow((dir.y - 0.085) / 0.095, 2.0)) * antiAz * goldenness * (1.0 - cloudDark * 0.65);
-        col += vec3(0.98, 0.36, 0.68) * venusBelt * 0.36;
+        float hBand = exp(-abs(dir.y - 0.018) * 8.6) * (1.0 - cloudDark * 0.60);
+        vec3 glowHue = mix(horizonColor, mix(viceCoral, viceGold, sunAz * 0.84), 0.48 + goldenness * 0.52);
+        col += glowHue * hBand * (0.56 + sunAz * 0.78) * (1.0 - starIntensity * 0.76);
+        float venusBelt = exp(-pow((dir.y - 0.09) / 0.105, 2.0)) * antiAz * goldenness * (1.0 - cloudDark * 0.65);
+        col += vec3(1.0, 0.34, 0.72) * venusBelt * 0.52;
 
         // Multi-layer twinkling night starfield + faint milky-way band
         if (starIntensity > 0.01 && dir.y > 0.04) {
@@ -472,10 +472,10 @@ function buildCoastalMountainRing(group: THREE.Group) {
 
   for (let i = 0; i < 74; i++) {
     const a = Math.PI * 0.42 + (i / 73) * Math.PI * 1.16;
-    const dist = 1760 + rng() * 280;
-    const rx = 195 + rng() * 175;
-    const rz = 185 + rng() * 165;
-    const h = 195 + rng() * 265;
+    const dist = 2240 + rng() * 340;
+    const rx = 220 + rng() * 195;
+    const rz = 210 + rng() * 185;
+    const h = 230 + rng() * 310;
     _pos.set(Math.cos(a) * dist, h * 0.36 - 10, Math.sin(a) * dist);
     _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
     _s.set(rx, h, rz);
@@ -488,10 +488,10 @@ function buildCoastalMountainRing(group: THREE.Group) {
 
   for (let i = 0; i < 58; i++) {
     const a = Math.PI * 0.4 + (i / 57) * Math.PI * 1.2;
-    const dist = 2180 + rng() * 380;
-    const rx = 255 + rng() * 230;
-    const rz = 245 + rng() * 220;
-    const h = 285 + rng() * 340;
+    const dist = 2760 + rng() * 440;
+    const rx = 290 + rng() * 260;
+    const rz = 280 + rng() * 240;
+    const h = 340 + rng() * 380;
     _pos.set(Math.cos(a) * dist, h * 0.36 - 14, Math.sin(a) * dist);
     _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
     _s.set(rx, h, rz);
@@ -511,6 +511,7 @@ function buildElevatedHighwayLoop(
   group: THREE.Group,
   textures: ProceduralTextures,
   lampEmissiveMats: Array<{ mat: THREE.MeshStandardMaterial; base: number }>,
+  colliders: AABB[],
 ) {
   const deckMat = new THREE.MeshStandardMaterial({
     color: 0x353a42,
@@ -532,19 +533,45 @@ function buildElevatedHighwayLoop(
 
   const hY = 8.4;
   const hw = 21.5; // Wide 6-lane interstate deck (3 lanes per direction + center Jersey barrier)
-  const outerSpan = 2364;
-  const westX = -1170;
-  const northZ = -1170;
-  const southZ = 1170;
+  const outerSpan = 3190;
+  const westX = -1582;
+  const northZ = -1582;
+  const southZ = 1582;
 
   const segments: Array<{ x: number; z: number; len: number; rotY: number; straddle: boolean }> = [
     { x: westX, z: 0, len: outerSpan, rotY: 0, straddle: false },
-    { x: -8, z: northZ, len: 2340, rotY: Math.PI / 2, straddle: false },
-    { x: -8, z: southZ, len: 2340, rotY: Math.PI / 2, straddle: false },
-    // Elevated urban skyway expressways straddling Westside (-624) & North Beltway (-624) corridors
-    { x: -624, z: 0, len: 2340, rotY: 0, straddle: true },
-    { x: -8, z: -624, len: 2340, rotY: Math.PI / 2, straddle: true },
+    { x: -10, z: northZ, len: 3172, rotY: Math.PI / 2, straddle: false },
+    { x: -10, z: southZ, len: 3172, rotY: Math.PI / 2, straddle: false },
+    // Elevated urban skyway expressways straddling Westside (-624), North Beltway (-624), South Cross-Town (+728) & East Harbor (+884)!
+    { x: -624, z: 0, len: 3120, rotY: 0, straddle: true },
+    { x: -10, z: -624, len: 3120, rotY: Math.PI / 2, straddle: true },
+    { x: -10, z: 728, len: 3120, rotY: Math.PI / 2, straddle: true },
+    { x: 884, z: 0, len: 3120, rotY: 0, straddle: true },
   ];
+
+  // Add sloped concrete on/off ramps connecting key city avenues cleanly up to the elevated skyways
+  const rampGeo = new THREE.BoxGeometry(9.2, 0.72, 68);
+  const rampDefs: Array<[number, number, number]> = [
+    [-624 + 13.5, 286, 0],
+    [-624 - 13.5, -286, Math.PI],
+    [884 + 13.5, 234, 0],
+    [286, -624 + 13.5, Math.PI / 2],
+    [-286, 728 - 13.5, -Math.PI / 2],
+  ];
+  for (const [rx, rz, ry] of rampDefs) {
+    const rDeck = new THREE.Mesh(rampGeo, deckMat);
+    rDeck.position.set(rx, hY * 0.5, rz);
+    rDeck.rotation.order = 'YXZ';
+    rDeck.rotation.y = ry;
+    rDeck.rotation.x = Math.atan2(hY, 68);
+    rDeck.receiveShadow = true;
+    group.add(rDeck);
+    const rCol = new THREE.Mesh(new THREE.BoxGeometry(8.8, hY * 0.48, 2.2), concreteMat);
+    const rColZ = rz + (ry === 0 ? -12 : ry === Math.PI ? 12 : 0);
+    rCol.position.set(rx, hY * 0.24, rColZ);
+    group.add(rCol);
+    colliders.push({ minX: rx - 4.4, maxX: rx + 4.4, minZ: rColZ - 1.2, maxZ: rColZ + 1.2 });
+  }
 
   const pierMats: THREE.Matrix4[] = [];
   const capMats: THREE.Matrix4[] = [];
@@ -599,12 +626,14 @@ function buildElevatedHighwayLoop(
           const pz = s.rotY === 0 ? wz : wz + pSide;
           _m.compose(new THREE.Vector3(px, hY / 2, pz), _q, _s);
           pierMats.push(_m.clone());
+          colliders.push({ minX: px - 1.25, maxX: px + 1.25, minZ: pz - 1.25, maxZ: pz + 1.25 });
         }
         _m.compose(new THREE.Vector3(wx, hY - 0.65, wz), s.rotY === 0 ? _q : _qRot, _s);
         capMats.push(_m.clone());
       } else {
         _m.compose(new THREE.Vector3(wx, hY / 2, wz), _q, _s);
         pierMats.push(_m.clone());
+        colliders.push({ minX: wx - 1.25, maxX: wx + 1.25, minZ: wz - 1.25, maxZ: wz + 1.25 });
       }
       _m.compose(new THREE.Vector3(wx, hY + 6.4, wz), _q, _s);
       lampMats.push(_m.clone());
@@ -709,6 +738,7 @@ function buildBeachPierAndWheel(
     roof.position.y = 3.9;
     kiosk.add(body, roof);
     pierGroup.add(kiosk);
+    colliders.push({ minX: kx - 3.1, maxX: kx + 3.1, minZ: PIER_Z - 6.0, maxZ: PIER_Z - 2.8 });
   }
 
   const wheelX = startX + pierLen - 24;
@@ -814,7 +844,59 @@ function buildBeachPierAndWheel(
   lhCap.position.set(startX + northJettyLen - 8, 18.0, northJettyZ);
   pierGroup.add(northDeck, northRamp, lhBase, lhBand, lhLamp, lhCap);
 
+  // Fourth Far-South Coral Lagoon Boardwalk Jetty & Sunset Gazebo at z = 988!
+  const southCoralZ = 988;
+  const southCoralLen = 132;
+  const coralDeck = new THREE.Mesh(new THREE.BoxGeometry(southCoralLen, 0.38, 12), deckMat);
+  coralDeck.position.set(startX + southCoralLen / 2, 1.45, southCoralZ);
+  coralDeck.receiveShadow = true;
+  const coralRamp = new THREE.Mesh(new THREE.BoxGeometry(12, 0.34, 12), deckMat);
+  coralRamp.position.set(startX - 5.5, 0.72, southCoralZ);
+  coralRamp.rotation.z = 0.1;
+  const gazeboBase = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.2, 0.6, 8), railMat);
+  gazeboBase.position.set(startX + southCoralLen - 10, 1.75, southCoralZ);
+  const gazeboRoof = new THREE.Mesh(new THREE.ConeGeometry(6.6, 2.8, 8), awningStripMat);
+  gazeboRoof.position.set(startX + southCoralLen - 10, 6.2, southCoralZ);
+  for (let gi = 0; gi < 6; gi++) {
+    const ga = (gi / 6) * Math.PI * 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 3.6, 8), railMat);
+    post.position.set(startX + southCoralLen - 10 + Math.cos(ga) * 4.8, 3.6, southCoralZ + Math.sin(ga) * 4.8);
+    pierGroup.add(post);
+  }
+  const gazeboBulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), lampMat);
+  gazeboBulb.position.set(startX + southCoralLen - 10, 4.9, southCoralZ);
+  pierGroup.add(coralDeck, coralRamp, gazeboBase, gazeboRoof, gazeboBulb);
+
+  // Fifth Far-North Aerospace Bay Observation Pier at z = -988!
+  const northObsZ = -988;
+  const northObsLen = 118;
+  const obsDeck = new THREE.Mesh(new THREE.BoxGeometry(northObsLen, 0.4, 11.5), deckMat);
+  obsDeck.position.set(startX + northObsLen / 2, 1.5, northObsZ);
+  obsDeck.receiveShadow = true;
+  const obsRamp = new THREE.Mesh(new THREE.BoxGeometry(12, 0.36, 11.5), deckMat);
+  obsRamp.position.set(startX - 5.5, 0.76, northObsZ);
+  obsRamp.rotation.z = 0.11;
+  const obsTower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 18, 8), steelMat);
+  obsTower.position.set(startX + northObsLen - 10, 10.5, northObsZ);
+  const obsDeckTop = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 3.2, 1.6, 10), kioskBlueMat);
+  obsDeckTop.position.set(startX + northObsLen - 10, 19.6, northObsZ);
+  const obsBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 10), lampMat);
+  obsBeacon.position.set(startX + northObsLen - 10, 21.4, northObsZ);
+  pierGroup.add(obsDeck, obsRamp, obsTower, obsDeckTop, obsBeacon);
+
   colliders.push({ minX: wheelX - 5, maxX: wheelX + 5, minZ: PIER_Z - 3.2, maxZ: PIER_Z + 3.2 });
+  colliders.push({
+    minX: startX + northJettyLen - 10.4,
+    maxX: startX + northJettyLen - 5.6,
+    minZ: northJettyZ - 2.4,
+    maxZ: northJettyZ + 2.4,
+  });
+  colliders.push({
+    minX: startX + northObsLen - 12.6,
+    maxX: startX + northObsLen - 7.4,
+    minZ: northObsZ - 2.6,
+    maxZ: northObsZ + 2.6,
+  });
   group.add(pierGroup);
   return ferrisWheel;
 }
@@ -860,7 +942,7 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
     uWetness: { value: 0.24 },
     uLampGlow: { value: 0.35 },
   };
-  const baseGeo = new THREE.PlaneGeometry(8600, 8600, 48, 48);
+  const baseGeo = new THREE.PlaneGeometry(10800, 10800, 48, 48);
   baseGeo.rotateX(-Math.PI / 2);
   const baseMat = new THREE.MeshPhysicalMaterial({
     color: 0x222731,
@@ -927,7 +1009,7 @@ varying vec3 vWetAsphWorld;`,
     1.0 - smoothstep( 10.0, 26.0, abs( _awp.x ) ),
     1.0 - smoothstep( 10.0, 26.0, abs( _awp.y ) )
   ) * ( 1.0 - smoothstep( 260.0, 560.0, length( _awp ) ) );
-  float _coastStrip = ( 1.0 - smoothstep( 6.0, 32.0, abs( _awp.x - 1146.0 ) ) );
+  float _coastStrip = ( 1.0 - smoothstep( 6.0, 44.0, abs( _awp.x - ${BEACH_START_X - 12}.0 ) ) );
   float _patch = 0.5 + 0.5 * (
     sin( _awp.x * 0.085 + cos( _awp.y * 0.07 ) * 1.4 ) * 0.52 +
     cos( _awp.y * 0.135 - sin( _awp.x * 0.095 ) * 1.1 ) * 0.34 +
@@ -938,49 +1020,49 @@ varying vec3 vWetAsphWorld;`,
   outgoingLight *= _grainTex;
 
   float _localWet = clamp(
-    uWetness * ( 0.44 + 0.56 * smoothstep( 0.28, 0.82, _patch ) ) +
-    ( _downtownZone * 0.18 + _blvdAxis * 0.22 + _coastStrip * 0.20 ) * smoothstep( 0.40, 0.84, _patch ) * max( uLampGlow, uWetness ),
+    uWetness * ( 0.48 + 0.52 * smoothstep( 0.24, 0.78, _patch ) ) +
+    ( _downtownZone * 0.22 + _blvdAxis * 0.28 + _coastStrip * 0.32 ) * smoothstep( 0.36, 0.80, _patch ) * max( uLampGlow, uWetness ),
     0.0,
     1.0
   );
 
   // Subtle dark wet-asphalt absorption so reflections pop cleanly without whiteout glare
-  outgoingLight *= 1.0 - _localWet * 0.15;
+  outgoingLight *= 1.0 - _localWet * 0.18;
 
   vec3 _av = normalize( cameraPosition - vWetAsphWorld );
-  float _afres = pow( clamp( 1.0 - max( _av.y, 0.0 ), 0.0, 1.0 ), 3.25 );
+  float _afres = pow( clamp( 1.0 - max( _av.y, 0.0 ), 0.0, 1.0 ), 3.0 );
   vec3 _ar = reflect( -_av, vec3( 0.0, 1.0, 0.0 ) );
 
   // Live sky horizon/zenith reflection across wet boulevard asphalt
   float _skyMix = clamp( _ar.y * 1.45, 0.0, 1.0 );
   vec3 _skyRef = mix( uSkyHorizon, uSkyZenith, _skyMix );
-  float _sunGlint = pow( max( dot( _ar, normalize( uSunDir ) ), 0.0 ), 24.0 ) * ( 1.0 - uNight * 0.88 );
-  _skyRef += uSunColor * _sunGlint * 0.68;
+  float _sunGlint = pow( max( dot( _ar, normalize( uSunDir ) ), 0.0 ), 22.0 ) * ( 1.0 - uNight * 0.86 );
+  _skyRef += uSunColor * _sunGlint * 0.92;
 
-  // Elongated sodium street-lamp streaks & subtle downtown Vice City neon reflections
+  // Elongated sodium street-lamp streaks & vibrant downtown Vice City neon reflections
   float _gx = abs( mod( _awp.x + 26.0, 52.0 ) - 26.0 );
   float _gz = abs( mod( _awp.y + 26.0, 52.0 ) - 26.0 );
   float _lampPool = exp( -( _gx * _gx + _gz * _gz ) * 0.0082 );
-  float _streakX = exp( -_gx * _gx * 0.045 ) * ( 0.45 + 0.55 * sin( _awp.y * 0.35 + _patch * 4.0 ) );
-  float _streakZ = exp( -_gz * _gz * 0.045 ) * ( 0.45 + 0.55 * cos( _awp.x * 0.35 - _patch * 3.5 ) );
-  float _lampStreak = clamp( _lampPool * 0.88 + ( _streakX + _streakZ ) * 0.25, 0.0, 1.0 );
-  vec3 _sodiumCol = vec3( 1.0, 0.67, 0.28 );
+  float _streakX = exp( -_gx * _gx * 0.042 ) * ( 0.45 + 0.55 * sin( _awp.y * 0.35 + _patch * 4.0 ) );
+  float _streakZ = exp( -_gz * _gz * 0.042 ) * ( 0.45 + 0.55 * cos( _awp.x * 0.35 - _patch * 3.5 ) );
+  float _lampStreak = clamp( _lampPool * 0.92 + ( _streakX + _streakZ ) * 0.28, 0.0, 1.0 );
+  vec3 _sodiumCol = vec3( 1.0, 0.65, 0.28 );
 
-  float _neonZone = clamp( _downtownZone + _blvdAxis * 0.75 + _coastStrip * 0.9, 0.0, 1.0 );
+  float _neonZone = clamp( _downtownZone + _blvdAxis * 0.85 + _coastStrip * 1.0, 0.0, 1.0 );
   float _neonBand = 0.5 + 0.5 * sin( _awp.y * 0.14 + _awp.x * 0.11 + _patch * 2.2 );
-  vec3 _neonCol = mix( vec3( 1.0, 0.22, 0.68 ), vec3( 0.14, 0.88, 1.0 ), smoothstep( 0.28, 0.72, _neonBand ) );
+  vec3 _neonCol = mix( vec3( 1.0, 0.22, 0.72 ), vec3( 0.14, 0.92, 1.0 ), smoothstep( 0.26, 0.74, _neonBand ) );
 
   // Raindrop shimmer on wet film
   float _spark = 0.5 + 0.5 * sin( _awp.x * 11.3 + uTime * 7.2 ) * cos( _awp.y * 9.7 - uTime * 6.4 );
-  float _rainShimmer = uRainWet * smoothstep( 0.80, 0.99, _spark ) * 0.12;
+  float _rainShimmer = uRainWet * smoothstep( 0.80, 0.99, _spark ) * 0.14;
 
-  vec3 _wetRef = _skyRef * ( 0.15 + 0.30 * _afres );
-  _wetRef += _sodiumCol * _lampStreak * uLampGlow * ( 0.20 + 0.30 * _afres );
-  _wetRef += _neonCol * _neonZone * max( uLampGlow, 0.22 * uNight ) * ( 0.09 + 0.17 * _afres ) * smoothstep( 0.35, 0.85, _patch );
-  _wetRef += mix( uSkyHorizon, vec3( 0.86, 0.92, 1.0 ), 0.65 ) * ( _rainShimmer + uLightning * 0.26 );
+  vec3 _wetRef = _skyRef * ( 0.20 + 0.34 * _afres );
+  _wetRef += _sodiumCol * _lampStreak * uLampGlow * ( 0.26 + 0.34 * _afres );
+  _wetRef += _neonCol * _neonZone * max( uLampGlow, 0.32 * uNight ) * ( 0.15 + 0.26 * _afres ) * smoothstep( 0.30, 0.82, _patch );
+  _wetRef += mix( uSkyHorizon, vec3( 0.86, 0.92, 1.0 ), 0.65 ) * ( _rainShimmer + uLightning * 0.28 );
 
-  float _refStrength = _localWet * ( 0.19 + _afres * 0.56 );
-  outgoingLight += clamp( _wetRef * _refStrength, vec3( 0.0 ), vec3( 0.54 ) );
+  float _refStrength = _localWet * ( 0.24 + _afres * 0.62 );
+  outgoingLight += clamp( _wetRef * _refStrength, vec3( 0.0 ), vec3( 0.68 ) );
 }
 #include <opaque_fragment>`,
       );
@@ -990,7 +1072,7 @@ varying vec3 vWetAsphWorld;`,
   group.add(baseGround);
 
   // Expansive east coastal sand beach & live GLSL wave-animated ocean with golden sun-glitter path
-  const sandGeo = new THREE.PlaneGeometry(188, 8600);
+  const sandGeo = new THREE.PlaneGeometry(210, 10800);
   sandGeo.rotateX(-Math.PI / 2);
   const sandMesh = new THREE.Mesh(
     sandGeo,
@@ -1107,7 +1189,7 @@ varying vec3 vWetAsphWorld;`,
     uTime: { value: 0 },
     uNight: { value: 0.16 },
   };
-  const foamGeo = new THREE.PlaneGeometry(18, 8600);
+  const foamGeo = new THREE.PlaneGeometry(18, 10800);
   foamGeo.rotateX(-Math.PI / 2);
   const foamMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -1136,16 +1218,17 @@ varying vec3 vWetAsphWorld;`,
 
   // Mountains, Elevated Highway Ring, and Beach Pier + Ferris Wheel
   buildCoastalMountainRing(group);
-  buildElevatedHighwayLoop(group, textures, lampEmissiveMats);
+  buildElevatedHighwayLoop(group, textures, lampEmissiveMats, colliders);
   const ferrisWheel = buildBeachPierAndWheel(group, colliders, lampEmissiveMats);
 
-  // Wooden lifeguard towers along the expanded 2,288m golden sand beach
+  // Wooden lifeguard towers along the expanded 3,120m golden sand beach
   const lgWood = new THREE.MeshStandardMaterial({ color: 0xf0ead6, roughness: 0.72 });
   const lgAccent = new THREE.MeshStandardMaterial({ color: 0x2685b8, roughness: 0.65 });
-  for (let z = -1110; z <= 1110; z += 92) {
-    if (Math.abs(z - PIER_Z) < 32 || Math.abs(z - 364) < 28 || Math.abs(z + 364) < 28) continue;
+  for (let z = -1480; z <= 1480; z += 92) {
+    if (Math.abs(z - PIER_Z) < 32 || Math.abs(z - 364) < 28 || Math.abs(z + 364) < 28 || Math.abs(z - 988) < 28 || Math.abs(z + 988) < 28) continue;
     const lg = new THREE.Group();
     lg.position.set(BEACH_START_X + 38, 0.02, z);
+    colliders.push({ minX: BEACH_START_X + 36.4, maxX: BEACH_START_X + 39.6, minZ: z - 1.6, maxZ: z + 1.6 });
     for (const sx of [-1.2, 1.2]) {
       for (const sz of [-1.2, 1.2]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.0, 0.18), lgWood);
@@ -1209,16 +1292,16 @@ varying vec3 vWetAsphWorld;`,
   const _s = new THREE.Vector3();
   for (let i = 0; i < 96; i++) {
     const a = Math.PI * 0.44 + (i / 95) * Math.PI * 1.12;
-    const dist = 1480 + (i % 4) * 70;
-    const w = 26 + (i % 5) * 8;
-    const h = 98 + ((i * 31) % 176);
-    const d = 26 + (i % 3) * 8;
+    const dist = 1860 + (i % 4) * 85;
+    const w = 28 + (i % 5) * 9;
+    const h = 112 + ((i * 31) % 192);
+    const d = 28 + (i % 3) * 9;
     const bx = Math.cos(a) * dist;
     const bz = Math.sin(a) * dist;
     _s.set(w, h, d);
     _m.compose(new THREE.Vector3(bx, h / 2 - 2, bz), _q, _s);
     skylineTowers.setMatrixAt(i, _m);
-    const ch = 12 + (i % 3) * 10;
+    const ch = 14 + (i % 3) * 10;
     _s.set(w * 0.62, ch, d * 0.62);
     _m.compose(new THREE.Vector3(bx, h - 2 + ch / 2, bz), _q, _s);
     skylineCrowns.setMatrixAt(i, _m);
@@ -1236,7 +1319,7 @@ varying vec3 vWetAsphWorld;`,
 
   for (let i = 0; i < 68; i++) {
     const a = Math.PI * 0.46 + (i / 67) * Math.PI * 1.08;
-    const dist = 1650 + (i % 3) * 80;
+    const dist = 2090 + (i % 3) * 90;
     const w = 32 + (i % 4) * 10;
     const h = 120 + ((i * 41) % 180);
     _s.set(w, h, 32);
@@ -1300,6 +1383,8 @@ varying vec3 vWetAsphWorld;`,
     new THREE.Color(0xe6a82e), // Warm Amber Art-Deco Pavers
     new THREE.Color(0xe83eb2), // Miami Vice Magenta Strip
     new THREE.Color(0xc96c38), // Terracotta Canyon Shoulder
+    new THREE.Color(0x9b5cff), // Sunset Arts Violet Strip
+    new THREE.Color(0x38bdf8), // Electric Tramway Corridor
   ];
   const manholes: THREE.Matrix4[] = [];
   const roadStuds: THREE.Matrix4[] = [];
@@ -1308,10 +1393,10 @@ varying vec3 vWetAsphWorld;`,
   for (const rc of ROAD_CENTERS) {
     const rcIdx = Math.abs(Math.round(rc / 52));
     const roadStyle = rcIdx % 4; // 0: 4-lane express, 1: coastal/commercial 2-lane, 2: arterial 3-lane, 3: scenic avenue
-    const isExpress = rc === 0 || Math.abs(rc) === 312 || Math.abs(rc) === 624 || Math.abs(rc) === 884 || Math.abs(rc) === 1144 || Math.abs(rc) === 1248 || roadStyle === 0;
+    const isExpress = rc === 0 || Math.abs(rc) === 312 || Math.abs(rc) === 624 || Math.abs(rc) === 884 || Math.abs(rc) === 1144 || Math.abs(rc) === 1248 || Math.abs(rc) === 1456 || Math.abs(rc) === 1560 || roadStyle === 0;
     const zTheme = Math.abs(Math.round(rc / 52) * 37 + 11) % streetAccentPalette.length;
     const xTheme = Math.abs(Math.round(rc / 52) * 37 + 23) % streetAccentPalette.length;
-    for (let p = -1248; p < 1248; p += 52) {
+    for (let p = -1560; p < 1560; p += 52) {
       const segMid = p + 26;
       // Per-street colored signature lane strips (bike lanes, bus lanes, neon borders, sandstone shoulders)
       const stripWidthZ = zTheme === 1 ? 1.15 : zTheme === 2 ? 2.1 : 0.42;
@@ -1759,27 +1844,27 @@ float gtxrPuddleHash(vec2 p) {
   float _skyGrad = clamp( _pr.y * 1.65, 0.0, 1.0 );
   vec3 _skyRef = mix( uSkyHorizon, uSkyZenith, _skyGrad );
   _skyRef = mix( uGroundBounce * 0.4, _skyRef, smoothstep( -0.05, 0.25, _pr.y ) );
-  float _sunSpec = pow( max( dot( _pr, normalize( uSunDir ) ), 0.0 ), 38.0 ) * ( 1.0 - uNight * 0.92 );
-  _skyRef += uSunColor * _sunSpec * 1.08;
+  float _sunSpec = pow( max( dot( _pr, normalize( uSunDir ) ), 0.0 ), 34.0 ) * ( 1.0 - uNight * 0.88 );
+  _skyRef += uSunColor * _sunSpec * 1.38;
 
-  // Live sodium street-lamp mirror pools & downtown magenta/cyan neon reflections on wet puddles
+  // Live sodium street-lamp mirror pools & lush downtown/coastal Vice City magenta-cyan-gold neon reflections
   float _pxg = abs( mod( _pwp.x + 26.0, 52.0 ) - 26.0 );
   float _pzg = abs( mod( _pwp.y + 26.0, 52.0 ) - 26.0 );
-  float _lampRef = exp( -( _pxg * _pxg + _pzg * _pzg ) * 0.013 ) * ( 0.72 + 0.28 * abs( _windRip ) );
+  float _lampRef = exp( -( _pxg * _pxg + _pzg * _pzg ) * 0.012 ) * ( 0.78 + 0.22 * abs( _windRip ) );
   float _neonZone = max(
-    1.0 - smoothstep( 160.0, 420.0, length( _pwp ) ),
-    1.0 - smoothstep( 8.0, 34.0, abs( _pwp.x - 1146.0 ) )
+    1.0 - smoothstep( 180.0, 540.0, length( _pwp ) ),
+    1.0 - smoothstep( 8.0, 48.0, abs( _pwp.x - ${BEACH_START_X - 12}.0 ) )
   );
   float _neonBand = 0.5 + 0.5 * sin( _pwp.y * 0.24 + _pwp.x * 0.18 + _windRip * 0.55 );
-  vec3 _neonCol = mix( vec3( 1.0, 0.24, 0.72 ), vec3( 0.16, 0.92, 1.0 ), smoothstep( 0.26, 0.74, _neonBand ) );
+  vec3 _neonCol = mix( vec3( 1.0, 0.22, 0.74 ), vec3( 0.12, 0.95, 1.0 ), smoothstep( 0.24, 0.76, _neonBand ) );
 
-  vec3 _mirror = _skyRef * ( 0.44 + _fres * 0.58 );
-  _mirror += vec3( 1.0, 0.70, 0.32 ) * _lampRef * uLampGlow * 0.84;
-  _mirror += _neonCol * _neonZone * max( uLampGlow * 0.68, 0.22 ) * ( 0.28 + 0.34 * _fres );
-  _mirror += vec3( 0.85, 0.93, 1.0 ) * ( max( _rainRip, 0.0 ) * 0.36 + uLightning * 0.48 );
+  vec3 _mirror = _skyRef * ( 0.54 + _fres * 0.64 );
+  _mirror += vec3( 1.0, 0.70, 0.30 ) * _lampRef * uLampGlow * 1.05;
+  _mirror += _neonCol * _neonZone * max( uLampGlow * 0.88, 0.34 ) * ( 0.38 + 0.44 * _fres );
+  _mirror += vec3( 0.85, 0.93, 1.0 ) * ( max( _rainRip, 0.0 ) * 0.42 + uLightning * 0.52 );
 
-  float _wetBoost = 0.50 + uEffectiveWet * 0.52;
-  outgoingLight += clamp( _mirror * ( 0.18 + _fres * 0.58 ) * _wetBoost, vec3( 0.0 ), vec3( 0.76 ) );
+  float _wetBoost = 0.62 + uEffectiveWet * 0.58;
+  outgoingLight += clamp( _mirror * ( 0.24 + _fres * 0.66 ) * _wetBoost, vec3( 0.0 ), vec3( 0.96 ) );
 }
 #include <opaque_fragment>`,
       );
@@ -1840,35 +1925,35 @@ float gtxrPuddleHash(vec2 p) {
     pushPuddle(hx, hz, hsx, hsz, hrot);
   }
 
-  // Dense multi-lobe reflective wet asphalt puddles lining every avenue across the 44x44 metropolis
-  for (let i = 0; i < 560; i++) {
+  // Dense multi-lobe reflective wet asphalt puddles lining every avenue across the 60x60 metropolis
+  for (let i = 0; i < 880; i++) {
     const alongX = i % 2 === 0;
     const rc = ROAD_CENTERS[1 + Math.floor(rng() * (ROAD_CENTERS.length - 2))];
-    const coord = -1100 + rng() * 2200;
+    const coord = -1480 + rng() * 2960;
     const curbOff = (rng() > 0.5 ? 1 : -1) * (2.2 + rng() * 3.1);
     const px = alongX ? coord : rc + curbOff;
     const pz = alongX ? rc + curbOff : coord;
-    pushPuddle(px, pz, 4.2 + rng() * 5.8, 2.5 + rng() * 3.5, rng() * Math.PI * 2);
+    pushPuddle(px, pz, 4.6 + rng() * 6.4, 2.8 + rng() * 3.8, rng() * Math.PI * 2);
   }
   // Extra localized downtown boulevard curb & crosswalk puddle clusters along inner core avenues
   for (const rc of [-156, -104, -52, 0, 52, 104, 156]) {
-    for (let seg = -230; seg <= 230; seg += 34) {
-      if (rng() > 0.58) continue;
+    for (let seg = -260; seg <= 260; seg += 30) {
+      if (rng() > 0.72) continue;
       const side = rng() > 0.5 ? 1 : -1;
-      const off = side * (2.8 + rng() * 2.1);
+      const off = side * (2.6 + rng() * 2.2);
       // North-South avenue puddle
-      pushPuddle(rc + off, seg + (rng() - 0.5) * 10, 4.6 + rng() * 3.6, 2.6 + rng() * 1.9, (rng() - 0.5) * 0.45);
+      pushPuddle(rc + off, seg + (rng() - 0.5) * 10, 5.2 + rng() * 4.0, 2.9 + rng() * 2.2, (rng() - 0.5) * 0.45);
       // East-West avenue puddle
-      if (rng() > 0.35) {
-        pushPuddle(seg + (rng() - 0.5) * 10, rc - off, 4.4 + rng() * 3.8, 2.5 + rng() * 2.0, (rng() - 0.5) * 0.45);
+      if (rng() > 0.28) {
+        pushPuddle(seg + (rng() - 0.5) * 10, rc - off, 5.0 + rng() * 4.2, 2.8 + rng() * 2.2, (rng() - 0.5) * 0.45);
       }
     }
   }
-  // Extra coastal mist puddles glistening along the Ocean Drive beachfront boulevard
-  for (let z = -1100; z <= 1100; z += 44) {
-    const px = BEACH_START_X - 5.2 - rng() * 4.8;
+  // Extra coastal mist puddles glistening along the 3.1km Ocean Drive beachfront boulevard
+  for (let z = -1480; z <= 1480; z += 40) {
+    const px = BEACH_START_X - 5.2 - rng() * 5.2;
     const pz = z + (rng() - 0.5) * 16;
-    pushPuddle(px, pz, 5.2 + rng() * 4.6, 2.8 + rng() * 2.4, (rng() - 0.5) * 0.55);
+    pushPuddle(px, pz, 5.8 + rng() * 4.8, 3.1 + rng() * 2.6, (rng() - 0.5) * 0.55);
   }
   const puddlePlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const helipadMat = new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.72, metalness: 0.12 });
@@ -2140,6 +2225,17 @@ float gtxrPuddleHash(vec2 p) {
   const limestoneMats: THREE.Matrix4[] = [];
   const hangarRoofMats: THREE.Matrix4[] = [];
   const skyportTrimMats: THREE.Matrix4[] = [];
+  // 3 NEW inner-city distinct neighborhoods: Sunset Arts, Neo-Brutalist Quarter, Old Town Courtyards!
+  const artsWallMats: THREE.Matrix4[] = [];
+  const artsWallColors: number[] = [];
+  const artsCanopyMats: THREE.Matrix4[] = [];
+  const brutConcreteMats: THREE.Matrix4[] = [];
+  const brutGardenMats: THREE.Matrix4[] = [];
+  const oldStuccoMats: THREE.Matrix4[] = [];
+  const oldTileRoofMats: THREE.Matrix4[] = [];
+  const cylAtriumMats: THREE.Matrix4[] = [];
+  const cylAtriumColors: number[] = [];
+  const artsPalette = [0xf28482, 0x84a59d, 0xf6bd60, 0xb8a1d9, 0x67d5e8, 0xff9f68];
   // Vice City Ocean Drive animated GLSL neon glow layers (3 single instanced draw calls!)
   const oceanNeonUniforms: OceanNeonUniforms = {
     uTime: { value: 0 },
@@ -2159,19 +2255,20 @@ float gtxrPuddleHash(vec2 p) {
   const streetTowerTints = [0xffffff, 0xe6f0fa, 0xfaeede, 0xddeee8, 0xf2e6f5, 0xedf2fa, 0xf5e8dc, 0xdce6f2];
 
   const blockIndices = [
-    -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    -30, -29, -28, -27, -26, -25, -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
   ];
   for (const bx of blockIndices) {
     for (const bz of blockIndices) {
       const cx = (bx + 0.5) * CELL_STRIDE;
       const cz = (bz + 0.5) * CELL_STRIDE;
       const distFromCore = Math.hypot(bx + 0.5, bz + 0.5);
-      // Deterministic per-street architectural DNA hash
+      // Deterministic per-block & per-street architectural DNA hash so every single block is unique!
       const aveSig = Math.abs(bx * 17 + 101) % 8;
       const stSig = Math.abs(bz * 23 + 137) % 8;
-      const streetSig = (aveSig + stSig * 3) % 8;
-      const neonChoice = (aveSig + bz * 5 + 400) % 4;
+      const blockHash = Math.abs((bx * 73856093) ^ (bz * 19349663));
+      const streetSig = (aveSig + stSig * 3 + (blockHash % 3)) % 8;
+      const neonChoice = (aveSig + bz * 5 + 400 + (blockHash % 2)) % 4;
       const trimBucketForStreet =
         neonChoice === 0
           ? cyberFinCyanMats
@@ -2190,18 +2287,21 @@ float gtxrPuddleHash(vec2 p) {
 
       const isInner = distFromCore < 3.4;
       const isHeroZone = Math.abs(bx + 0.5) <= 3.6 && Math.abs(bz + 0.5) <= 3.6;
-      const isBeachRow = bx === 23 || (bx === 22 && Math.abs(bz) <= 14);
+      const isBeachRow = bx === 29 || (bx === 28 && Math.abs(bz) <= 22);
       const isGrandMarina = !isBeachRow && bx >= 14 && bz >= 10;
       const isDesertCanyon = !isBeachRow && bx <= -16 && bz <= -10;
       const isBotanicalValley = !isBeachRow && bx <= -15 && bz >= 10;
       const isSkyport = !isBeachRow && bx >= 12 && bz <= -12;
-      const isCyberStrip = !isBeachRow && !isGrandMarina && !isDesertCanyon && !isBotanicalValley && !isSkyport && (bx === -2 || bx === -1 || bz === -2) && !(bx === 0 && bz === -1) && distFromCore < 12;
+      const isSunsetArts = !isBeachRow && !isGrandMarina && !isSkyport && bx >= 6 && bx <= 13 && bz >= 1 && bz <= 9;
+      const isBrutalist = !isBeachRow && !isDesertCanyon && bx >= -10 && bx <= -5 && bz >= -10 && bz <= -3;
+      const isOldTown = !isBeachRow && !isBotanicalValley && bx >= -10 && bx <= -4 && bz >= 4 && bz <= 10;
+      const isCyberStrip = !isBeachRow && !isGrandMarina && !isDesertCanyon && !isBotanicalValley && !isSkyport && !isSunsetArts && !isBrutalist && !isOldTown && (bx === -2 || bx === -1 || bz === -2) && !(bx === 0 && bz === -1) && distFromCore < 12;
       const isChinatown = !isBeachRow && !isSkyport && bx >= 2 && bx <= 7 && bz >= -3 && bz <= 0;
       const isIndustrial = !isBeachRow && !isChinatown && !isSkyport && !isGrandMarina && bx >= 4 && bz <= -4;
-      const isVinewoodHills = !isBeachRow && !isDesertCanyon && !isBotanicalValley && (bx <= -11 || (bz <= -11 && bx < 2));
-      const isSuburb = !isBeachRow && !isVinewoodHills && !isDesertCanyon && !isBotanicalValley && !isGrandMarina && !isSkyport && (bx <= -5 || bz >= 5 || (bx >= 7 && bz >= 3));
+      const isVinewoodHills = !isBeachRow && !isDesertCanyon && !isBotanicalValley && !isBrutalist && (bx <= -11 || (bz <= -11 && bx < 2));
+      const isSuburb = !isBeachRow && !isVinewoodHills && !isDesertCanyon && !isBotanicalValley && !isGrandMarina && !isSkyport && !isSunsetArts && !isBrutalist && !isOldTown && (bx <= -5 || bz >= 5 || (bx >= 7 && bz >= 3));
       const isMidtownLoft =
-        !isBeachRow && !isGrandMarina && !isDesertCanyon && !isBotanicalValley && !isSkyport &&
+        !isBeachRow && !isGrandMarina && !isDesertCanyon && !isBotanicalValley && !isSkyport && !isSunsetArts && !isBrutalist && !isOldTown &&
         !isCyberStrip && !isChinatown && !isIndustrial && !isVinewoodHills && !isSuburb &&
         (bz === 1 || bz === 2 || bx === -3 || bx === -4 || (Math.abs(bx + 0.5) > 3.5 && (bx + bz) % 2 === 0));
 
@@ -2489,6 +2589,76 @@ float gtxrPuddleHash(vec2 p) {
           colliders.push({ minX: cx - 14, maxX: cx + 14, minZ: cz - 11, maxZ: cz + 11 });
           buildingFootprints.push({ x: cx, z: cz, w: 28, d: 22 });
         }
+        continue;
+      }
+
+      // DISTRICT: Sunset Arts District (pastel terraced gallery blocks, shade canopies & sculpture plazas!)
+      if (isSunsetArts) {
+        const pal = artsPalette[(aveSig + stSig) % artsPalette.length];
+        const pal2 = artsPalette[(aveSig + stSig + 2) % artsPalette.length];
+        const gh1 = 10 + (blockHash % 14);
+        const gh2 = 8 + ((blockHash >> 3) % 12);
+        _s.set(14.5, gh1, 14.5);
+        _m.compose(new THREE.Vector3(cx - 7.8, 0.24 + gh1 / 2, cz - 7.2), _q, _s);
+        artsWallMats.push(_m.clone());
+        artsWallColors.push(pal);
+        _s.set(15.2, 0.5, 15.2);
+        _m.compose(new THREE.Vector3(cx - 7.8, 0.24 + gh1 + 0.25, cz - 7.2), _q, _s);
+        artsCanopyMats.push(_m.clone());
+        _s.set(13.5, gh2, 16.5);
+        _m.compose(new THREE.Vector3(cx + 8.0, 0.24 + gh2 / 2, cz + 6.5), _q, _s);
+        artsWallMats.push(_m.clone());
+        artsWallColors.push(pal2);
+        _s.set(14.0, 0.45, 17.0);
+        _m.compose(new THREE.Vector3(cx + 8.0, 0.24 + 4.4, cz + 6.5), _q, _s);
+        trimBucketForStreet.push(_m.clone());
+        colliders.push(
+          { minX: cx - 15.1, maxX: cx - 0.5, minZ: cz - 14.5, maxZ: cz + 0.1 },
+          { minX: cx + 1.2, maxX: cx + 14.8, minZ: cz - 1.8, maxZ: cz + 14.8 },
+        );
+        buildingFootprints.push({ x: cx - 7.8, z: cz - 7.2, w: 14.5, d: 14.5 }, { x: cx + 8.0, z: cz + 6.5, w: 13.5, d: 16.5 });
+        continue;
+      }
+
+      // DISTRICT: Neo-Brutalist Quarter (monumental stepped raw concrete blocks & recessed glowing skygardens!)
+      if (isBrutalist) {
+        const bh1 = 22 + (blockHash % 24);
+        const bw = 22 + (blockHash % 6);
+        _s.set(bw, bh1 * 0.55, 22);
+        _m.compose(new THREE.Vector3(cx, 0.24 + bh1 * 0.275, cz), _q, _s);
+        brutConcreteMats.push(_m.clone());
+        _s.set(bw - 3, 2.8, 19);
+        _m.compose(new THREE.Vector3(cx, 0.24 + bh1 * 0.55 + 1.4, cz), _q, _s);
+        brutGardenMats.push(_m.clone());
+        _s.set(bw + 4.5, bh1 * 0.42, 24);
+        _m.compose(new THREE.Vector3(cx, 0.24 + bh1 * 0.55 + 2.8 + bh1 * 0.21, cz), _q, _s);
+        brutConcreteMats.push(_m.clone());
+        colliders.push({ minX: cx - bw / 2, maxX: cx + bw / 2, minZ: cz - 11, maxZ: cz + 11 });
+        buildingFootprints.push({ x: cx, z: cz, w: bw, d: 22, h: bh1 });
+        continue;
+      }
+
+      // DISTRICT: Old Town Courtyards (European cream stucco perimeter walls + terracotta pitched roofs + center lawn!)
+      if (isOldTown) {
+        _s.set(16, 0.08, 16);
+        _m.compose(new THREE.Vector3(cx, 0.26, cz), _q, _s);
+        outerLawnMats.push(_m.clone());
+        const oh = 10.5 + (blockHash % 6);
+        for (const [ox, oz, ow, od] of [
+          [0, -11.5, 29, 7.2],
+          [0, 11.5, 29, 7.2],
+          [-11.5, 0, 7.2, 16],
+          [11.5, 0, 7.2, 16],
+        ] as const) {
+          _s.set(ow, oh, od);
+          _m.compose(new THREE.Vector3(cx + ox, 0.24 + oh / 2, cz + oz), _q, _s);
+          oldStuccoMats.push(_m.clone());
+          _s.set(ow + 0.9, 1.8, od + 0.9);
+          _m.compose(new THREE.Vector3(cx + ox, 0.24 + oh + 0.9, cz + oz), _q, _s);
+          oldTileRoofMats.push(_m.clone());
+          colliders.push({ minX: cx + ox - ow / 2, maxX: cx + ox + ow / 2, minZ: cz + oz - od / 2, maxZ: cz + oz + od / 2 });
+        }
+        buildingFootprints.push({ x: cx, z: cz, w: 30, d: 30, h: oh });
         continue;
       }
 
@@ -2874,7 +3044,7 @@ float gtxrPuddleHash(vec2 p) {
         buildingFootprints.push({ x: tx, z: tz, w: tw, d: td, h: th });
       };
 
-      const massingStyle = (aveSig * 3 + stSig) % 4;
+      const massingStyle = (aveSig * 3 + stSig + (blockHash % 5)) % 6;
       if (isHeroZone || isBeachRow) {
         if ((bx + bz) % 2 === 0) {
           const w1 = (BLOCK_SIZE - 12.5) / 2;
@@ -2901,6 +3071,24 @@ float gtxrPuddleHash(vec2 p) {
         pushInstancedTower(cx + 7.8, cz - 7.8, qSz, qSz, hMin * 0.85 + rng() * (hSpan * 0.72), 1);
         pushInstancedTower(cx - 7.8, cz + 7.8, qSz, qSz, hMin * 0.85 + rng() * (hSpan * 0.72), 2);
         pushInstancedTower(cx + 7.8, cz + 7.8, qSz, qSz, hMin * 0.85 + rng() * (hSpan * 0.72), 3);
+      } else if (massingStyle === 3) {
+        // L-shape terraced podium + offset corner skyscraper
+        const th = hMin + rng() * hSpan * 1.05;
+        pushInstancedTower(cx - 6.5, cz - 6.5, 16, 16, th, 1);
+        pushInstancedTower(cx + 5.5, cz + 7.0, 17, 13, Math.max(12, th * 0.42), 2);
+      } else if (massingStyle === 4) {
+        // Sleek cylindrical glass atrium skyscraper!
+        const rad = 10.5 + (blockHash % 3) * 1.2;
+        const ch = hMin + rng() * hSpan * 1.08;
+        _s.set(rad, ch, rad);
+        _m.compose(new THREE.Vector3(cx, 0.24 + ch / 2, cz), _q, _s);
+        cylAtriumMats.push(_m.clone());
+        cylAtriumColors.push(streetTowerTint);
+        _s.set(rad * 0.92, 0.65, rad * 0.92);
+        _m.compose(new THREE.Vector3(cx, 0.24 + ch + 0.35, cz), _q, _s);
+        outerRoofMats.push(_m.clone());
+        colliders.push({ minX: cx - rad, maxX: cx + rad, minZ: cz - rad, maxZ: cz + rad });
+        buildingFootprints.push({ x: cx, z: cz, w: rad * 2, d: rad * 2, h: ch });
       } else {
         // Monumental single setback monolith dominating the block corner
         pushInstancedTower(cx, cz, BLOCK_SIZE - 9.5, BLOCK_SIZE - 9.5, hMin + rng() * hSpan * 1.12, 0);
@@ -3009,6 +3197,20 @@ float gtxrPuddleHash(vec2 p) {
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xeae0cc, roughness: 0.68, envMapIntensity: 1.15 }), limestoneMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.28, metalness: 0.78, envMapIntensity: 1.65 }), hangarRoofMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x253852, roughness: 0.26, metalness: 0.74, envMapIntensity: 1.5 }), skyportTrimMats, false);
+  // 3 NEW Neighborhoods + Cylindrical Glass Atrium Towers:
+  addInstColored(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0.08 }), artsWallMats, artsWallColors, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x262b38, roughness: 0.52, metalness: 0.35 }), artsCanopyMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x8f9499, roughness: 0.88, metalness: 0.06 }), brutConcreteMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x2e8b57, emissive: 0x0f3b22, emissiveIntensity: 0.45, roughness: 0.72 }), brutGardenMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xefe3ce, roughness: 0.76, metalness: 0.04 }), oldStuccoMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xb84f32, roughness: 0.80, metalness: 0.06 }), oldTileRoofMats, false);
+  addInstColored(
+    new THREE.CylinderGeometry(1, 1, 1, 14),
+    new THREE.MeshStandardMaterial({ color: 0xc2d8ee, roughness: 0.14, metalness: 0.86, envMapIntensity: 2.1 }),
+    cylAtriumMats,
+    cylAtriumColors,
+    false,
+  );
 
   // Ocean Drive Vice City custom animated GLSL neon glow shaders (3 draw calls total!)
   if (oceanNeonTubeMats.length) {
@@ -3218,10 +3420,12 @@ float gtxrPuddleHash(vec2 p) {
     metalness: 0.04,
   });
   for (const [zStart, zEnd] of [
-    [-1156, -369.8],
+    [-1556, -994.2],
+    [-981.8, -369.8],
     [-358.2, -7.4],
     [7.4, 358.8],
-    [369.2, 1156],
+    [369.2, 981.8],
+    [994.2, 1556],
   ] as const) {
     const segLen = zEnd - zStart;
     const segCenterZ = (zStart + zEnd) * 0.5;
@@ -3236,11 +3440,29 @@ float gtxrPuddleHash(vec2 p) {
     group.add(stoneWalk, timberEdge, seaCurb);
   }
 
+  // Coastal boardwalk wooden pergola arches with warm lantern tops spanning the 3.1km oceanfront!
+  const pergPillarMats: THREE.Matrix4[] = [];
+  const pergBeamMats: THREE.Matrix4[] = [];
+  for (let pz = -1460; pz <= 1460; pz += 48) {
+    if (Math.abs(pz - PIER_Z) < 18 || Math.abs(pz - 364) < 16 || Math.abs(pz + 364) < 16 || Math.abs(pz - 988) < 16 || Math.abs(pz + 988) < 16) continue;
+    _s.set(0.28, 3.8, 0.28);
+    _m.compose(new THREE.Vector3(BEACH_START_X + 3.2, 2.0, pz), _q, _s);
+    pergPillarMats.push(_m.clone());
+    _m.compose(new THREE.Vector3(BEACH_START_X + 7.6, 2.0, pz), _q, _s);
+    pergPillarMats.push(_m.clone());
+    _s.set(5.2, 0.32, 0.42);
+    _m.compose(new THREE.Vector3(BEACH_START_X + 5.4, 3.95, pz), _q, _s);
+    pergBeamMats.push(_m.clone());
+  }
+  const pergWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f4d30, roughness: 0.86 });
+  addInst(unitBox, pergWoodMat, pergPillarMats, false);
+  addInst(unitBox, pergWoodMat, pergBeamMats, false);
+
   // Coastal shaded beach cabanas & tiki pavilions lining the Ocean Beach boardwalk sand
   const cabanaRoofMat = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.82 });
   const cabanaPostMat = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.9 });
-  for (let cz = -1080; cz <= 1080; cz += 130) {
-    if (Math.abs(cz - PIER_Z) < 28 || Math.abs(cz - 364) < 26 || Math.abs(cz + 364) < 26) continue;
+  for (let cz = -1440; cz <= 1440; cz += 130) {
+    if (Math.abs(cz - PIER_Z) < 28 || Math.abs(cz - 364) < 26 || Math.abs(cz + 364) < 26 || Math.abs(cz - 988) < 26 || Math.abs(cz + 988) < 26) continue;
     const cab = new THREE.Group();
     cab.position.set(BEACH_START_X + 16.5, 0.02, cz);
     for (const sx of [-1.8, 1.8]) {
@@ -3259,8 +3481,8 @@ float gtxrPuddleHash(vec2 p) {
 
   _s.set(1, 1, 1);
   // Promenade stone planters, oceanfront benches, bollards, lamps & staggered coconut palm colonnade
-  for (let z = -1120; z <= 1120; z += 18) {
-    if (Math.abs(z - PIER_Z) < 11 || Math.abs(z - 364) < 9 || Math.abs(z + 364) < 9) continue;
+  for (let z = -1480; z <= 1480; z += 18) {
+    if (Math.abs(z - PIER_Z) < 11 || Math.abs(z - 364) < 9 || Math.abs(z + 364) < 9 || Math.abs(z - 988) < 9 || Math.abs(z + 988) < 9) continue;
     // Curbside coastal palm in stone planter
     _m.compose(new THREE.Vector3(BEACH_START_X - 1.2, 0.36, z), _q, _s);
     planterMats.push(_m.clone());
@@ -3268,7 +3490,7 @@ float gtxrPuddleHash(vec2 p) {
 
     // Oceanfront boardwalk palm staggered by +9m
     const z2 = z + 9;
-    if (z2 <= 1120 && Math.abs(z2 - PIER_Z) >= 11 && Math.abs(z2 - 364) >= 9 && Math.abs(z2 + 364) >= 9) {
+    if (z2 <= 1480 && Math.abs(z2 - PIER_Z) >= 11 && Math.abs(z2 - 364) >= 9 && Math.abs(z2 + 364) >= 9 && Math.abs(z2 - 988) >= 9 && Math.abs(z2 + 988) >= 9) {
       _m.compose(new THREE.Vector3(BEACH_START_X + 5.8, 0.36, z2), _q, _s);
       planterMats.push(_m.clone());
       addPalm(BEACH_START_X + 5.8, 0.44, z2, 8.6 + rng() * 4.2);
@@ -3320,9 +3542,9 @@ float gtxrPuddleHash(vec2 p) {
   addInst(puddlePlane, puddleRimMat, puddleRimMatrices);
   addInst(puddlePlane, puddleMat, puddleMatrices);
 
-  // Natural curved multi-tier beach sand coconut palm groves spanning the 2,288m golden coastline
-  for (let z = -1120; z <= 1120; z += 13) {
-    if (Math.abs(z - PIER_Z) < 14 || Math.abs(z - 364) < 12 || Math.abs(z + 364) < 12) continue;
+  // Natural curved multi-tier beach sand coconut palm groves spanning the 3,120m golden coastline
+  for (let z = -1480; z <= 1480; z += 13) {
+    if (Math.abs(z - PIER_Z) < 14 || Math.abs(z - 364) < 12 || Math.abs(z + 364) < 12 || Math.abs(z - 988) < 12 || Math.abs(z + 988) < 12) continue;
     const x1 = BEACH_START_X + 10.8 + rng() * 10.0;
     addPalm(x1, 0.02, z, 9.2 + rng() * 4.6);
     // Multi-tier companion palm clustered beside tall mature beach palm for organic grove silhouettes

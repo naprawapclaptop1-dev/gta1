@@ -881,26 +881,26 @@ export class EnvironmentController {
     const sunsetDampBoost =
       THREE.MathUtils.smoothstep(this.timeOfDay, 15.6, 17.1) *
       (1 - THREE.MathUtils.smoothstep(this.timeOfDay, 20.8, 22.8));
-    const effectiveWet = Math.max(this.rainIntensity, sunsetDampBoost * 0.28);
-    this.city.asphaltMat.color.copy(DRY_ASPHALT_COLOR).lerp(WET_ASPHALT_COLOR, 0.26 + effectiveWet * 0.74);
-    this.city.asphaltMat.roughness = THREE.MathUtils.lerp(0.68, 0.16, effectiveWet);
-    this.city.asphaltMat.metalness = THREE.MathUtils.lerp(0.08, 0.36, effectiveWet);
-    this.city.asphaltMat.clearcoat = THREE.MathUtils.lerp(0.08, 0.78, effectiveWet);
-    this.city.asphaltMat.clearcoatRoughness = THREE.MathUtils.lerp(0.42, 0.06, effectiveWet);
-    this.city.asphaltMat.normalScale.setScalar(THREE.MathUtils.lerp(0.62, 0.26, effectiveWet));
+    const effectiveWet = Math.max(this.rainIntensity, sunsetDampBoost * 0.46);
+    this.city.asphaltMat.color.copy(DRY_ASPHALT_COLOR).lerp(WET_ASPHALT_COLOR, 0.34 + effectiveWet * 0.66);
+    this.city.asphaltMat.roughness = THREE.MathUtils.lerp(0.64, 0.14, effectiveWet);
+    this.city.asphaltMat.metalness = THREE.MathUtils.lerp(0.10, 0.40, effectiveWet);
+    this.city.asphaltMat.clearcoat = THREE.MathUtils.lerp(0.12, 0.85, effectiveWet);
+    this.city.asphaltMat.clearcoatRoughness = THREE.MathUtils.lerp(0.38, 0.05, effectiveWet);
+    this.city.asphaltMat.normalScale.setScalar(THREE.MathUtils.lerp(0.58, 0.24, effectiveWet));
     this.city.asphaltMat.envMapIntensity =
-      THREE.MathUtils.lerp(0.46, 1.08, effectiveWet) + this.lightningFlash * 0.36;
-    this.city.asphaltMat.bumpScale = THREE.MathUtils.lerp(0.24, 0.09, effectiveWet);
+      THREE.MathUtils.lerp(0.56, 1.24, effectiveWet) + this.lightningFlash * 0.36;
+    this.city.asphaltMat.bumpScale = THREE.MathUtils.lerp(0.22, 0.08, effectiveWet);
 
-    this.city.puddleMat.opacity = THREE.MathUtils.lerp(0.48, 0.90, effectiveWet);
-    this.city.puddleMat.roughness = THREE.MathUtils.lerp(0.055, 0.014, effectiveWet);
-    this.city.puddleMat.metalness = THREE.MathUtils.lerp(0.52, 0.86, effectiveWet);
-    this.city.puddleMat.clearcoat = THREE.MathUtils.lerp(0.60, 1.0, effectiveWet);
-    this.city.puddleMat.clearcoatRoughness = THREE.MathUtils.lerp(0.07, 0.014, effectiveWet);
+    this.city.puddleMat.opacity = THREE.MathUtils.lerp(0.62, 0.94, effectiveWet);
+    this.city.puddleMat.roughness = THREE.MathUtils.lerp(0.04, 0.012, effectiveWet);
+    this.city.puddleMat.metalness = THREE.MathUtils.lerp(0.62, 0.90, effectiveWet);
+    this.city.puddleMat.clearcoat = THREE.MathUtils.lerp(0.75, 1.0, effectiveWet);
+    this.city.puddleMat.clearcoatRoughness = THREE.MathUtils.lerp(0.05, 0.012, effectiveWet);
     this.city.puddleMat.envMapIntensity =
-      THREE.MathUtils.lerp(0.82, 1.52, effectiveWet) + this.lightningFlash * 0.50;
-    this.city.puddleMat.bumpScale = THREE.MathUtils.lerp(0.048, 0.165, this.rainIntensity);
-    this.city.puddleRimMat.opacity = THREE.MathUtils.lerp(0.22, 0.48, effectiveWet);
+      THREE.MathUtils.lerp(1.05, 1.72, effectiveWet) + this.lightningFlash * 0.50;
+    this.city.puddleMat.bumpScale = THREE.MathUtils.lerp(0.045, 0.165, this.rainIntensity);
+    this.city.puddleRimMat.opacity = THREE.MathUtils.lerp(0.28, 0.54, effectiveWet);
 
     // Smooth early golden-hour / dusk / night / storm ignition for warm street lamps, layered halos, volumetric cones, windows, and neon signs
     const sunsetHaloWindow =
@@ -921,31 +921,31 @@ export class EnvironmentController {
     this.city.lampConeUniforms.uNight.value = this.nightFactor;
 
     // Live wet boulevard asphalt & puddle reflection uniforms
-    this.city.wetRoadUniforms.uWetness.value = Math.max(effectiveWet, sunsetHaloWindow * 0.24);
-    this.city.wetRoadUniforms.uLampGlow.value = haloGlow;
-    this.city.puddleUniforms.uEffectiveWet.value = effectiveWet;
-    this.city.puddleUniforms.uLampGlow.value = haloGlow;
+    this.city.wetRoadUniforms.uWetness.value = Math.max(effectiveWet, sunsetHaloWindow * 0.38);
+    this.city.wetRoadUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.68);
+    this.city.puddleUniforms.uEffectiveWet.value = Math.max(effectiveWet, sunsetHaloWindow * 0.42);
+    this.city.puddleUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.72);
 
     for (const entry of this.city.lampEmissiveMats) {
-      entry.mat.emissiveIntensity = THREE.MathUtils.lerp(0.28, entry.base * 1.05, haloGlow);
+      entry.mat.emissiveIntensity = THREE.MathUtils.lerp(0.32, entry.base * 1.15, haloGlow);
     }
 
-    const neonMult = THREE.MathUtils.lerp(0.68, 2.55, Math.max(this.lampLevel, this.stormDark * 0.8, sunsetHaloWindow * 0.68));
+    const neonMult = THREE.MathUtils.lerp(0.95, 2.95, Math.max(this.lampLevel, this.stormDark * 0.8, sunsetHaloWindow * 0.78));
     for (const entry of this.city.neonEmissiveMats) {
-      const shimmer = this.lampLevel > 0.15 || sunsetHaloWindow > 0.25 ? 1 + 0.06 * Math.sin(this.elapsed * 3.1 + entry.phase) : 1;
+      const shimmer = this.lampLevel > 0.15 || sunsetHaloWindow > 0.2 ? 1 + 0.06 * Math.sin(this.elapsed * 3.1 + entry.phase) : 1;
       entry.mat.emissiveIntensity = entry.base * neonMult * shimmer;
     }
 
     // Drive animated Vice City Ocean Drive neon glow shaders (tubes, storefronts, wet sidewalk pools)
     this.city.oceanNeonUniforms.uTime.value = this.elapsed;
     this.city.oceanNeonUniforms.uNight.value = THREE.MathUtils.clamp(
-      Math.max(this.lampLevel, this.stormDark * 0.82, sunsetHaloWindow * 0.74),
-      0.34,
+      Math.max(this.lampLevel, this.stormDark * 0.82, sunsetHaloWindow * 0.84),
+      0.52,
       1.0,
     );
     this.city.oceanNeonUniforms.uRain.value = Math.min(
       1.0,
-      Math.max(this.rainIntensity, sunsetDampBoost * 0.36) + this.lightningFlash * 0.24,
+      Math.max(this.rainIntensity, sunsetDampBoost * 0.48) + this.lightningFlash * 0.24,
     );
 
     const winMult = THREE.MathUtils.lerp(0.24, 1.52, Math.max(this.nightFactor, this.stormDark * 0.72));

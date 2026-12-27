@@ -96,11 +96,11 @@ export class CinematicXRPass extends xb.XRPass {
 
           // Dual-energy extraction: strongly favor saturated neon tubes/strobes & hot headlight cores
           // while keeping ordinary sunlit pavement and matte walls clean
-          float neonBias = smoothstep(0.24, 0.72, chroma) * smoothstep(0.32, 0.84, maxC) * 0.42;
-          float hotCore = smoothstep(0.86, 1.35, lm) * 0.24;
+          float neonBias = smoothstep(0.20, 0.68, chroma) * smoothstep(0.28, 0.80, maxC) * 0.56;
+          float hotCore = smoothstep(0.82, 1.32, lm) * 0.30;
           float energy = lm + neonBias + hotCore;
-          float duskRain = max(smoothstep(0.06, 0.52, uNight), uRain * 0.52);
-          float thresh = mix(0.88, 0.54, duskRain);
+          float duskRain = max(smoothstep(0.04, 0.48, uNight), uRain * 0.52);
+          float thresh = mix(0.80, 0.44, duskRain);
           float knee = 0.28;
           float rq = clamp(energy - (thresh - knee), 0.0, knee * 2.0);
           float soft = max(energy - thresh, (rq * rq) / max(0.001, 4.0 * knee)) / max(energy, 0.001);
@@ -502,28 +502,28 @@ export class CinematicXRPass extends xb.XRPass {
           if (uv.y > 0.50) return vec3(0.0);
 
           float goldenDusk = exp(-pow((uSunElev - 0.14) / 0.32, 2.0)) * (1.0 - smoothstep(0.62, 0.92, uNight));
-          // Stay subtle in dry daylight so bright sky never bleaches asphalt white; ramp up in rain, night & golden dusk
-          float wetness = clamp(0.10 + uRain * 0.82 + smoothstep(0.15, 0.70, uNight) * 0.36 + goldenDusk * 0.18, 0.10, 1.0);
+          // Stay clean in bright dry midday; ramp up richly in tropical sunset golden hour, night & rain
+          float wetness = clamp(0.16 + uRain * 0.82 + smoothstep(0.12, 0.68, uNight) * 0.42 + goldenDusk * 0.34, 0.16, 1.0);
           float carProtect = 1.0 - smoothstep(0.26, 0.08, length((uv - vec2(0.5, 0.28)) * vec2(1.45, 1.95)));
           if (uHasDepth > 0.5) {
             float dC = linearizeDepth(texture2D(tDepth, uv).r);
             float dU = linearizeDepth(texture2D(tDepth, clamp(uv + vec2(0.0, texel.y * 8.0), 0.001, 0.999)).r);
             if (dC < 14.0 && abs(dC - dU) < 0.45) return vec3(0.0);
-            if (dC > 225.0) return vec3(0.0);
+            if (dC > 240.0) return vec3(0.0);
           }
 
           float roadBand = smoothstep(0.50, 0.12, uv.y) * smoothstep(0.0, 0.04, uv.y);
-          float asphaltMask = (1.0 - smoothstep(0.24, 0.50, luma(baseCol))) * smoothstep(0.015, 0.065, luma(baseCol));
+          float asphaltMask = (1.0 - smoothstep(0.24, 0.52, luma(baseCol))) * smoothstep(0.015, 0.065, luma(baseCol));
           float fresnelAngle = smoothstep(0.04, 0.45, uv.y);
 
           // Multi-lobe road puddles + longitudinal damp tire-polish lanes
           float puddleField = 0.5 + 0.5 * sin(uv.x * 27.0 + sin(uv.y * 17.0) * 1.6);
           float microStreaks = 0.5 + 0.5 * sin(uv.x * 92.0 - uv.y * 14.0);
-          float puddlePatch = smoothstep(0.20, 0.84, puddleField * 0.76 + microStreaks * 0.24);
+          float puddlePatch = smoothstep(0.18, 0.82, puddleField * 0.76 + microStreaks * 0.24);
           float sheenWeight = mix(
-            0.16 * mix(0.65, 1.25, puddlePatch),
-            0.58 * mix(0.72, 1.38, puddlePatch),
-            max(uRain, max(smoothstep(0.18, 0.78, uNight) * 0.48, goldenDusk * 0.24))
+            0.22 * mix(0.70, 1.32, puddlePatch),
+            0.68 * mix(0.76, 1.44, puddlePatch),
+            max(uRain, max(smoothstep(0.15, 0.76, uNight) * 0.56, goldenDusk * 0.42))
           );
           float mask = roadBand * asphaltMask * carProtect * wetness * mix(0.08, sheenWeight, fresnelAngle);
           if (mask < 0.003) return vec3(0.0);
@@ -569,7 +569,7 @@ export class CinematicXRPass extends xb.XRPass {
           float goldenPeak = exp(-pow((uSunElev - 0.14) / 0.28, 2.0));
           float nightFade = 1.0 - smoothstep(0.56, 0.86, uNight);
           float elevMask = smoothstep(-0.10, 0.09, uSunElev);
-          float strength = uSunVisible * nightFade * elevMask * (1.0 - uRain * 0.65) * (0.22 + 0.36 * goldenPeak);
+          float strength = uSunVisible * nightFade * elevMask * (1.0 - uRain * 0.65) * (0.34 + 0.52 * goldenPeak);
           if (strength <= 0.01) return vec3(0.0);
 
           vec2 toSun = uSunScreen - uv;
@@ -597,21 +597,21 @@ export class CinematicXRPass extends xb.XRPass {
               skyOcc = smoothstep(28.0, 130.0, linS);
               if (dS >= 0.994) skyOcc = 1.0;
             }
-            float brightSky = smoothstep(0.46, 0.96, lum);
+            float brightSky = smoothstep(0.42, 0.92, lum);
             raySum += brightSky * skyOcc * decay;
             wSum += decay;
-            decay *= 0.915;
+            decay *= 0.925;
           }
 
           float rays = raySum / max(wSum, 0.001);
-          float contrastRays = pow(clamp(rays, 0.0, 1.0), 1.15);
-          float falloff = exp(-sunDist * 1.02);
-          float mieGlow = exp(-sunDist * 3.1) * 0.075 + exp(-sunDist * 6.8) * 0.048;
+          float contrastRays = pow(clamp(rays, 0.0, 1.0), 1.08);
+          float falloff = exp(-sunDist * 0.88);
+          float mieGlow = exp(-sunDist * 2.8) * 0.11 + exp(-sunDist * 6.2) * 0.068;
 
-          vec3 goldenTint = mix(vec3(0.98, 0.60, 0.30), vec3(0.90, 0.38, 0.52), smoothstep(0.24, 0.62, uNight));
-          vec3 dayTint = vec3(0.84, 0.76, 0.60);
-          vec3 shaftCol = mix(dayTint, goldenTint, clamp(goldenPeak * 0.92 + uNight * 0.32, 0.0, 1.0));
-          return shaftCol * (contrastRays * falloff * 0.48 + mieGlow * 0.74) * strength;
+          vec3 goldenTint = mix(vec3(1.06, 0.64, 0.28), vec3(1.0, 0.34, 0.60), smoothstep(0.20, 0.58, uNight));
+          vec3 dayTint = vec3(0.90, 0.80, 0.62);
+          vec3 shaftCol = mix(dayTint, goldenTint, clamp(goldenPeak * 0.95 + uNight * 0.36, 0.0, 1.0));
+          return shaftCol * (contrastRays * falloff * 0.62 + mieGlow * 0.86) * strength;
         }
 
         vec3 acesNarkowicz(vec3 x) {
@@ -630,13 +630,13 @@ export class CinematicXRPass extends xb.XRPass {
           float maxC = max(col.r, max(col.g, col.b));
           float minC = min(col.r, min(col.g, col.b));
           float sat = maxC - minC;
-          float vib = mix(0.26, 0.08, sat);
+          float vib = mix(0.32, 0.11, sat);
           col = mix(vec3(lum), col, 1.0 + vib);
 
-          float sunsetBand = exp(-pow((uSunElev - 0.14) / 0.30, 2.0)) * (1.0 - smoothstep(0.55, 0.85, uNight));
-          vec3 lift = mix(vec3(0.004, 0.008, 0.018), vec3(0.010, 0.006, 0.024), max(uNight, sunsetBand * 0.6));
-          vec3 gamma = mix(vec3(1.03, 1.01, 0.99), vec3(1.02, 1.01, 1.06), uNight);
-          vec3 gain = mix(vec3(1.07, 1.03, 0.99), vec3(1.06, 1.04, 1.10), uNight) + vec3(0.036, 0.014, 0.018) * sunsetBand;
+          float sunsetBand = exp(-pow((uSunElev - 0.14) / 0.32, 2.0)) * (1.0 - smoothstep(0.55, 0.85, uNight));
+          vec3 lift = mix(vec3(0.004, 0.010, 0.022), vec3(0.014, 0.006, 0.028), max(uNight, sunsetBand * 0.72));
+          vec3 gamma = mix(vec3(1.03, 1.01, 0.99), vec3(1.03, 1.01, 1.07), uNight);
+          vec3 gain = mix(vec3(1.08, 1.03, 0.99), vec3(1.07, 1.04, 1.12), uNight) + vec3(0.052, 0.018, 0.028) * sunsetBand;
 
           float shW = 1.0 - smoothstep(0.0, 0.42, lum);
           float hiW = smoothstep(0.40, 1.0, lum);
@@ -712,12 +712,12 @@ export class CinematicXRPass extends xb.XRPass {
 
           // 5. Multi-mip Kawase/Tent HDR Neon Bloom + dual-color Vice City halation
           vec3 bloom = sampleNeonBloom(vUv, texel);
-          float duskBloom = smoothstep(0.06, 0.52, uNight);
-          float goldenGlow = exp(-pow((uSunElev - 0.14) / 0.30, 2.0)) * (1.0 - smoothstep(0.58, 0.88, uNight));
-          float bloomStrength = mix(0.32, 0.80, max(duskBloom, max(uRain * 0.58, goldenGlow * 0.44))) + uLightning * 0.16;
-          vec3 warmHal = vec3(1.18, 0.76, 0.44);
-          vec3 neonHal = mix(vec3(1.24, 0.50, 1.04), vec3(0.48, 1.12, 1.32), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
-          vec3 halation = bloom * mix(warmHal, neonHal, duskBloom * 0.82) * mix(0.11, 0.24, max(duskBloom, goldenGlow * 0.40));
+          float duskBloom = smoothstep(0.04, 0.48, uNight);
+          float goldenGlow = exp(-pow((uSunElev - 0.14) / 0.32, 2.0)) * (1.0 - smoothstep(0.58, 0.88, uNight));
+          float bloomStrength = mix(0.42, 0.98, max(duskBloom, max(uRain * 0.62, goldenGlow * 0.58))) + uLightning * 0.18;
+          vec3 warmHal = vec3(1.24, 0.78, 0.46);
+          vec3 neonHal = mix(vec3(1.32, 0.48, 1.08), vec3(0.48, 1.18, 1.38), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
+          vec3 halation = bloom * mix(warmHal, neonHal, max(duskBloom * 0.86, goldenGlow * 0.45)) * mix(0.15, 0.30, max(duskBloom, goldenGlow * 0.52));
           col += bloom * bloomStrength + halation;
 
           // 6. Bloom-driven Panavision Anamorphic Lens Flare + hexagonal chromatic sun ghosts + God Rays
