@@ -152,6 +152,7 @@ export interface HudCallbacks {
   onSpawnIntoCity: () => void;
   onOpenCharacterMenu: () => void;
   onSelectTransitClass: (kind: 'tram' | 'metro' | 'bus', classId: string) => void;
+  onSelectTransitRoute?: (lineId: string) => void;
   onOpenReplay?: () => void;
   onToggleDrone?: () => void;
   onMpUpdateProfile?: (name: string, roomId: string) => void;
@@ -256,6 +257,12 @@ export class GameHud {
   private wheelOpen = false;
   private wheelHovered: WeaponId = 'pistol';
   private wheelOrder: WeaponId[] = WEAPON_WHEEL_SLOTS.map((s) => s.id);
+  private wheelEnabled: Set<WeaponId> = new Set(WEAPON_WHEEL_SLOTS.map((s) => s.id));
+  private wheelCustomAccent: string | null = null;
+  private wheelCustomOpen = false;
+  private wheelCustomDrawer!: HTMLDivElement;
+  private wheelCustomToggleBtn!: HTMLButtonElement;
+  private wheelSlotToggles: Partial<Record<WeaponId, HTMLButtonElement>> = {};
   private wheelSelectCb!: (id: WeaponId) => void;
   private wheelHoverCb?: (id: WeaponId) => void;
   private wheelOpenCb?: (open: boolean) => void;
@@ -815,6 +822,12 @@ export class GameHud {
         const [kind, classId] = val.split(':') as ['tram' | 'metro' | 'bus', string];
         if (kind && classId) {
           callbacks.onSelectTransitClass(kind, classId);
+          this.garageDrawerOpen = false;
+          this.garageDrawer.style.display = 'none';
+        }
+      } else if (act === 'troute') {
+        if (val) {
+          callbacks.onSelectTransitRoute?.(val);
           this.garageDrawerOpen = false;
           this.garageDrawer.style.display = 'none';
         }
@@ -3334,8 +3347,146 @@ export class GameHud {
     this.wheelSlowMoFill.style.width = '18%';
     slowMoWrap.append(this.wheelSlowMoText, smTrack);
 
-    wheelHeader.append(wheelModeBadge, slowMoWrap);
+    this.wheelCustomToggleBtn = document.createElement('button');
+    this.wheelCustomToggleBtn.textContent = '⚙ DOSTOSUJ';
+    this.wheelCustomToggleBtn.style.cssText = `
+      pointer-events: auto;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(16, 24, 40, 0.92);
+      border: 1px solid rgba(192, 132, 252, 0.58);
+      color: #e9d5ff;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    `;
+    this.wheelCustomToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.wheelCustomOpen = !this.wheelCustomOpen;
+      this.wheelCustomDrawer.style.display = this.wheelCustomOpen ? 'flex' : 'none';
+      this.wheelCustomToggleBtn.style.background = this.wheelCustomOpen
+        ? 'rgba(168, 85, 247, 0.36)'
+        : 'rgba(16, 24, 40, 0.92)';
+    });
+
+    wheelHeader.append(wheelModeBadge, slowMoWrap, this.wheelCustomToggleBtn);
     this.wheelOverlay.appendChild(wheelHeader);
+
+    // Inline customizable weapon wheel drawer (presets, reorder, visibility toggles, theme accent)
+    this.wheelCustomDrawer = document.createElement('div');
+    this.wheelCustomDrawer.style.cssText = `
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      width: min(560px, 94vw);
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(10, 14, 26, 0.96);
+      border: 1px solid rgba(192, 132, 252, 0.55);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.68);
+      pointer-events: auto;
+      z-index: 84;
+    `;
+    this.loadWheelCustomPrefs();
+    const wheelPresetRow = document.createElement('div');
+    wheelPresetRow.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;';
+    const presetLbl = document.createElement('span');
+    presetLbl.textContent = 'ZESTAW:';
+    presetLbl.style.cssText = 'font-size:8px;font-weight:900;color:#cbd5e1;letter-spacing:0.08em;';
+    wheelPresetRow.appendChild(presetLbl);
+    const wheelPresets: Array<{ label: string; ids: WeaponId[] }> = [
+      { label: 'WSZYSTKIE (9)', ids: WEAPON_WHEEL_SLOTS.map((s) => s.id) },
+      { label: 'CIĘŻKI (M4/RPG/SMG)', ids: ['rifle', 'rpg', 'smg', 'shotgun', 'grenade'] },
+      { label: 'ULICZNY', ids: ['pistol', 'smg', 'rifle', 'katana', 'bat'] },
+      { label: 'DRIVE-BY', ids: ['pistol', 'smg', 'grenade'] },
+    ];
+    for (const pr of wheelPresets) {
+      const b = document.createElement('button');
+      b.textContent = pr.label;
+      b.style.cssText = 'font-size:8px;font-weight:900;padding:3px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#f1f5f9;cursor:pointer;';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rest = WEAPON_WHEEL_SLOTS.map((s) => s.id).filter((id) => !pr.ids.includes(id));
+        this.wheelOrder = [...pr.ids, ...rest];
+        this.wheelEnabled = new Set(pr.ids);
+        if (!this.wheelEnabled.has(this.wheelHovered)) this.wheelHovered = pr.ids[0];
+        this.applyWheelCustomLayout();
+      });
+      wheelPresetRow.appendChild(b);
+    }
+    const moveLeftBtn = document.createElement('button');
+    moveLeftBtn.textContent = '◄';
+    moveLeftBtn.title = 'Przesuń wybraną broń w lewo na kole';
+    moveLeftBtn.style.cssText = 'margin-left:auto;font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.14);color:#7dd3fc;cursor:pointer;';
+    moveLeftBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.moveHoveredWheelSlot(-1);
+    });
+    const moveRightBtn = document.createElement('button');
+    moveRightBtn.textContent = '►';
+    moveRightBtn.title = 'Przesuń wybraną broń w prawo na kole';
+    moveRightBtn.style.cssText = 'font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.14);color:#7dd3fc;cursor:pointer;';
+    moveRightBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.moveHoveredWheelSlot(1);
+    });
+    wheelPresetRow.append(moveLeftBtn, moveRightBtn);
+
+    const slotRow = document.createElement('div');
+    slotRow.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;';
+    for (const sp of WEAPON_WHEEL_SLOTS) {
+      const tb = document.createElement('button');
+      tb.textContent = WEAPON_PRESETS[sp.id].shortName;
+      tb.style.cssText = 'font-size:8px;font-weight:900;padding:3px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;cursor:pointer;';
+      tb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.wheelEnabled.has(sp.id)) {
+          if (this.wheelEnabled.size <= 3) return; // keep at least 3 slots active
+          this.wheelEnabled.delete(sp.id);
+          if (this.wheelHovered === sp.id) {
+            const first = this.wheelOrder.find((id) => this.wheelEnabled.has(id));
+            if (first) this.wheelHovered = first;
+          }
+        } else {
+          this.wheelEnabled.add(sp.id);
+        }
+        this.applyWheelCustomLayout();
+      });
+      this.wheelSlotToggles[sp.id] = tb;
+      slotRow.appendChild(tb);
+    }
+
+    const themeRow = document.createElement('div');
+    themeRow.style.cssText = 'display:flex;align-items:center;gap:5px;';
+    const themeLbl = document.createElement('span');
+    themeLbl.textContent = 'KOLOR KOŁA:';
+    themeLbl.style.cssText = 'font-size:8px;font-weight:900;color:#cbd5e1;letter-spacing:0.08em;';
+    themeRow.appendChild(themeLbl);
+    const wheelThemes = ['#ffca3a', '#ff5ec4', '#3ec6ff', '#5ee68a', '#ff4d5a'];
+    for (const col of wheelThemes) {
+      const sw = document.createElement('button');
+      sw.style.cssText = `width:18px;height:14px;border-radius:3px;border:1.5px solid rgba(255,255,255,0.65);background:${col};cursor:pointer;padding:0;`;
+      sw.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.wheelCustomAccent = col;
+        this.applyWheelCustomLayout();
+      });
+      themeRow.appendChild(sw);
+    }
+    const resetWheelBtn = document.createElement('button');
+    resetWheelBtn.textContent = 'RESET';
+    resetWheelBtn.style.cssText = 'margin-left:auto;font-size:8px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);color:#cbd5e1;cursor:pointer;';
+    resetWheelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.wheelOrder = WEAPON_WHEEL_SLOTS.map((s) => s.id);
+      this.wheelEnabled = new Set(this.wheelOrder);
+      this.wheelCustomAccent = null;
+      this.applyWheelCustomLayout();
+    });
+    themeRow.appendChild(resetWheelBtn);
+    this.wheelCustomDrawer.append(wheelPresetRow, slotRow, themeRow);
+    this.wheelOverlay.appendChild(this.wheelCustomDrawer);
     const wheelBox = document.createElement('div');
     this.wheelBox = wheelBox;
     wheelBox.style.cssText = `
@@ -3361,7 +3512,6 @@ export class GameHud {
       onCloseOutside: () => this.closeWeaponWheel(true),
     });
 
-    this.wheelOrder = WEAPON_WHEEL_SLOTS.map((s) => s.id);
     const wStepDeg = 360 / WEAPON_WHEEL_SLOTS.length;
 
     WEAPON_WHEEL_SLOTS.forEach((spec, idx) => {
@@ -5896,19 +6046,51 @@ export class GameHud {
         Wsiądź do dowolnego pojazdu <strong style="color:#ffca3a;">[E]</strong> lub wybierz szybki tramwaj / metro / autobus z zakładki <strong style="color:#5ee6ff;">TRAM/BUS</strong>.
       </div>`;
     } else if (this.garageTab === 'transit') {
-      const tramIds: TramClassId[] = ['classic_red', 'neon_express', 'heritage_gold', 'emerald_eco', 'arctic_turbo'];
+      const tramRoutes = [
+        { id: 'T1', label: 'T1 CENTRUM LOOP', stops: '4 przyst.', color: '#ff4fa8' },
+        { id: 'T2', label: 'T2 OUTER RING', stops: '8 przyst.', color: '#ff9f1c' },
+        { id: 'T3', label: 'T3 COAST–WEST', stops: '8 przyst.', color: '#4dff91' },
+        { id: 'T4', label: 'T4 PERIMETER', stops: '8 przyst.', color: '#38bdf8' },
+        { id: 'T5', label: 'T5 CORAL MARINA', stops: '6 przyst.', color: '#ff6b8b' },
+        { id: 'T6', label: 'T6 N–S EXPRESS', stops: '6 przyst.', color: '#ff2e55' },
+        { id: 'T7', label: 'T7 NEON MIDTOWN', stops: '6 przyst.', color: '#a855f7' },
+        { id: 'M1', label: 'M1 SKY-RAIL CORE', stops: '4 stacje', color: '#26e6ff' },
+        { id: 'M2', label: 'M2 GRAND METRO', stops: '4 stacje', color: '#8a70ff' },
+        { id: 'M3', label: 'M3 MIDTOWN HYPER', stops: '4 stacje', color: '#ff5ec4' },
+      ];
+      const routeButtons = tramRoutes
+        .map(
+          (r) => `<button data-gact="troute" data-gval="${r.id}" style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 7px;border-radius:6px;border:1px solid ${r.color}88;background:#121a28;color:#fff;text-align:left;cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:5px;min-width:0;">
+              <span style="width:7px;height:7px;border-radius:50%;background:${r.color};flex-shrink:0;"></span>
+              <span style="font-size:8px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.label}</span>
+            </span>
+            <span style="font-size:7px;font-weight:800;color:${r.color};flex-shrink:0;">${r.stops}</span>
+          </button>`,
+        )
+        .join('');
+      const tramIds: TramClassId[] = [
+        'classic_red',
+        'neon_express',
+        'heritage_gold',
+        'emerald_eco',
+        'arctic_turbo',
+        'sunset_coral',
+        'cyber_crimson',
+        'royal_obsidian',
+      ];
       const tramCards = tramIds
         .map((tid) => {
           const sp = TRAM_CLASSES[tid];
-          return `<button data-gact="transit" data-gval="tram:${tid}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:#172130;color:#fff;text-align:left;cursor:pointer;">
+          return `<button data-gact="transit" data-gval="tram:${tid}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:#172130;color:#fff;text-align:left;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span style="width:18px;height:18px;border-radius:4px;background:${sp.css};border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
               <div style="min-width:0;">
-                <div style="font-size:9.5px;font-weight:900;color:#fff;">${sp.label}</div>
-                <div style="font-size:8px;color:#9ab0c9;">${sp.subtitle}</div>
+                <div style="font-size:9px;font-weight:900;color:#fff;">${sp.label}</div>
+                <div style="font-size:7.5px;color:#9ab0c9;">${sp.subtitle}</div>
               </div>
             </div>
-            <span style="font-size:9px;font-weight:900;color:#5ee6ff;flex-shrink:0;">${Math.round(sp.maxSpeed * 3.6)} KM/H</span>
+            <span style="font-size:8.5px;font-weight:900;color:#5ee6ff;flex-shrink:0;">${Math.round(sp.maxSpeed * 3.6)} KM/H</span>
           </button>`;
         })
         .join('');
@@ -5922,41 +6104,45 @@ export class GameHud {
         },
         {
           id: 'hyper_violet',
-          label: 'METRO HYPER M2',
+          label: 'METRO HYPER M2/M3',
           sub: 'Fioletowy Hyper-Rail • 245 km/h',
           spd: '245 KM/H',
           css: 'linear-gradient(135deg,#1e1836,#c05eff)',
         },
       ]
         .map(
-          (mc) => `<button data-gact="transit" data-gval="metro:${mc.id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:6px;border:1px solid rgba(192,94,255,0.3);background:#1b1930;color:#fff;text-align:left;cursor:pointer;">
+          (mc) => `<button data-gact="transit" data-gval="metro:${mc.id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(192,94,255,0.3);background:#1b1930;color:#fff;text-align:left;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span style="width:18px;height:18px;border-radius:4px;background:${mc.css};border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
               <div style="min-width:0;">
-                <div style="font-size:9.5px;font-weight:900;color:#fff;">${mc.label}</div>
-                <div style="font-size:8px;color:#b8b0d9;">${mc.sub}</div>
+                <div style="font-size:9px;font-weight:900;color:#fff;">${mc.label}</div>
+                <div style="font-size:7.5px;color:#b8b0d9;">${mc.sub}</div>
               </div>
             </div>
-            <span style="font-size:9px;font-weight:900;color:#d68eff;flex-shrink:0;">${mc.spd}</span>
+            <span style="font-size:8.5px;font-weight:900;color:#d68eff;flex-shrink:0;">${mc.spd}</span>
           </button>`,
         )
         .join('');
       tabBody = `
-        <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(38,230,255,0.28);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:5px;">
-          <div style="font-size:9px;font-weight:800;color:#5ee6ff;margin-bottom:2px;">WYBIERZ SZYBKI TRAMWAJ (5 KLAS)</div>
+        <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(38,230,255,0.28);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:5px;max-height:56vh;overflow-y:auto;">
+          <div style="font-size:9px;font-weight:800;color:#ffca3a;margin-bottom:1px;">TRASY TRAMWAJOWE I METRA (T1–T7 • M1–M3)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            ${routeButtons}
+          </div>
+          <div style="font-size:9px;font-weight:800;color:#5ee6ff;margin-top:4px;margin-bottom:1px;">WYBIERZ TRAMWAJ (8 MODELI)</div>
           ${tramCards}
-          <div style="font-size:9px;font-weight:800;color:#d68eff;margin-top:4px;margin-bottom:2px;">METRO WYSOKIEJ PRĘDKOŚCI (2 KLASY)</div>
+          <div style="font-size:9px;font-weight:800;color:#d68eff;margin-top:4px;margin-bottom:1px;">METRO WYSOKIEJ PRĘDKOŚCI (2 KLASY)</div>
           ${metroCards}
-          <div style="font-size:9px;font-weight:800;color:#5ee68a;margin-top:4px;margin-bottom:2px;">SZYBKI AUTOBUS (TUNINGOWALNY)</div>
-          <button data-gact="transit" data-gval="bus:express" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:6px;border:1px solid rgba(94,230,138,0.35);background:#152826;color:#fff;text-align:left;cursor:pointer;">
+          <div style="font-size:9px;font-weight:800;color:#5ee68a;margin-top:4px;margin-bottom:1px;">SZYBKI AUTOBUS (TUNINGOWALNY)</div>
+          <button data-gact="transit" data-gval="bus:express" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(94,230,138,0.35);background:#152826;color:#fff;text-align:left;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span style="width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#0ec4b8,#3ef2ff);border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
               <div>
-                <div style="font-size:9.5px;font-weight:900;color:#fff;">AUTOBUS EXPRESS 102</div>
-                <div style="font-size:8px;color:#9fd8cb;">LED • Wydechy • Pełny tuning w garażu!</div>
+                <div style="font-size:9px;font-weight:900;color:#fff;">AUTOBUS EXPRESS 102</div>
+                <div style="font-size:7.5px;color:#9fd8cb;">LED • Wydechy • Pełny tuning w garażu!</div>
               </div>
             </div>
-            <span style="font-size:9px;font-weight:900;color:#5ee68a;flex-shrink:0;">173 KM/H</span>
+            <span style="font-size:8.5px;font-weight:900;color:#5ee68a;flex-shrink:0;">173 KM/H</span>
           </button>
         </div>
       `;
@@ -6398,7 +6584,7 @@ export class GameHud {
     this.wheelOverlay.style.display = 'flex';
     this.wheel3d?.setVisible(true);
     this.wheelOpenCb?.(true);
-    this.refreshWheelVisuals();
+    this.applyWheelCustomLayout();
     requestAnimationFrame(() => {
       this.wheelBox.style.transform = 'scale(1)';
       this.wheelBox.style.opacity = '1';
@@ -6420,9 +6606,99 @@ export class GameHud {
   }
 
   public cycleWeaponWheel(dir: 1 | -1) {
-    const idx = Math.max(0, this.wheelOrder.indexOf(this.wheelHovered));
-    const next = (idx + dir + this.wheelOrder.length) % this.wheelOrder.length;
-    this.setWheelHover(this.wheelOrder[next]);
+    const activeList = this.wheelOrder.filter((id) => this.wheelEnabled.has(id));
+    if (activeList.length === 0) return;
+    const idx = Math.max(0, activeList.indexOf(this.wheelHovered));
+    const next = (idx + dir + activeList.length) % activeList.length;
+    this.setWheelHover(activeList[next]);
+  }
+
+  private loadWheelCustomPrefs() {
+    try {
+      const raw = localStorage.getItem('gtxr_weapon_wheel_prefs_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { order?: WeaponId[]; enabled?: WeaponId[]; accent?: string | null };
+      const allIds = WEAPON_WHEEL_SLOTS.map((s) => s.id);
+      if (Array.isArray(parsed.order)) {
+        const clean = parsed.order.filter((id): id is WeaponId => allIds.includes(id));
+        const missing = allIds.filter((id) => !clean.includes(id));
+        this.wheelOrder = [...clean, ...missing];
+      }
+      if (Array.isArray(parsed.enabled) && parsed.enabled.length >= 3) {
+        const en = parsed.enabled.filter((id): id is WeaponId => allIds.includes(id));
+        if (en.length >= 3) this.wheelEnabled = new Set(en);
+      }
+      if (typeof parsed.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.accent)) {
+        this.wheelCustomAccent = parsed.accent;
+      }
+    } catch {
+      // ignore invalid storage
+    }
+  }
+
+  private saveWheelCustomPrefs() {
+    try {
+      localStorage.setItem(
+        'gtxr_weapon_wheel_prefs_v1',
+        JSON.stringify({
+          order: this.wheelOrder,
+          enabled: Array.from(this.wheelEnabled),
+          accent: this.wheelCustomAccent,
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private moveHoveredWheelSlot(dir: -1 | 1) {
+    const active = this.wheelOrder.filter((id) => this.wheelEnabled.has(id));
+    const pos = active.indexOf(this.wheelHovered);
+    if (pos < 0 || active.length < 2) return;
+    const swapPos = (pos + dir + active.length) % active.length;
+    const aId = active[pos];
+    const bId = active[swapPos];
+    const ia = this.wheelOrder.indexOf(aId);
+    const ib = this.wheelOrder.indexOf(bId);
+    if (ia >= 0 && ib >= 0) {
+      this.wheelOrder[ia] = bId;
+      this.wheelOrder[ib] = aId;
+      this.applyWheelCustomLayout();
+    }
+  }
+
+  private applyWheelCustomLayout() {
+    const active = this.wheelOrder.filter((id) => this.wheelEnabled.has(id));
+    const stepDeg = active.length > 0 ? 360 / active.length : 40;
+    for (const sp of WEAPON_WHEEL_SLOTS) {
+      const idx = active.indexOf(sp.id);
+      const isVis = idx >= 0;
+      const card = this.wheelCards[sp.id];
+      const badge = this.wheelKeyBadges[sp.id];
+      if (card) card.style.display = isVis ? 'flex' : 'none';
+      if (badge) badge.style.display = isVis ? 'flex' : 'none';
+      if (isVis) {
+        const rad = ((-90 + idx * stepDeg) * Math.PI) / 180;
+        if (card) {
+          card.style.left = `${50 + Math.cos(rad) * 38.2}%`;
+          card.style.top = `${50 + Math.sin(rad) * 38.2}%`;
+        }
+        if (badge) {
+          badge.style.left = `${50 + Math.cos(rad) * 44.5}%`;
+          badge.style.top = `${50 + Math.sin(rad) * 44.5}%`;
+        }
+      }
+      const toggle = this.wheelSlotToggles[sp.id];
+      if (toggle) {
+        toggle.style.opacity = isVis ? '1' : '0.38';
+        toggle.style.borderColor = isVis ? (this.wheelCustomAccent ?? sp.accent) : 'rgba(255,255,255,0.16)';
+        toggle.style.background = isVis ? `${this.wheelCustomAccent ?? sp.accent}2c` : 'rgba(255,255,255,0.04)';
+      }
+    }
+    const accentHex = this.wheelCustomAccent ? parseInt(this.wheelCustomAccent.slice(1), 16) : null;
+    this.wheel3d?.setCustomConfig(this.wheelOrder, this.wheelEnabled, accentHex);
+    this.saveWheelCustomPrefs();
+    this.refreshWheelVisuals();
   }
 
   public toggleWeaponWheel() {
@@ -7515,10 +7791,14 @@ export class GameHud {
     if (nowMs - this.lastMapRadarTickMs >= 220) {
       this.lastMapRadarTickMs = nowMs;
       const loc = getLocationInfo(s.playerX, s.playerZ);
-      const streetTxt = `${loc.streetName} × ${loc.crossStreet} • ${loc.districtName}`;
+      const stylePart = loc.streetStyle ? ` • ${loc.streetStyle}` : '';
+      const streetTxt = `${loc.streetName} × ${loc.crossStreet} • ${loc.districtName}${stylePart}`;
       if (streetTxt !== this.lastMapStreetText) {
         this.lastMapStreetText = streetTxt;
         this.mapStreetEl.textContent = streetTxt;
+        if (loc.streetAccent) {
+          this.mapStreetEl.style.borderColor = `${loc.streetAccent}88`;
+        }
       }
 
       if (this.mapRadarStatusEl) {
@@ -7666,14 +7946,14 @@ export class GameHud {
     ctx.strokeStyle = '#687484';
     ctx.lineWidth = Math.max(2.5, 14 * scale);
     ctx.beginPath();
-    ctx.moveTo((1154 - s.playerX) * scale, (-1170 - s.playerZ) * scale);
-    ctx.lineTo((-1170 - s.playerX) * scale, (-1170 - s.playerZ) * scale);
-    ctx.lineTo((-1170 - s.playerX) * scale, (1170 - s.playerZ) * scale);
-    ctx.lineTo((1154 - s.playerX) * scale, (1170 - s.playerZ) * scale);
-    ctx.moveTo((-624 - s.playerX) * scale, (-1170 - s.playerZ) * scale);
-    ctx.lineTo((-624 - s.playerX) * scale, (1170 - s.playerZ) * scale);
-    ctx.moveTo((-1170 - s.playerX) * scale, (-624 - s.playerZ) * scale);
-    ctx.lineTo((1154 - s.playerX) * scale, (-624 - s.playerZ) * scale);
+    ctx.moveTo((1258 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
+    ctx.lineTo((-1274 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
+    ctx.lineTo((-1274 - s.playerX) * scale, (1274 - s.playerZ) * scale);
+    ctx.lineTo((1258 - s.playerX) * scale, (1274 - s.playerZ) * scale);
+    ctx.moveTo((-624 - s.playerX) * scale, (-1274 - s.playerZ) * scale);
+    ctx.lineTo((-624 - s.playerX) * scale, (1274 - s.playerZ) * scale);
+    ctx.moveTo((-1274 - s.playerX) * scale, (-624 - s.playerZ) * scale);
+    ctx.lineTo((1258 - s.playerX) * scale, (-624 - s.playerZ) * scale);
     ctx.stroke();
 
     // City road grid (deep violet curb border + crisp GTA asphalt fill + neon Ocean Drive accent)

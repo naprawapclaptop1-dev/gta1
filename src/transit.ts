@@ -6,7 +6,15 @@ import {
 } from './models';
 
 export type TransitKind = 'tram' | 'metro';
-export type TramClassId = 'classic_red' | 'neon_express' | 'heritage_gold' | 'emerald_eco' | 'arctic_turbo';
+export type TramClassId =
+  | 'classic_red'
+  | 'neon_express'
+  | 'heritage_gold'
+  | 'emerald_eco'
+  | 'arctic_turbo'
+  | 'sunset_coral'
+  | 'cyber_crimson'
+  | 'royal_obsidian';
 export type MetroClassId = 'cyber_silver' | 'hyper_violet';
 
 export interface TramClassSpec {
@@ -106,7 +114,65 @@ export const TRAM_CLASSES: Record<TramClassId, TramClassSpec> = {
     hasNeonRails: true,
     css: 'linear-gradient(135deg,#1266e8,#f4f8ff 65%,#5ee6ff)',
   },
+  sunset_coral: {
+    id: 'sunset_coral',
+    label: 'CORAL COAST',
+    subtitle: 'Nadmorski Ekspres T5 • 187 km/h',
+    primary: 0xff5a6e,
+    secondary: 0xfff3e6,
+    accent: 0xffb347,
+    seatColor: 0xa8324a,
+    ledBg: '#240b14',
+    ledFg: '#ff9eb5',
+    ledLabel: 'T5 • CORAL COAST 187',
+    maxSpeed: 52,
+    cruiseSpeed: 28,
+    hasNeonRails: true,
+    css: 'linear-gradient(135deg,#ff5a6e,#ffb347)',
+  },
+  cyber_crimson: {
+    id: 'cyber_crimson',
+    label: 'CRIMSON VIPER',
+    subtitle: 'Szybki Przelotowy T6 • 223 km/h',
+    primary: 0x16121b,
+    secondary: 0xff1e4d,
+    accent: 0xff6b81,
+    seatColor: 0x5c1124,
+    ledBg: '#1d040b',
+    ledFg: '#ff476e',
+    ledLabel: 'T6 • CRIMSON VIPER 223',
+    maxSpeed: 62,
+    cruiseSpeed: 33,
+    hasNeonRails: true,
+    css: 'linear-gradient(135deg,#16121b,#ff1e4d 72%,#ff8fa3)',
+  },
+  royal_obsidian: {
+    id: 'royal_obsidian',
+    label: 'MIDNIGHT MAGLEV',
+    subtitle: 'Flagowy Maglev T7 • 252 km/h',
+    primary: 0x0b0f1f,
+    secondary: 0x9b5cff,
+    accent: 0x3ef2ff,
+    seatColor: 0x261d4a,
+    ledBg: '#09071a',
+    ledFg: '#3ef2ff',
+    ledLabel: 'T7 • MAGLEV 252',
+    maxSpeed: 70,
+    cruiseSpeed: 38,
+    hasNeonRails: true,
+    css: 'linear-gradient(135deg,#0b0f1f,#9b5cff 55%,#3ef2ff)',
+  },
 };
+
+export interface TransitRouteSummary {
+  id: string;
+  kind: TransitKind;
+  name: string;
+  color: string;
+  lengthMeters: number;
+  stopCount: number;
+  vehicleCount: number;
+}
 
 export interface TransitStop {
   name: string;
@@ -368,9 +434,45 @@ export class TransitManager {
         'T4',
         '#38bdf8',
       ),
+      // T5 — Beachfront & Marina Coastal Boulevard Line
+      buildLoop(
+        [
+          [312, -312],
+          [312, 832],
+          [1144, 832],
+          [1144, -312],
+        ],
+        0.06,
+        'T5',
+        '#ff6b8b',
+      ),
+      // T6 — Central Cross-Town North-South Express Spine
+      buildLoop(
+        [
+          [-156, -780],
+          [-156, 780],
+          [208, 780],
+          [208, -780],
+        ],
+        0.06,
+        'T6',
+        '#ff2e55',
+      ),
+      // T7 — Neon Midtown & Vinewood Circuit
+      buildLoop(
+        [
+          [-364, -364],
+          [-364, 364],
+          [364, 364],
+          [364, -364],
+        ],
+        0.06,
+        'T7',
+        '#a855f7',
+      ),
     ];
 
-    // 2 Elevated Sky-Rail Metro rings covering Downtown Core & Grand City Express at y = 8.4m
+    // 3 Elevated Sky-Rail Metro rings covering Downtown Core, Midtown & Grand City Express at y = 8.4m
     this.metroLoops = [
       buildLoop(
         [
@@ -393,6 +495,17 @@ export class TransitManager {
         8.4,
         'M2',
         '#8a70ff',
+      ),
+      buildLoop(
+        [
+          [-312, -312],
+          [312, -312],
+          [312, 312],
+          [-312, 312],
+        ],
+        8.4,
+        'M3',
+        '#ff5ec4',
       ),
     ];
 
@@ -534,16 +647,43 @@ export class TransitManager {
                   { name: 'SKYPORT LINK T3', dist: 3950, side: -1 },
                   { name: 'CANYON GATE T3', dist: 4520, side: -1 },
                 ]
-              : [
-                  { name: 'NW DESERT T4', dist: 420, side: -1 },
-                  { name: 'WEST HARBOR T4', dist: 1380, side: -1 },
-                  { name: 'SW ESTATES T4', dist: 2340, side: -1 },
-                  { name: 'SOUTH BAY T4', dist: 3300, side: -1 },
-                  { name: 'SE MARINA T4', dist: 4260, side: -1 },
-                  { name: 'EAST COAST T4', dist: 5220, side: -1 },
-                  { name: 'NE SKYPORT T4', dist: 6180, side: -1 },
-                  { name: 'NORTH RIDGE T4', dist: 7020, side: -1 },
-                ];
+              : li === 3
+                ? [
+                    { name: 'NW DESERT T4', dist: 420, side: -1 },
+                    { name: 'WEST HARBOR T4', dist: 1380, side: -1 },
+                    { name: 'SW ESTATES T4', dist: 2340, side: -1 },
+                    { name: 'SOUTH BAY T4', dist: 3300, side: -1 },
+                    { name: 'SE MARINA T4', dist: 4260, side: -1 },
+                    { name: 'EAST COAST T4', dist: 5220, side: -1 },
+                    { name: 'NE SKYPORT T4', dist: 6180, side: -1 },
+                    { name: 'NORTH RIDGE T4', dist: 7020, side: -1 },
+                  ]
+                : li === 4
+                  ? [
+                      { name: 'JADE PAVILION T5', dist: 260, side: -1 },
+                      { name: 'GRAND MARINA T5', dist: 920, side: -1 },
+                      { name: 'OCEAN DRIVE SOUTH T5', dist: 1580, side: -1 },
+                      { name: 'BEACH PIER T5', dist: 2240, side: -1 },
+                      { name: 'LIGHTHOUSE BLVD T5', dist: 2900, side: -1 },
+                      { name: 'HARBORVIEW T5', dist: 3560, side: -1 },
+                    ]
+                  : li === 5
+                    ? [
+                        { name: 'NORTH REFINERY T6', dist: 260, side: -1 },
+                        { name: 'CYBER CROSSING T6', dist: 880, side: -1 },
+                        { name: 'CENTRAL SOUTH T6', dist: 1480, side: -1 },
+                        { name: 'SAN ANDREAS T6', dist: 2120, side: -1 },
+                        { name: 'CHINATOWN EXPRESS T6', dist: 2740, side: -1 },
+                        { name: 'NORTH SKYPORT T6', dist: 3360, side: -1 },
+                      ]
+                    : [
+                        { name: 'BEL AIR WEST T7', dist: 180, side: -1 },
+                        { name: 'LAGUNA SQUARE T7', dist: 640, side: -1 },
+                        { name: 'SAKURA CROSS T7', dist: 1120, side: -1 },
+                        { name: 'FOUNDRY PLAZA T7', dist: 1620, side: -1 },
+                        { name: 'VINEWOOD ARCH T7', dist: 2140, side: -1 },
+                        { name: 'HARBOR MIDTOWN T7', dist: 2620, side: -1 },
+                      ];
 
       for (const def of tramStopDefs) {
         const p = new THREE.Vector3();
@@ -829,12 +969,19 @@ export class TransitManager {
               { name: 'METRO POŁUDNIE', dist: 364 },
               { name: 'METRO BULWAR', dist: 520 },
             ]
-          : [
-              { name: 'METRO NORTH GATE', dist: 624 },
-              { name: 'METRO EAST BAY', dist: 1872 },
-              { name: 'METRO SOUTH PORT', dist: 3120 },
-              { name: 'METRO WEST DESERT', dist: 4368 },
-            ];
+          : li === 1
+            ? [
+                { name: 'METRO NORTH GATE', dist: 624 },
+                { name: 'METRO EAST BAY', dist: 1872 },
+                { name: 'METRO SOUTH PORT', dist: 3120 },
+                { name: 'METRO WEST DESERT', dist: 4368 },
+              ]
+            : [
+                { name: 'METRO MIDTOWN NW M3', dist: 260 },
+                { name: 'METRO SAKURA NE M3', dist: 860 },
+                { name: 'METRO LAGUNA SE M3', dist: 1480 },
+                { name: 'METRO BEVERLY SW M3', dist: 2100 },
+              ];
 
       for (const def of metroStopDefs) {
         const p = new THREE.Vector3();
@@ -1649,6 +1796,18 @@ export class TransitManager {
       { id: 'tram_t4_2', name: 'NEON BULLET T4-2', loopIdx: 3, startDist: 2380, stopName: 'SW ESTATES T4', classId: 'neon_express' },
       { id: 'tram_t4_3', name: 'SOLAR ECO T4-3', loopIdx: 3, startDist: 4260, stopName: 'SE MARINA T4', classId: 'emerald_eco' },
       { id: 'tram_t4_4', name: 'VICE CLASSIC T4-4', loopIdx: 3, startDist: 6180, stopName: 'NE SKYPORT T4', classId: 'classic_red' },
+      // T5 — Beachfront & Marina Coastal Boulevard Line
+      { id: 'tram_t5_1', name: 'CORAL COAST T5-1', loopIdx: 4, startDist: 260, stopName: 'JADE PAVILION T5', classId: 'sunset_coral' },
+      { id: 'tram_t5_2', name: 'CORAL COAST T5-2', loopIdx: 4, startDist: 1580, stopName: 'OCEAN DRIVE SOUTH T5', classId: 'sunset_coral' },
+      { id: 'tram_t5_3', name: 'MAGLEV T5-3', loopIdx: 4, startDist: 2900, stopName: 'LIGHTHOUSE BLVD T5', classId: 'royal_obsidian' },
+      // T6 — Central Cross-Town North-South Express Spine
+      { id: 'tram_t6_1', name: 'CRIMSON VIPER T6-1', loopIdx: 5, startDist: 320, stopName: 'NORTH REFINERY T6', classId: 'cyber_crimson' },
+      { id: 'tram_t6_2', name: 'CRIMSON VIPER T6-2', loopIdx: 5, startDist: 1480, stopName: 'CENTRAL SOUTH T6', classId: 'cyber_crimson' },
+      { id: 'tram_t6_3', name: 'SHINKANSEN T6-3', loopIdx: 5, startDist: 2740, stopName: 'CHINATOWN EXPRESS T6', classId: 'arctic_turbo' },
+      // T7 — Neon Midtown & Vinewood Circuit
+      { id: 'tram_t7_1', name: 'MIDNIGHT MAGLEV T7-1', loopIdx: 6, startDist: 220, stopName: 'BEL AIR WEST T7', classId: 'royal_obsidian' },
+      { id: 'tram_t7_2', name: 'MIDNIGHT MAGLEV T7-2', loopIdx: 6, startDist: 1120, stopName: 'SAKURA CROSS T7', classId: 'royal_obsidian' },
+      { id: 'tram_t7_3', name: 'CORAL COAST T7-3', loopIdx: 6, startDist: 2040, stopName: 'VINEWOOD ARCH T7', classId: 'sunset_coral' },
     ];
     for (const def of tramDefs) {
       const loop = this.tramLoops[def.loopIdx];
@@ -1717,6 +1876,9 @@ export class TransitManager {
       { id: 'metro_m2_4', name: 'METRO CYBER M2-4', loopIdx: 1, startDist: 2910, stopName: 'METRO SOUTH PORT', classId: 'cyber_silver' },
       { id: 'metro_m2_5', name: 'METRO HYPER M2-5', loopIdx: 1, startDist: 3740, stopName: 'METRO WEST DESERT', classId: 'hyper_violet' },
       { id: 'metro_m2_6', name: 'METRO CYBER M2-6', loopIdx: 1, startDist: 4520, stopName: 'METRO WEST DESERT', classId: 'cyber_silver' },
+      { id: 'metro_m3_1', name: 'METRO NEON M3-1', loopIdx: 2, startDist: 200, stopName: 'METRO MIDTOWN NW M3', classId: 'hyper_violet' },
+      { id: 'metro_m3_2', name: 'METRO CYBER M3-2', loopIdx: 2, startDist: 1050, stopName: 'METRO SAKURA NE M3', classId: 'cyber_silver' },
+      { id: 'metro_m3_3', name: 'METRO NEON M3-3', loopIdx: 2, startDist: 1920, stopName: 'METRO BEVERLY SW M3', classId: 'hyper_violet' },
     ];
     for (const def of metroDefs) {
       const loop = this.metroLoops[def.loopIdx];
@@ -1821,11 +1983,59 @@ export class TransitManager {
     }
   }
 
-  public boardByClass(classId: TramClassId | MetroClassId): TransitVehicle | null {
-    const match = this.vehicles.find((v) => v.classId === classId);
+  public boardByClass(classId: TramClassId | MetroClassId, preferredLineId?: string): TransitVehicle | null {
+    const match =
+      (preferredLineId ? this.vehicles.find((v) => v.classId === classId && v.lineId === preferredLineId) : undefined) ??
+      this.vehicles.find((v) => v.classId === classId);
     if (!match) return null;
     this.board(match);
     return match;
+  }
+
+  public boardByRoute(lineId: string): TransitVehicle | null {
+    const match = this.vehicles.find((v) => v.lineId === lineId);
+    if (!match) return null;
+    this.board(match);
+    return match;
+  }
+
+  public getRouteSummaries(): TransitRouteSummary[] {
+    const routeNames: Record<string, string> = {
+      T1: 'Centrum & Ocean Loop',
+      T2: 'Grand Outer Ring',
+      T3: 'Coast–West Hyper Express',
+      T4: 'Perimeter Metropolis',
+      T5: 'Coral Coast & Marina',
+      T6: 'Cross-Town N–S Spine',
+      T7: 'Neon Midtown Circuit',
+      M1: 'Downtown Sky-Rail',
+      M2: 'Grand Metro Ring',
+      M3: 'Midtown Hyper-Loop',
+    };
+    const all: TransitRouteSummary[] = [];
+    for (const lp of this.tramLoops) {
+      all.push({
+        id: lp.id,
+        kind: 'tram',
+        name: routeNames[lp.id] ?? lp.id,
+        color: lp.color,
+        lengthMeters: Math.round(lp.totalLength),
+        stopCount: this.stops.filter((s) => s.lineId === lp.id).length,
+        vehicleCount: this.vehicles.filter((v) => v.lineId === lp.id).length,
+      });
+    }
+    for (const lp of this.metroLoops) {
+      all.push({
+        id: lp.id,
+        kind: 'metro',
+        name: routeNames[lp.id] ?? lp.id,
+        color: lp.color,
+        lengthMeters: Math.round(lp.totalLength),
+        stopCount: this.stops.filter((s) => s.lineId === lp.id).length,
+        vehicleCount: this.vehicles.filter((v) => v.lineId === lp.id).length,
+      });
+    }
+    return all;
   }
 
   public toggleDoors(): boolean | null {

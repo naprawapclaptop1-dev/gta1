@@ -162,6 +162,8 @@ export class WeaponWheel3D {
   private activeId: WeaponId = 'pistol';
   private inCar = false;
   private selectorAngle = 0;
+  private customAccentHex: number | null = null;
+  private enabledSet: Set<WeaponId> = new Set(WEAPON_WHEEL_SLOTS.map((s) => s.id));
 
   private draggingHero = false;
   private dragStartX = 0;
@@ -550,6 +552,31 @@ export class WeaponWheel3D {
     }
   }
 
+  public setCustomConfig(order: WeaponId[], enabled: Set<WeaponId>, accentHex: number | null) {
+    this.customAccentHex = accentHex;
+    this.enabledSet = new Set(enabled);
+    const activeOrder = order.filter((id) => enabled.has(id));
+    const step = activeOrder.length > 0 ? (Math.PI * 2) / activeOrder.length : (Math.PI * 2) / this.sectors.length;
+    for (const sec of this.sectors) {
+      const idx = activeOrder.indexOf(sec.spec.id);
+      const isVis = idx >= 0;
+      sec.wedgeMesh.visible = isVis;
+      sec.rimMesh.visible = isVis;
+      sec.hitMesh.visible = isVis;
+      sec.pedestalRing.visible = isVis;
+      sec.modelPivot.visible = isVis;
+      if (isVis) {
+        const midAngle = idx * step;
+        sec.midAngle = midAngle;
+        const rPos = 2.28;
+        const px = Math.sin(midAngle) * rPos;
+        const py = Math.cos(midAngle) * rPos;
+        sec.basePos.set(px, py, 0.28);
+        sec.pedestalRing.position.set(px, py, 0.04);
+      }
+    }
+  }
+
   private setHovered(id: WeaponId, emit: boolean) {
     if (this.hoveredId === id) return;
     this.hoveredId = id;
@@ -597,7 +624,7 @@ export class WeaponWheel3D {
     this.selectorAngle += deltaAngle * (1 - Math.exp(-16 * dt));
     this.selectorArc.rotation.z = this.selectorAngle;
 
-    this.scratchColor.setHex(hovSec.allowed ? hovSec.spec.accentHex : 0x64748b);
+    this.scratchColor.setHex(hovSec.allowed ? (this.customAccentHex ?? hovSec.spec.accentHex) : 0x64748b);
     this.selectorArc.material.color.lerp(this.scratchColor, 1 - Math.exp(-14 * dt));
     this.heroBaseDisc.material.color.lerp(this.scratchColor, 1 - Math.exp(-14 * dt));
     this.heroLight.color.lerp(this.scratchColor, 1 - Math.exp(-14 * dt));

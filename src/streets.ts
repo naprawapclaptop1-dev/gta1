@@ -16,10 +16,14 @@ export interface LocationInfo {
   streetName: string;
   crossStreet: string;
   districtName: string;
+  streetStyle?: string;
+  streetAccent?: string;
 }
 
-// Named North-South avenues (fixed X, running along Z) matching ROAD_CENTERS (-1144..1144)
+// Named North-South avenues (fixed X, running along Z) matching ROAD_CENTERS (-1248..1248)
 export const AVENUE_NAMES: Record<number, { name: string; shortName: string }> = {
+  [-1248]: { name: 'WEST INTERSTATE 95', shortName: 'I-95 WEST' },
+  [-1196]: { name: 'MOJAVE OUTLOOK BLVD', shortName: 'MOJAVE' },
   [-1144]: { name: 'SOLAR RIDGE FWY', shortName: 'SOLAR FWY' },
   [-1092]: { name: 'RED ROCK CANYON RD', shortName: 'RED ROCK' },
   [-1040]: { name: 'MIRAGE FLATS BLVD', shortName: 'MIRAGE' },
@@ -65,10 +69,14 @@ export const AVENUE_NAMES: Record<number, { name: string; shortName: string }> =
   [1040]: { name: 'REGATTA BOULEVARD', shortName: 'REGATTA' },
   [1092]: { name: 'LIGHTHOUSE AVE', shortName: 'LIGHTHOUSE' },
   [1144]: { name: 'OCEAN DRIVE', shortName: 'OCEAN DR' },
+  [1196]: { name: 'SUNSET BOARDWALK', shortName: 'BOARDWALK' },
+  [1248]: { name: 'ATLANTIC CORNICHE', shortName: 'ATLANTIC' },
 };
 
-// Named East-West streets (fixed Z, running along X) matching ROAD_CENTERS (-1144..1144)
+// Named East-West streets (fixed Z, running along X) matching ROAD_CENTERS (-1248..1248)
 export const STREET_NAMES: Record<number, { name: string; shortName: string }> = {
+  [-1248]: { name: 'NORTH ORBITAL EXPRESS', shortName: 'N. ORBITAL' },
+  [-1196]: { name: 'AIRPORT PERIMETER RD', shortName: 'PERIMETER' },
   [-1144]: { name: 'NORTH FREEWAY LOOP', shortName: 'N. FREEWAY' },
   [-1092]: { name: 'SKYPORT RUNWAY RD', shortName: 'RUNWAY RD' },
   [-1040]: { name: 'ORBITAL HANGAR WAY', shortName: 'ORBITAL' },
@@ -114,6 +122,8 @@ export const STREET_NAMES: Record<number, { name: string; shortName: string }> =
   [1040]: { name: 'EMERALD TERRACE', shortName: 'EMERALD T.' },
   [1092]: { name: 'HARBORVIEW MARINA ST', shortName: 'HARBORVIEW' },
   [1144]: { name: 'SOUTH COAST LOOP', shortName: 'COAST LOOP' },
+  [1196]: { name: 'CORAL REEF PKWY', shortName: 'CORAL REEF' },
+  [1248]: { name: 'CAPE HORIZON BLVD', shortName: 'HORIZON' },
 };
 
 export const ALL_ROAD_LABELS: RoadLabel[] = [
@@ -177,6 +187,21 @@ export function getDistrictName(x: number, z: number): string {
   return 'ZATOKA PALM';
 }
 
+const STREET_STYLES: Array<{ label: string; accent: string }> = [
+  { label: 'CYBER NEON • 90 KM/H', accent: '#26e6ff' },
+  { label: 'ŚCIEŻKA ROWEROWA • 50 KM/H', accent: '#22c55e' },
+  { label: 'BUS-PAS EKSPRES • 70 KM/H', accent: '#f43f5e' },
+  { label: 'ALEJA ART DECO • 60 KM/H', accent: '#fbbf24' },
+  { label: 'BULWAR MIAMI • 65 KM/H', accent: '#ff5ec4' },
+  { label: 'SZLAK KANIONU • 100 KM/H', accent: '#fb923c' },
+];
+
+export function getStreetTheme(coord: number, axis: 'x' | 'z'): { label: string; accent: string; index: number } {
+  const hash = Math.abs(Math.round(coord / 52) * 37 + (axis === 'z' ? 11 : 23));
+  const index = hash % STREET_STYLES.length;
+  return { ...STREET_STYLES[index], index };
+}
+
 export function getLocationInfo(x: number, z: number): LocationInfo {
   const aveCoord = nearestRoadCoord(x);
   const stCoord = nearestRoadCoord(z);
@@ -186,10 +211,13 @@ export function getLocationInfo(x: number, z: number): LocationInfo {
   const stName = STREET_NAMES[stCoord]?.name ?? 'CENTRAL CROSS ST';
 
   const onAve = dAve <= dSt;
+  const theme = getStreetTheme(onAve ? aveCoord : stCoord, onAve ? 'z' : 'x');
   return {
     streetName: onAve ? aveName : stName,
     crossStreet: onAve ? stName : aveName,
     districtName: getDistrictName(x, z),
+    streetStyle: theme.label,
+    streetAccent: theme.accent,
   };
 }
 

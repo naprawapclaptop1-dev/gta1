@@ -21,17 +21,17 @@ import { buildCoastalBeachFoliage } from './beachFoliage';
 export const BLOCK_SIZE = 38;
 export const ROAD_WIDTH = 14;
 export const CELL_STRIDE = BLOCK_SIZE + ROAD_WIDTH; // 52m
-// 44x44 colossal sprawling metropolis (~2,288m x 2,288m: supertall financial core, neon cyber strip, Chinatown, brownstone lofts, Art Deco coast, Vinewood modern villas, industrial docks, Grand Marina, Desert Canyon Solar Flats, Botanical Estates & Skyport!)
+// 48x48 colossal sprawling metropolis (~2,496m x 2,496m: supertall financial core, neon cyber strip, Chinatown, brownstone lofts, Art Deco coast, Vinewood modern villas, industrial docks, Grand Marina, Desert Canyon Solar Flats, Botanical Estates, Outer Interstates & Skyport!)
 export const ROAD_CENTERS = [
-  -1144, -1092, -1040, -988, -936, -884, -832, -780, -728, -676, -624, -572, -520, -468, -416, -364, -312, -260, -208, -156, -104, -52,
+  -1248, -1196, -1144, -1092, -1040, -988, -936, -884, -832, -780, -728, -676, -624, -572, -520, -468, -416, -364, -312, -260, -208, -156, -104, -52,
   0,
-  52, 104, 156, 208, 260, 312, 364, 416, 468, 520, 572, 624, 676, 728, 780, 832, 884, 936, 988, 1040, 1092, 1144,
+  52, 104, 156, 208, 260, 312, 364, 416, 468, 520, 572, 624, 676, 728, 780, 832, 884, 936, 988, 1040, 1092, 1144, 1196, 1248,
 ];
-export const CITY_LIMIT = 1154;
-export const BEACH_START_X = 1154;
-export const WORLD_MIN = -1190;
-export const WORLD_MAX_X = 1320;
-export const WORLD_MAX_Z = 1190;
+export const CITY_LIMIT = 1258;
+export const BEACH_START_X = 1258;
+export const WORLD_MIN = -1294;
+export const WORLD_MAX_X = 1424;
+export const WORLD_MAX_Z = 1294;
 export const PIER_Z = 0;
 
 /** O(1) check returning true if world coordinate (x, z) lies on a raised city sidewalk slab (y = 0.24). */
@@ -39,7 +39,7 @@ export function isOnSidewalk(x: number, z: number): boolean {
   const half = BLOCK_SIZE / 2;
   const bx = Math.floor(x / CELL_STRIDE);
   const bz = Math.floor(z / CELL_STRIDE);
-  if (bx < -22 || bx > 21 || bz < -22 || bz > 21) return false;
+  if (bx < -24 || bx > 23 || bz < -24 || bz > 23) return false;
   const cx = (bx + 0.5) * CELL_STRIDE;
   const cz = (bz + 0.5) * CELL_STRIDE;
   return Math.abs(x - cx) <= half && Math.abs(z - cz) <= half;
@@ -1291,6 +1291,16 @@ varying vec3 vWetAsphWorld;`,
 
   const yellowSegs: THREE.Matrix4[] = [];
   const whiteSegs: THREE.Matrix4[] = [];
+  const accentStripMats: THREE.Matrix4[] = [];
+  const accentStripColors: THREE.Color[] = [];
+  const streetAccentPalette = [
+    new THREE.Color(0x00d9ff), // Cyber Neon Cyan
+    new THREE.Color(0x18b863), // Emerald Protected Bike Lane
+    new THREE.Color(0xc8233f), // Crimson Bus-Only Express Lane
+    new THREE.Color(0xe6a82e), // Warm Amber Art-Deco Pavers
+    new THREE.Color(0xe83eb2), // Miami Vice Magenta Strip
+    new THREE.Color(0xc96c38), // Terracotta Canyon Shoulder
+  ];
   const manholes: THREE.Matrix4[] = [];
   const roadStuds: THREE.Matrix4[] = [];
   const _qRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
@@ -1298,9 +1308,27 @@ varying vec3 vWetAsphWorld;`,
   for (const rc of ROAD_CENTERS) {
     const rcIdx = Math.abs(Math.round(rc / 52));
     const roadStyle = rcIdx % 4; // 0: 4-lane express, 1: coastal/commercial 2-lane, 2: arterial 3-lane, 3: scenic avenue
-    const isExpress = rc === 0 || Math.abs(rc) === 312 || Math.abs(rc) === 624 || Math.abs(rc) === 884 || Math.abs(rc) === 1144 || roadStyle === 0;
-    for (let p = -1144; p < 1144; p += 52) {
+    const isExpress = rc === 0 || Math.abs(rc) === 312 || Math.abs(rc) === 624 || Math.abs(rc) === 884 || Math.abs(rc) === 1144 || Math.abs(rc) === 1248 || roadStyle === 0;
+    const zTheme = Math.abs(Math.round(rc / 52) * 37 + 11) % streetAccentPalette.length;
+    const xTheme = Math.abs(Math.round(rc / 52) * 37 + 23) % streetAccentPalette.length;
+    for (let p = -1248; p < 1248; p += 52) {
       const segMid = p + 26;
+      // Per-street colored signature lane strips (bike lanes, bus lanes, neon borders, sandstone shoulders)
+      const stripWidthZ = zTheme === 1 ? 1.15 : zTheme === 2 ? 2.1 : 0.42;
+      const stripOffZ = zTheme === 1 ? 5.65 : zTheme === 2 ? 4.95 : 6.72;
+      const stripWidthX = xTheme === 1 ? 1.15 : xTheme === 2 ? 2.1 : 0.42;
+      const stripOffX = xTheme === 1 ? 5.65 : xTheme === 2 ? 4.95 : 6.72;
+      for (const side of [-1, 1]) {
+        _s.set(stripWidthZ, 1, 36);
+        _m.compose(new THREE.Vector3(rc + side * stripOffZ, 0.062, segMid), _q, _s);
+        accentStripMats.push(_m.clone());
+        accentStripColors.push(streetAccentPalette[zTheme]);
+
+        _s.set(stripWidthX, 1, 36);
+        _m.compose(new THREE.Vector3(segMid, 0.062, rc + side * stripOffX), _qRot, _s);
+        accentStripMats.push(_m.clone());
+        accentStripColors.push(streetAccentPalette[xTheme]);
+      }
       // Varied center divider geometry per street!
       if (roadStyle === 1 && !isExpress) {
         // Wide single crisp yellow dashed center line on scenic commercial avenues
@@ -1396,6 +1424,29 @@ varying vec3 vWetAsphWorld;`,
   };
   addInst(lineGeo, yellowLineMat, yellowSegs, true);
   addInst(lineGeo, whiteLineMat, whiteSegs, true);
+  if (accentStripMats.length > 0) {
+    const accentLaneMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.42,
+      metalness: 0.14,
+      transparent: true,
+      opacity: 0.72,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const accentInst = new THREE.InstancedMesh(lineGeo, accentLaneMat, accentStripMats.length);
+    for (let ai = 0; ai < accentStripMats.length; ai++) {
+      accentInst.setMatrixAt(ai, accentStripMats[ai]);
+      accentInst.setColorAt(ai, accentStripColors[ai]);
+    }
+    accentInst.instanceMatrix.needsUpdate = true;
+    if (accentInst.instanceColor) accentInst.instanceColor.needsUpdate = true;
+    accentInst.receiveShadow = true;
+    accentInst.frustumCulled = false;
+    accentInst.computeBoundingSphere();
+    group.add(accentInst);
+  }
   addInst(new THREE.BoxGeometry(0.18, 0.04, 0.18), roadStudMat, roadStuds);
   addInst(new THREE.CircleGeometry(0.52, 12).rotateX(-Math.PI / 2), manholeMat, manholes);
 
@@ -2108,8 +2159,8 @@ float gtxrPuddleHash(vec2 p) {
   const streetTowerTints = [0xffffff, 0xe6f0fa, 0xfaeede, 0xddeee8, 0xf2e6f5, 0xedf2fa, 0xf5e8dc, 0xdce6f2];
 
   const blockIndices = [
-    -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+    -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
   ];
   for (const bx of blockIndices) {
     for (const bz of blockIndices) {
@@ -2139,7 +2190,7 @@ float gtxrPuddleHash(vec2 p) {
 
       const isInner = distFromCore < 3.4;
       const isHeroZone = Math.abs(bx + 0.5) <= 3.6 && Math.abs(bz + 0.5) <= 3.6;
-      const isBeachRow = bx === 21 || (bx === 20 && Math.abs(bz) <= 12);
+      const isBeachRow = bx === 23 || (bx === 22 && Math.abs(bz) <= 14);
       const isGrandMarina = !isBeachRow && bx >= 14 && bz >= 10;
       const isDesertCanyon = !isBeachRow && bx <= -16 && bz <= -10;
       const isBotanicalValley = !isBeachRow && bx <= -15 && bz >= 10;

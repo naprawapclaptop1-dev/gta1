@@ -512,6 +512,192 @@ export class DriftParticleSystem {
     }
   }
 
+  /** Weapon-specific GPU-instanced particle muzzle flash (forward spark lance, side gas vents, powder smoke & RPG backblast) */
+  public spawnMuzzleBurst(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    kind: 'pistol' | 'smg' | 'rifle' | 'shotgun' | 'rpg',
+  ) {
+    // Build orthonormal right vector perpendicular to fire direction
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const fx = dx / len;
+    const fy = dy / len;
+    const fz = dz / len;
+    let rx = fz;
+    let rz = -fx;
+    const rLen = Math.hypot(rx, rz);
+    if (rLen > 0.001) {
+      rx /= rLen;
+      rz /= rLen;
+    } else {
+      rx = 1;
+      rz = 0;
+    }
+
+    const pushSpark = (
+      sx: number,
+      sy: number,
+      sz: number,
+      vx: number,
+      vy: number,
+      vz: number,
+      colHex: number,
+      maxAge: number,
+      width: number,
+      stretch: number,
+    ) => {
+      const sp = this.sparkPool[this.sparkCursor];
+      this.sparkCursor = (this.sparkCursor + 1) % MAX_SPARKS;
+      _tmpColor.setHex(colHex);
+      sp.active = true;
+      sp.x = sx;
+      sp.y = sy;
+      sp.z = sz;
+      sp.vx = vx;
+      sp.vy = vy;
+      sp.vz = vz;
+      sp.age = 0;
+      sp.maxAge = maxAge;
+      sp.width = width;
+      sp.stretch = stretch;
+      sp.r = _tmpColor.r;
+      sp.g = _tmpColor.g;
+      sp.b = _tmpColor.b;
+      sp.bounces = 1; // keep muzzle sparks airy without noisy floor bounces
+    };
+
+    if (kind === 'rpg') {
+      // Forward ignition fireball + fiery sparks
+      for (let i = 0; i < 20; i++) {
+        const spd = 8 + Math.random() * 14;
+        const spread = 5.8;
+        pushSpark(
+          x + fx * 0.12,
+          y + fy * 0.12,
+          z + fz * 0.12,
+          fx * spd + (Math.random() - 0.5) * spread,
+          fy * spd + (Math.random() - 0.5) * spread + 0.6,
+          fz * spd + (Math.random() - 0.5) * spread,
+          i % 3 === 0 ? 0xfff6b8 : i % 2 === 0 ? 0xff9b28 : 0xff4316,
+          0.14 + Math.random() * 0.14,
+          0.075 + Math.random() * 0.055,
+          0.052,
+        );
+      }
+      // Massive rear backblast cone shooting opposite the launcher tube
+      const bx = x - fx * 1.45;
+      const by = y - fy * 1.45;
+      const bz = z - fz * 1.45;
+      for (let i = 0; i < 22; i++) {
+        const spd = 12 + Math.random() * 16;
+        const spread = 7.4;
+        pushSpark(
+          bx,
+          by,
+          bz,
+          -fx * spd + (Math.random() - 0.5) * spread,
+          -fy * spd + (Math.random() - 0.5) * spread + 0.8,
+          -fz * spd + (Math.random() - 0.5) * spread,
+          i % 2 === 0 ? 0xffcf6a : 0xff5a1f,
+          0.22 + Math.random() * 0.22,
+          0.068 + Math.random() * 0.05,
+          0.048,
+        );
+      }
+      this.spawnSmoke(x + fx * 0.3, y + fy * 0.3, z + fz * 0.3, 0xffaa44, 0.72, fx * 6, 1.4, fz * 6, true, 0.24, 0.78);
+      this.spawnSmoke(bx, by, bz, 0xdfe4ee, 0.95, -fx * 8, 1.8, -fz * 8, false, 0.95, 0.65);
+      this.spawnSmoke(bx - fx * 0.6, by, bz - fz * 0.6, 0xffb366, 0.78, -fx * 10, 1.2, -fz * 10, true, 0.26, 0.72);
+      return;
+    }
+
+    if (kind === 'rifle') {
+      // Crisp supersonic forward jet + twin angled muzzle-brake side gas jets
+      for (let i = 0; i < 12; i++) {
+        const spd = 14 + Math.random() * 14;
+        const spread = 3.2;
+        pushSpark(
+          x + fx * 0.08,
+          y + fy * 0.08,
+          z + fz * 0.08,
+          fx * spd + (Math.random() - 0.5) * spread,
+          fy * spd + (Math.random() - 0.5) * spread,
+          fz * spd + (Math.random() - 0.5) * spread,
+          i % 2 === 0 ? 0xfff3b0 : 0xffa630,
+          0.075 + Math.random() * 0.065,
+          0.052 + Math.random() * 0.025,
+          0.048,
+        );
+      }
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const sSpd = 9 + Math.random() * 7;
+          pushSpark(
+            x,
+            y,
+            z,
+            (rx * side * 0.85 + fx * 0.25) * sSpd + (Math.random() - 0.5) * 1.8,
+            (Math.random() - 0.5) * 2.2,
+            (rz * side * 0.85 + fz * 0.25) * sSpd + (Math.random() - 0.5) * 1.8,
+            0xffd97a,
+            0.06 + Math.random() * 0.04,
+            0.042,
+            0.042,
+          );
+        }
+      }
+      this.spawnSmoke(x + fx * 0.16, y + fy * 0.16, z + fz * 0.16, 0xffd27a, 0.34, fx * 4.5, 0.9, fz * 4.5, true, 0.12, 0.72);
+      this.spawnSmoke(x + fx * 0.28, y + fy * 0.28, z + fz * 0.28, 0xe8edf5, 0.32, fx * 2.2, 1.4, fz * 2.2, false, 0.42, 0.38);
+      return;
+    }
+
+    if (kind === 'shotgun') {
+      for (let i = 0; i < 18; i++) {
+        const spd = 9 + Math.random() * 11;
+        const spread = 6.8;
+        pushSpark(
+          x + fx * 0.1,
+          y + fy * 0.1,
+          z + fz * 0.1,
+          fx * spd + (Math.random() - 0.5) * spread,
+          fy * spd + (Math.random() - 0.5) * spread,
+          fz * spd + (Math.random() - 0.5) * spread,
+          i % 3 === 0 ? 0xfff5c0 : 0xff6e24,
+          0.11 + Math.random() * 0.09,
+          0.062 + Math.random() * 0.032,
+          0.046,
+        );
+      }
+      this.spawnSmoke(x + fx * 0.22, y + fy * 0.22, z + fz * 0.22, 0xff9e4a, 0.58, fx * 4.8, 1.1, fz * 4.8, true, 0.16, 0.78);
+      this.spawnSmoke(x + fx * 0.35, y + fy * 0.35, z + fz * 0.35, 0xd8dfe8, 0.68, fx * 2.5, 1.6, fz * 2.5, false, 0.65, 0.52);
+      return;
+    }
+
+    // Pistol / SMG rapid bright spark cone
+    const count = kind === 'smg' ? 9 : 7;
+    const baseSpd = kind === 'smg' ? 12 : 10;
+    for (let i = 0; i < count; i++) {
+      const spd = baseSpd + Math.random() * 8;
+      const spread = kind === 'smg' ? 3.8 : 2.8;
+      pushSpark(
+        x + fx * 0.06,
+        y + fy * 0.06,
+        z + fz * 0.06,
+        fx * spd + (Math.random() - 0.5) * spread,
+        fy * spd + (Math.random() - 0.5) * spread,
+        fz * spd + (Math.random() - 0.5) * spread,
+        i % 2 === 0 ? 0xfff2ad : 0xffb347,
+        0.055 + Math.random() * 0.055,
+        kind === 'smg' ? 0.04 : 0.045,
+        0.04,
+      );
+    }
+    this.spawnSmoke(x + fx * 0.14, y + fy * 0.14, z + fz * 0.14, 0xffd578, kind === 'smg' ? 0.26 : 0.28, fx * 3.4, 0.75, fz * 3.4, true, 0.09, 0.66);
+  }
+
   public spawnSkidmark(x: number, z: number, yaw: number, intensity = 0.6) {
     const idx = this.skidCursor;
     this.skidCursor = (this.skidCursor + 1) % MAX_SKIDS;

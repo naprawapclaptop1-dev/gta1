@@ -624,29 +624,29 @@ export class CinematicXRPass extends xb.XRPass {
         }
 
         vec3 applyColorGrading(vec3 col) {
-          col = mix(col, acesNarkowicz(col * 0.96), 0.58);
+          col = mix(col, acesNarkowicz(col * 1.12), 0.20);
           float lum = luma(col);
 
           float maxC = max(col.r, max(col.g, col.b));
           float minC = min(col.r, min(col.g, col.b));
           float sat = maxC - minC;
-          float vib = mix(0.14, 0.05, sat);
+          float vib = mix(0.26, 0.08, sat);
           col = mix(vec3(lum), col, 1.0 + vib);
 
           float sunsetBand = exp(-pow((uSunElev - 0.14) / 0.30, 2.0)) * (1.0 - smoothstep(0.55, 0.85, uNight));
-          vec3 lift = mix(vec3(0.001, 0.006, 0.014), vec3(0.006, 0.003, 0.016), max(uNight, sunsetBand * 0.55));
-          vec3 gamma = mix(vec3(1.01, 0.995, 0.985), vec3(0.99, 0.995, 1.02), uNight);
-          vec3 gain = mix(vec3(1.02, 0.99, 0.97), vec3(1.01, 1.0, 1.05), uNight) + vec3(0.024, 0.008, 0.012) * sunsetBand;
+          vec3 lift = mix(vec3(0.004, 0.008, 0.018), vec3(0.010, 0.006, 0.024), max(uNight, sunsetBand * 0.6));
+          vec3 gamma = mix(vec3(1.03, 1.01, 0.99), vec3(1.02, 1.01, 1.06), uNight);
+          vec3 gain = mix(vec3(1.07, 1.03, 0.99), vec3(1.06, 1.04, 1.10), uNight) + vec3(0.036, 0.014, 0.018) * sunsetBand;
 
-          float shW = 1.0 - smoothstep(0.0, 0.40, lum);
-          float hiW = smoothstep(0.42, 1.0, lum);
+          float shW = 1.0 - smoothstep(0.0, 0.42, lum);
+          float hiW = smoothstep(0.40, 1.0, lum);
           col += lift * shW;
           col = pow(max(col, vec3(0.0001)), vec3(1.0) / max(gamma, vec3(0.5)));
           col *= mix(vec3(1.0), gain, hiW);
 
           col = clamp(col, 0.0, 1.0);
           vec3 sCurve = col * col * (3.0 - 2.0 * col);
-          col = mix(col, sCurve, mix(0.18, 0.28, uNight));
+          col = mix(col, sCurve, mix(0.24, 0.34, uNight));
           return col;
         }
 
@@ -714,10 +714,10 @@ export class CinematicXRPass extends xb.XRPass {
           vec3 bloom = sampleNeonBloom(vUv, texel);
           float duskBloom = smoothstep(0.06, 0.52, uNight);
           float goldenGlow = exp(-pow((uSunElev - 0.14) / 0.30, 2.0)) * (1.0 - smoothstep(0.58, 0.88, uNight));
-          float bloomStrength = mix(0.24, 0.62, max(duskBloom, max(uRain * 0.54, goldenGlow * 0.32))) + uLightning * 0.12;
-          vec3 warmHal = vec3(1.12, 0.72, 0.42);
-          vec3 neonHal = mix(vec3(1.18, 0.48, 0.98), vec3(0.48, 1.06, 1.24), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
-          vec3 halation = bloom * mix(warmHal, neonHal, duskBloom * 0.78) * mix(0.08, 0.19, max(duskBloom, goldenGlow * 0.35));
+          float bloomStrength = mix(0.32, 0.80, max(duskBloom, max(uRain * 0.58, goldenGlow * 0.44))) + uLightning * 0.16;
+          vec3 warmHal = vec3(1.18, 0.76, 0.44);
+          vec3 neonHal = mix(vec3(1.24, 0.50, 1.04), vec3(0.48, 1.12, 1.32), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
+          vec3 halation = bloom * mix(warmHal, neonHal, duskBloom * 0.82) * mix(0.11, 0.24, max(duskBloom, goldenGlow * 0.40));
           col += bloom * bloomStrength + halation;
 
           // 6. Bloom-driven Panavision Anamorphic Lens Flare + hexagonal chromatic sun ghosts + God Rays

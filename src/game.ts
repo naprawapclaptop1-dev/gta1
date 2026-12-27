@@ -423,6 +423,10 @@ export class GTAOpenWorldGame extends xb.Script {
   private playerFootPos = new THREE.Vector3(-1.4, 0, 18.5);
   private playerFootYaw = Math.PI;
   private playerWalkPhase = 0;
+  private carjackTimer = 0;
+  private carjackCar: VehicleEntity | null = null;
+  private carjackStartPos = new THREE.Vector3();
+  private carjackTargetPos = new THREE.Vector3();
 
   private mode: GameMode = 'playing';
   private previewYaw = 0.25;
@@ -668,7 +672,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (renderer && renderer instanceof THREE.WebGLRenderer) {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.88;
+      renderer.toneMappingExposure = 1.08;
       renderer.shadowMap.enabled = !this.isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
@@ -1349,6 +1353,7 @@ export class GTAOpenWorldGame extends xb.Script {
       onSpawnIntoCity: () => this.spawnIntoCity(),
       onOpenCharacterMenu: () => this.openCharacterMenu(),
       onSelectTransitClass: (kind, classId) => this.selectFleetVehicle(kind, classId),
+      onSelectTransitRoute: (lineId) => this.selectTransitRoute(lineId),
       onMpUpdateProfile: (name, roomId) =>
         this.mp.setProfile(name, roomId, {
           shirtColor: this.charConfig.shirtColor,
@@ -3322,7 +3327,19 @@ export class GTAOpenWorldGame extends xb.Script {
       return;
     }
 
-    const picked = this.transit?.boardByClass(classId as 'classic_red' | 'neon_express' | 'heritage_gold' | 'emerald_eco' | 'arctic_turbo' | 'cyber_silver' | 'hyper_violet');
+    const picked = this.transit?.boardByClass(
+      classId as
+        | 'classic_red'
+        | 'neon_express'
+        | 'heritage_gold'
+        | 'emerald_eco'
+        | 'arctic_turbo'
+        | 'sunset_coral'
+        | 'cyber_crimson'
+        | 'royal_obsidian'
+        | 'cyber_silver'
+        | 'hyper_violet',
+    );
     if (!picked) {
       this.showBanner('POJAZD NIEDOSTĘPNY', '#ff8080', 1.8);
       return;
@@ -3331,6 +3348,34 @@ export class GTAOpenWorldGame extends xb.Script {
     this.snapCameraBehindPlayer();
     this.audio.playTramBell();
     this.showBanner(`${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] JAZDA • [E] WYJDŹ`, '#5ee6ff', 2.8);
+  }
+
+  private selectTransitRoute(lineId: string) {
+    if (this.playerCar) {
+      this.playerCar.isPlayer = false;
+      this.playerCar.isParked = true;
+      this.playerCar = null;
+    }
+    if (this.playerHeli) {
+      this.playerHeli.piloted = false;
+      this.playerHeli = null;
+    }
+    if (this.transit?.getActiveVehicle()) {
+      this.transit.exit();
+    }
+    const picked = this.transit?.boardByRoute(lineId);
+    if (!picked) {
+      this.showBanner(`LINIA ${lineId} NIEDOSTĘPNA`, '#ff8080', 1.8);
+      return;
+    }
+    this.playerFoot.group.visible = false;
+    this.snapCameraBehindPlayer();
+    this.audio.playTramBell();
+    this.showBanner(
+      `LINIA ${picked.lineId}: ${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] JAZDA • [E] WYJDŹ`,
+      '#ffca3a',
+      3.0,
+    );
   }
 
   private setCarRimStyle(style: RimStyle) {
@@ -4414,7 +4459,24 @@ export class GTAOpenWorldGame extends xb.Script {
     this.muzzleLight.intensity =
       firearmId === 'rpg' ? 24 : firearmId === 'shotgun' ? 23 : firearmId === 'smg' ? 14.5 : 13.5;
 
-    // Distinct muzzle smoke puff (heavy blast cloud on SPAS-12 shotgun, crisp wisp on Bren 10 & MAC-10 Uzi)
+    // Distinct GPU-instanced particle muzzle flash (forward spark lance, side gas vents, powder smoke & RPG backblast)
+    this.driftParticles?.spawnMuzzleBurst(
+      muzzlePos.x,
+      muzzlePos.y,
+      muzzlePos.z,
+      baseDir.x,
+      baseDir.y,
+      baseDir.z,
+      firearmId === 'rpg'
+        ? 'rpg'
+        : firearmId === 'shotgun'
+          ? 'shotgun'
+          : firearmId === 'rifle'
+            ? 'rifle'
+            : firearmId === 'smg'
+              ? 'smg'
+              : 'pistol',
+    );
     const puffColor = firearmId === 'shotgun' ? 0xffd2a8 : 0xe8edf5;
     const puffScale = firearmId === 'shotgun' ? 0.62 : firearmId === 'rpg' ? 0.85 : 0.28;
     this.spawnSmoke(
@@ -5468,9 +5530,97 @@ export class GTAOpenWorldGame extends xb.Script {
     }
   }
 
+  private spawnCarjackedDriver(car: VehicleEntity) {
+    const rightX = Math.cos(car.yaw);
+    const rightZ = -Math.sin(car.yaw);
+    const doorX = car.pos.x - rightX * (isTwoWheelerKind(car.config.kind) ? 0.95 : 1.55);
+    const doorZ = car.pos.z - rightZ * (isTwoWheelerKind(car.config.kind) ? 0.95 : 1.55);
+    const gy = isOnSidewalk(doorX, doorZ) ? 0.24 : 0;
+    const shirt = car.isPolice ? 0x1d2b44 : [0xd946ef, 0x3b82f6, 0xf59e0b, 0x10b981, 0xe11d48][Math.floor(Math.random() * 5)];
+    const pants = car.isPolice ? 0x111827 : 0x263241;
+    const skin = [0xf2c29b, 0xd99c72, 0xa86e46, 0x704224][Math.floor(Math.random() * 4)];
+    const built = buildCharacterModel(shirt, pants, skin, false, {
+      outfitStyle: car.isPolice ? 'suit' : 'jacket',
+      hatStyle: car.isPolice ? 'cap' : Math.random() < 0.35 ? 'cap' : 'none',
+      hatColor: car.isPolice ? 0x111827 : 0x334155,
+      hasSunglasses: Math.random() < 0.45,
+      heightScale: 0.97 + Math.random() * 0.08,
+    });
+    built.group.position.set(doorX, gy, doorZ);
+    built.group.rotation.y = car.yaw - Math.PI * 0.5;
+    this.add(built.group);
+
+    // Push driver outward onto the asphalt with stumble / ragdoll tumble before scrambling up
+    const personality = car.isPolice ? 'aggressive' : Math.random() < 0.45 ? 'aggressive' : 'cautious';
+    const ejected: PedestrianEntity = {
+      mesh: built.group,
+      leftLeg: built.leftLeg,
+      rightLeg: built.rightLeg,
+      leftArm: built.leftArm,
+      rightArm: built.rightArm,
+      head: built.head,
+      pos: new THREE.Vector3(doorX, gy + 0.18, doorZ),
+      yaw: car.yaw - Math.PI * 0.5,
+      targetYaw: Math.atan2(-rightX, -rightZ),
+      speed: 2.2,
+      baseSpeed: 2.2,
+      walkPhase: 0,
+      axis: 'z',
+      dir: 1,
+      laneCoord: doorX,
+      lastTurnKey: '',
+      aiState: personality === 'aggressive' ? 'angry' : 'flee',
+      stateTimer: 3.5,
+      archetype: car.isPolice ? 'business' : 'casual',
+      personality,
+      jaywalkCooldown: 20,
+      fleeing: personality !== 'aggressive',
+      fleeTimer: personality !== 'aggressive' ? 7.5 : 0,
+      diveTimer: 0,
+      diveDirX: -rightX,
+      diveDirZ: -rightZ,
+      diveSide: -1,
+      cowerTimer: 0,
+      angryTimer: personality === 'aggressive' ? 3.2 : 0,
+      knockedDown: true,
+      knockTimer: 1.55,
+      ragVelX: -rightX * 4.4 + (Math.random() - 0.5) * 1.1,
+      ragVelY: 2.4,
+      ragVelZ: -rightZ * 4.4 + (Math.random() - 0.5) * 1.1,
+      ragAngX: 1.8,
+      ragAngY: (Math.random() - 0.5) * 3.5,
+      ragAngZ: -2.4,
+      ragBounces: 0,
+      ragGrounded: false,
+    };
+    if (this.pedestrians.length > 260) {
+      const oldest = this.pedestrians.shift();
+      if (oldest) this.remove(oldest.mesh);
+    }
+    this.pedestrians.push(ejected);
+    this.audio.playCrowdGasp();
+    this.driftParticles?.spawnSmoke(doorX, gy + 0.35, doorZ, 0xdce2ec, 0.55, -rightX * 2.2, 0.9, -rightZ * 2.2, false, 0.48, 0.45);
+    this.broadcastPanicEvent(car.pos, 26, -rightX, -rightZ, false);
+  }
+
   private enterVehicle(car: VehicleEntity) {
     this.justEnteredCarAt = performance.now();
     const wasCivilianOrCop = !car.isParked || car.isPolice;
+    const isHijack = wasCivilianOrCop && car.config.kind !== 'escooter';
+    const twoWheeler = isTwoWheelerKind(car.config.kind);
+    if (isHijack) {
+      this.spawnCarjackedDriver(car);
+      car.roll = -0.14; // physical suspension jolt as player drags driver out & slams door!
+      const rightX = Math.cos(car.yaw);
+      const rightZ = -Math.sin(car.yaw);
+      this.carjackStartPos.copy(this.playerFootPos);
+      this.carjackTargetPos.set(car.pos.x - rightX * (twoWheeler ? 0.55 : 0.9), car.pos.y + 0.1, car.pos.z - rightZ * (twoWheeler ? 0.55 : 0.9));
+      this.carjackTimer = twoWheeler ? 0.34 : 0.50;
+      this.carjackCar = car;
+    } else {
+      this.carjackTimer = 0;
+      this.carjackCar = null;
+    }
     car.isPlayer = true;
     car.isParked = false;
     this.playerCar = car;
@@ -5481,9 +5631,8 @@ export class GTAOpenWorldGame extends xb.Script {
     car.driftMultiplier = 1;
     car.driftGraceTimer = 0;
     car.drifting = false;
-    const twoWheeler = isTwoWheelerKind(car.config.kind);
     this.playerFoot.group.visible =
-      twoWheeler && this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
+      isHijack || (twoWheeler && this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood');
     this.lastOnFootWeapon = this.currentWeapon;
     if (!WEAPON_PRESETS[this.currentWeapon].driveBy) {
       this.currentWeapon = this.lastDriveByWeapon;
@@ -6312,7 +6461,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.isSoftwareGl || lowCores || lowMem) {
       return 'eco';
     }
-    return 'balanced';
+    return 'high';
   }
 
   private applyPerfMode(mode: 'eco' | 'balanced' | 'high', notify = false) {
@@ -7388,6 +7537,25 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.muzzleLight.intensity > 0.01) {
       this.muzzleLight.intensity = THREE.MathUtils.damp(this.muzzleLight.intensity, 0, 28, dt);
       if (this.muzzleLight.intensity <= 0.05) this.muzzleLight.intensity = 0;
+    }
+    // Smooth snappy car-jack crouch-lunge animation into driver's seat (immediately interruptible when accelerating!)
+    if (this.carjackTimer > 0 && this.carjackCar) {
+      this.carjackTimer = Math.max(0, this.carjackTimer - dt);
+      const t = 1 - Math.min(1, this.carjackTimer / 0.50);
+      const accelerating = !!(this.keys['KeyW'] || this.keys['ArrowUp'] || this.keys['Space']);
+      this.playerFoot.group.position.lerpVectors(this.carjackStartPos, this.carjackTargetPos, t);
+      this.playerFoot.group.rotation.y = this.carjackCar.yaw + Math.sin(t * Math.PI) * 0.45;
+      this.playerFoot.group.rotation.x = Math.sin(t * Math.PI) * 0.36;
+      this.playerFoot.rightArm.rotation.x = -1.4 * Math.sin(t * Math.PI);
+      this.playerFoot.group.visible =
+        this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
+      if (this.carjackTimer <= 0 || (accelerating && t > 0.35)) {
+        this.carjackTimer = 0;
+        this.playerFoot.group.rotation.x = 0;
+        const twoW = isTwoWheelerKind(this.carjackCar.config.kind);
+        if (!twoW) this.playerFoot.group.visible = false;
+        this.carjackCar = null;
+      }
     }
     if (this.driveByHoldTimer > 0) this.driveByHoldTimer = Math.max(0, this.driveByHoldTimer - dt);
     this.driveByRecoil = THREE.MathUtils.damp(this.driveByRecoil, 0, 18, dt);
@@ -10168,14 +10336,14 @@ export class GTAOpenWorldGame extends xb.Script {
           v.speed *= -0.2;
         }
 
-        // Turn around smoothly at full 44x44 metropolis road limits
-        if (v.laneAxis === 'z' && Math.abs(v.pos.z) > 1138) {
+        // Turn around smoothly at full 48x48 metropolis road limits
+        if (v.laneAxis === 'z' && Math.abs(v.pos.z) > 1242) {
           v.laneDir = v.pos.z > 0 ? -1 : 1;
-          v.pos.z = Math.sign(v.pos.z) * 1136;
+          v.pos.z = Math.sign(v.pos.z) * 1240;
           v.lastTurnKey = '';
-        } else if (v.laneAxis === 'x' && Math.abs(v.pos.x) > 1138) {
+        } else if (v.laneAxis === 'x' && Math.abs(v.pos.x) > 1242) {
           v.laneDir = v.pos.x > 0 ? -1 : 1;
-          v.pos.x = Math.sign(v.pos.x) * 1136;
+          v.pos.x = Math.sign(v.pos.x) * 1240;
           v.lastTurnKey = '';
         }
 
@@ -11037,23 +11205,23 @@ export class GTAOpenWorldGame extends xb.Script {
             }
           }
 
-          // Spontaneous mid-block jaywalking on downtown boulevards for bold / distracted / aggressive pedestrians
+          // Spontaneous mid-block jaywalking across avenues for lively downtown/midtown pedestrian traffic
           const onCoastWalk = p.axis === 'z' && p.laneCoord > coastalRoad;
           if (
             !nearIntersection &&
             !onCoastWalk &&
             p.aiState === 'walk' &&
             (p.jaywalkCooldown ?? 0) <= 0 &&
-            Math.abs(p.pos.x) < 380 &&
-            Math.abs(p.pos.z) < 380 &&
-            dPlayer < 90 &&
-            (p.personality === 'bold' || p.personality === 'aggressive' || (p.personality === 'distracted' && Math.random() < 0.35))
+            Math.abs(p.pos.x) < 460 &&
+            Math.abs(p.pos.z) < 460 &&
+            dPlayer < 105 &&
+            (p.personality === 'bold' || p.personality === 'aggressive' || (p.personality === 'distracted' && Math.random() < 0.55) || Math.random() < 0.08)
           ) {
             const roadCenter = Math.round(p.laneCoord / 52) * 52;
             if (Math.abs(p.laneCoord - roadCenter) < 11.5) {
               p.aiState = 'jaywalk';
               p.crossTargetCoord = p.laneCoord > roadCenter ? roadCenter - 8.8 : roadCenter + 8.8;
-              p.jaywalkCooldown = 14 + Math.random() * 18;
+              p.jaywalkCooldown = 10 + Math.random() * 14;
               p.stateTimer = 7.5;
             }
           }
@@ -11195,7 +11363,7 @@ export class GTAOpenWorldGame extends xb.Script {
       p.pos.x = next.x;
       p.pos.z = next.z;
 
-      if (!p.fleeing && ((p.axis === 'z' && Math.abs(p.pos.z) > 1138) || (p.axis === 'x' && Math.abs(p.pos.x) > 1138))) {
+      if (!p.fleeing && ((p.axis === 'z' && Math.abs(p.pos.z) > 1242) || (p.axis === 'x' && Math.abs(p.pos.x) > 1242))) {
         p.dir = p.dir === 1 ? -1 : 1;
         p.lastTurnKey = '';
       }
