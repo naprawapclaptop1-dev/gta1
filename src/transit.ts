@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {
+  buildSeatedPassenger,
+  buildStandingCommuter,
   createVehicleClearcoatMaterial,
   createVehicleGlassMaterial,
   sharedChromeMat,
@@ -348,8 +350,8 @@ export class TransitManager {
   private padMats: THREE.MeshBasicMaterial[] = [];
   private commuters: Array<{
     group: THREE.Group;
-    leftLeg: THREE.Mesh;
-    rightLeg: THREE.Mesh;
+    leftLeg: THREE.Object3D;
+    rightLeg: THREE.Object3D;
     stopIdx: number;
     waitX: number;
     waitZ: number;
@@ -371,8 +373,8 @@ export class TransitManager {
   }> = [];
   private busCommuters: Array<{
     group: THREE.Group;
-    leftLeg: THREE.Mesh;
-    rightLeg: THREE.Mesh;
+    leftLeg: THREE.Object3D;
+    rightLeg: THREE.Object3D;
     stopIdx: number;
     waitX: number;
     waitZ: number;
@@ -784,11 +786,8 @@ export class TransitManager {
         shelter.add(pole, roof, sign, pad);
         this.group.add(shelter);
 
-        // Spawn 3 colorful animated commuters waiting on the tram platform
+        // Spawn 3 realistic animated commuters waiting on the tram platform
         const stopIdx = this.stops.length - 1;
-        const shirtColors = [0xff5ec4, 0x26e6ff, 0xffbe2e, 0x5ee68a, 0xff6b4a, 0x9b72ff, 0xf8fafc, 0x38bdf8];
-        const pantsColors = [0x1e293b, 0x334155, 0x2c3e50, 0x3f3f46];
-        const skinColors = [0xf1c27d, 0xd89f6d, 0x8d5524, 0xffdbac];
         const perpX = -rx;
         const perpZ = -rz;
         const fwdX = Math.sin(yaw);
@@ -799,24 +798,7 @@ export class TransitManager {
           const wx = sx + fwdX * offsetAlong + rx * offsetBack;
           const wz = sz + fwdZ * offsetAlong + rz * offsetBack;
 
-          const cg = new THREE.Group();
-          const torso = new THREE.Mesh(
-            new THREE.BoxGeometry(0.42, 0.58, 0.24),
-            new THREE.MeshStandardMaterial({ color: shirtColors[(stopIdx * 3 + ci) % shirtColors.length], roughness: 0.72 }),
-          );
-          torso.position.y = 1.08;
-          const head = new THREE.Mesh(
-            new THREE.SphereGeometry(0.16, 8, 8),
-            new THREE.MeshStandardMaterial({ color: skinColors[(stopIdx + ci) % skinColors.length], roughness: 0.65 }),
-          );
-          head.position.y = 1.54;
-          const legGeo = new THREE.BoxGeometry(0.14, 0.68, 0.16);
-          const legMat = new THREE.MeshStandardMaterial({ color: pantsColors[(stopIdx + ci) % pantsColors.length], roughness: 0.85 });
-          const leftLeg = new THREE.Mesh(legGeo, legMat);
-          leftLeg.position.set(-0.1, 0.44, 0);
-          const rightLeg = new THREE.Mesh(legGeo, legMat);
-          rightLeg.position.set(0.1, 0.44, 0);
-          cg.add(torso, head, leftLeg, rightLeg);
+          const { group: cg, leftLeg, rightLeg } = buildStandingCommuter(stopIdx * 7 + ci * 3 + 1);
           cg.position.set(wx, 0.24, wz);
           cg.rotation.y = Math.atan2(perpX, perpZ);
           this.group.add(cg);
@@ -864,9 +846,6 @@ export class TransitManager {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.34 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x0ec4b8, emissive: 0x055a5c, roughness: 0.28, metalness: 0.55 });
     const benchMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
-    const shirtColors = [0x0ec4b8, 0xff5a87, 0xffca3a, 0x38bdf8, 0xa855f7, 0x34d399, 0xf8fafc, 0xff8c42];
-    const pantsColors = [0x1e293b, 0x334155, 0x2c3e50];
-    const skinColors = [0xf1c27d, 0xd89f6d, 0x8d5524, 0xffdbac];
 
     for (let bi = 0; bi < defs.length; bi++) {
       const d = defs[bi];
@@ -906,29 +885,12 @@ export class TransitManager {
       sh.add(poleL, poleR, roof, bench, sign, pad);
       this.group.add(sh);
 
-      // Spawn 3 animated commuters waiting at each bus shelter
+      // Spawn 3 realistic animated commuters waiting at each bus shelter
       for (let ci = 0; ci < 3; ci++) {
         const along = (ci - 1) * 1.35;
         const wx = d.x + fwdX * along + rx * -0.15;
         const wz = d.z + fwdZ * along + rz * -0.15;
-        const cg = new THREE.Group();
-        const torso = new THREE.Mesh(
-          new THREE.BoxGeometry(0.4, 0.56, 0.24),
-          new THREE.MeshStandardMaterial({ color: shirtColors[(bi * 3 + ci) % shirtColors.length], roughness: 0.72 }),
-        );
-        torso.position.y = 1.06;
-        const head = new THREE.Mesh(
-          new THREE.SphereGeometry(0.155, 7, 7),
-          new THREE.MeshStandardMaterial({ color: skinColors[(bi + ci) % skinColors.length], roughness: 0.65 }),
-        );
-        head.position.y = 1.51;
-        const legGeo = new THREE.BoxGeometry(0.135, 0.66, 0.155);
-        const legMat = new THREE.MeshStandardMaterial({ color: pantsColors[(bi + ci) % pantsColors.length], roughness: 0.85 });
-        const leftLeg = new THREE.Mesh(legGeo, legMat);
-        leftLeg.position.set(-0.095, 0.43, 0);
-        const rightLeg = new THREE.Mesh(legGeo, legMat);
-        rightLeg.position.set(0.095, 0.43, 0);
-        cg.add(torso, head, leftLeg, rightLeg);
+        const { group: cg, leftLeg, rightLeg } = buildStandingCommuter(bi * 11 + ci * 5 + 2);
         cg.position.set(wx, 0.24, wz);
         cg.rotation.y = Math.atan2(doorDirX, doorDirZ);
         this.group.add(cg);
@@ -1354,23 +1316,23 @@ export class TransitManager {
         stanchion.position.set(sx * 0.56, floorY + 1.15, sz);
         g.add(seatBase, seatBack, stanchion);
 
-        // Visible seated passengers inside panoramic tram windows (~55% occupied)
+        // Realistic seated passengers inside panoramic tram windows (~60% occupied)
         if (!isWheelchairBay && ((Math.round(Math.abs(sz * 10)) + (sx > 0 ? 1 : 0)) % 3 !== 0)) {
-          const pShirtColors = [0xff5ec4, 0x26e6ff, 0xffca3a, 0x5ee68a, 0xff6b4a, 0xf8fafc, 0x9b72ff];
-          const pCol = pShirtColors[Math.floor(Math.abs(sz * 5 + sx * 3)) % pShirtColors.length];
-          const pTorso = new THREE.Mesh(
-            new THREE.BoxGeometry(0.36, 0.44, 0.24),
-            new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.72 }),
-          );
-          pTorso.position.set(sx, floorY + 0.78, sz + 0.02);
-          const pHead = new THREE.Mesh(
-            new THREE.SphereGeometry(0.14, 7, 7),
-            new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.65 }),
-          );
-          pHead.position.set(sx, floorY + 1.16, sz + 0.03);
-          g.add(pTorso, pHead);
+          const pSeed = Math.floor(Math.abs(sz * 13 + sx * 7)) + (role === 'front' ? 3 : role === 'center' ? 19 : 37);
+          const passenger = buildSeatedPassenger(pSeed);
+          passenger.position.set(sx, floorY + 0.475, sz + 0.02);
+          g.add(passenger);
         }
       }
+    }
+
+    // Visible seated tram motorman inside front driver cabin behind panoramic windshield
+    if (role === 'front') {
+      const driverSeat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.44), darkMat);
+      driverSeat.position.set(0, floorY + 0.24, zBodyEnd + 0.35);
+      const motorman = buildSeatedPassenger(42, { isDriver: true, shirtColor: 0x162a48 });
+      motorman.position.set(0, floorY + 0.47, zBodyEnd + 0.38);
+      g.add(driverSeat, motorman);
     }
 
     // 2. Build Side Wall Intervals around Cut-Out Doorway Bays (True open portals!)
@@ -2098,9 +2060,10 @@ export class TransitManager {
     vehicle.pausedTimer = 0;
     vehicle.manualDoorOverride = false;
     vehicle.doorsOpen = false;
+    // Reset velocity on player boarding so tram/metro never drives off by itself until player presses [W]
+    vehicle.speed = 0;
     if (atStop) {
       vehicle.distAlong = atStop.distAlong;
-      vehicle.speed = 0;
       this.syncVehicleCars(vehicle);
     }
   }
@@ -2229,9 +2192,9 @@ export class TransitManager {
         } else if (brakeIn > 0) {
           v.speed = Math.max(-v.maxSpeed * 0.4, v.speed - brakePow * dt);
         } else {
-          // Gentle coasting along rails
-          v.speed *= Math.max(0, 1 - dt * 0.36);
-          if (Math.abs(v.speed) < 0.15) v.speed = 0;
+          // Firm smooth rail braking when throttle is released so tram stops cleanly instead of driving on its own
+          v.speed *= Math.max(0, 1 - dt * 1.35);
+          if (Math.abs(v.speed) < 0.25) v.speed = 0;
         }
       } else {
         if (v.pausedTimer > 0) {

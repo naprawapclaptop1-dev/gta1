@@ -947,8 +947,8 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
   textures.waterMap.repeat.set(78, 186);
 
   const wetRoadUniforms: WetRoadUniforms = {
-    uWetness: { value: 0.24 },
-    uLampGlow: { value: 0.35 },
+    uWetness: { value: 0.06 },
+    uLampGlow: { value: 0.22 },
   };
   const baseGeo = new THREE.PlaneGeometry(10800, 10800, 48, 48);
   baseGeo.rotateX(-Math.PI / 2);
@@ -960,13 +960,13 @@ export function buildCity(textures: ProceduralTextures): CityLayout {
     bumpMap: textures.asphaltBump,
     bumpScale: 0.24,
     roughnessMap: textures.asphaltRough,
-    roughness: 0.72,
-    metalness: 0.08,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.42,
+    roughness: 0.78,
+    metalness: 0.06,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.55,
     ior: 1.46,
-    specularIntensity: 0.52,
-    envMapIntensity: 0.55,
+    specularIntensity: 0.38,
+    envMapIntensity: 0.45,
   });
   baseMat.customProgramCacheKey = () => 'gtxr_wet_boulevard_v2';
   baseMat.onBeforeCompile = (shader) => {
@@ -2319,10 +2319,35 @@ float gtxrPuddleHash(vec2 p) {
         [-BLOCK_SIZE / 2 + 1.3, BLOCK_SIZE / 2 - 1.3],
         [BLOCK_SIZE / 2 - 1.3, BLOCK_SIZE / 2 - 1.3],
       ];
+      const isSignalizedBlock = Math.abs(bx + 0.5) <= 8.5 && Math.abs(bz + 0.5) <= 8.5;
       const makeSignalSet = (isGreen: boolean): TrafficLightBulbMats => ({
-        redMat: new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1111, emissiveIntensity: isGreen ? 0.15 : 3.4 }),
-        ambMat: new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 0.15 }),
-        grnMat: new THREE.MeshStandardMaterial({ color: 0x22ee66, emissive: 0x11dd55, emissiveIntensity: isGreen ? 3.4 : 0.15 }),
+        redMat: new THREE.MeshStandardMaterial({ color: 0xff2626, emissive: 0xff1616, emissiveIntensity: isGreen ? 0.12 : 5.5 }),
+        ambMat: new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff9d00, emissiveIntensity: 0.12 }),
+        grnMat: new THREE.MeshStandardMaterial({ color: 0x22ff77, emissive: 0x12ef66, emissiveIntensity: isGreen ? 5.5 : 0.12 }),
+        redHaloMat: new THREE.MeshBasicMaterial({
+          color: 0xff2b2b,
+          transparent: true,
+          opacity: isGreen ? 0.0 : 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
+        ambHaloMat: new THREE.MeshBasicMaterial({
+          color: 0xffb020,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
+        grnHaloMat: new THREE.MeshBasicMaterial({
+          color: 0x22ff77,
+          transparent: true,
+          opacity: isGreen ? 0.92 : 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
       });
       const nsSignals = (group.userData.__nsSig as TrafficLightBulbMats | undefined) ?? makeSignalSet(true);
       const ewSignals = (group.userData.__ewSig as TrafficLightBulbMats | undefined) ?? makeSignalSet(false);
@@ -2331,11 +2356,12 @@ float gtxrPuddleHash(vec2 p) {
 
       corners.forEach(([lx, lz], ci) => {
         const yaw = Math.atan2(-lx, -lz);
-        if (isInner && (ci === 0 || ci === 3)) {
+        if (isSignalizedBlock && (ci === 0 || ci === 3)) {
           const isNS = ci === 0;
           const tl = buildTrafficLight(isNS, isNS ? nsSignals : ewSignals);
           tl.position.set(cx + lx, 0.24, cz + lz);
-          tl.rotation.y = isNS ? (lz < 0 ? 0 : Math.PI) : (lx < 0 ? Math.PI / 2 : -Math.PI / 2);
+          // ci=0 (NW corner) reaches -X over the N-S avenue (-PI/2); ci=3 (SE corner) reaches +Z over the E-W street (0)
+          tl.rotation.y = isNS ? -Math.PI / 2 : 0;
           group.add(tl);
           colliders.push({ minX: cx + lx - 0.28, maxX: cx + lx + 0.28, minZ: cz + lz - 0.28, maxZ: cz + lz + 0.28 });
         } else if ((isHeroZone || (bx === 17 && Math.abs(bz) <= 9)) && (ci === 1 || (isInner && ci === 2))) {
@@ -3161,10 +3187,10 @@ float gtxrPuddleHash(vec2 p) {
       addInstColored(unitBox, getFacadeMat(setIdx, 2, 2), bucket, outerTowerColors[setIdx], true);
     }
   });
-  addInst(unitBox, stuccoMats[0], outerVillaMats, true);
-  addInst(new THREE.ConeGeometry(1, 1, 4), villaRoofMats[0], outerVillaRoofMats, true);
+  addInst(unitBox, stuccoMats[0], outerVillaMats, false);
+  addInst(new THREE.ConeGeometry(1, 1, 4), villaRoofMats[0], outerVillaRoofMats, false);
   addInst(unitBox, shopGlowMat, outerVillaWinMats, false);
-  addInst(unitBox, stuccoMats[2], outerGarageMats, true);
+  addInst(unitBox, stuccoMats[2], outerGarageMats, false);
   addInst(unitBox, curbMat, outerDrivewayMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x266335, roughness: 0.9 }), outerHedgeMats, false);
   addInst(
@@ -3174,9 +3200,9 @@ float gtxrPuddleHash(vec2 p) {
     false,
   );
   addInst(unitBox, warehouseMat, outerWarehouseMats, true);
-  addInst(unitBox, containerMats[0], outerContainerRedMats, true);
-  addInst(unitBox, containerMats[1], outerContainerBlueMats, true);
-  addInst(unitBox, containerMats[2], outerContainerGoldMats, true);
+  addInst(unitBox, containerMats[0], outerContainerRedMats, false);
+  addInst(unitBox, containerMats[1], outerContainerBlueMats, false);
+  addInst(unitBox, containerMats[2], outerContainerGoldMats, false);
   // Distinct per-street architectural instanced layers:
   const goldGuideMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb320, emissiveIntensity: 2.6, roughness: 0.14 });
   const emeraldGuideMat = new THREE.MeshStandardMaterial({ color: 0x4df59b, emissive: 0x22d97f, emissiveIntensity: 2.4, roughness: 0.16 });
@@ -3185,8 +3211,8 @@ float gtxrPuddleHash(vec2 p) {
   addInst(unitBox, magGuideMat, cyberFinMagMats, false);
   addInst(unitBox, goldGuideMat, cyberFinGoldMats, false);
   addInst(unitBox, emeraldGuideMat, cyberFinEmeraldMats, false);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x8f2822, roughness: 0.72 }), chinaWallMats, true);
-  addInst(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshStandardMaterial({ color: 0x1f6b52, roughness: 0.62, metalness: 0.15 }), chinaRoofMats, true);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x8f2822, roughness: 0.72 }), chinaWallMats, false);
+  addInst(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshStandardMaterial({ color: 0x1f6b52, roughness: 0.62, metalness: 0.15 }), chinaRoofMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.55 }), chinaPillarMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xcbbba0, roughness: 0.8 }), loftCorniceMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf29f95, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCoralMats, true);
@@ -3194,7 +3220,7 @@ float gtxrPuddleHash(vec2 p) {
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf4e8cb, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCreamMats, true);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xc9b4ef, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoLavMats, true);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.56, metalness: 0.07, envMapIntensity: 1.3 }), decoParapetMats, false);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.56, metalness: 0.05, envMapIntensity: 1.2 }), modernVillaMats, true);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.56, metalness: 0.05, envMapIntensity: 1.2 }), modernVillaMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.44, metalness: 0.34, envMapIntensity: 1.3 }), modernRoofMats, false);
   addInst(new THREE.CylinderGeometry(1, 1, 1, 10), new THREE.MeshStandardMaterial({ color: 0xb7c2cc, roughness: 0.30, metalness: 0.82, envMapIntensity: 1.4 }), siloMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xe8a81c, roughness: 0.46, metalness: 0.50 }), craneMats, false);

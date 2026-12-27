@@ -33,6 +33,39 @@ interface DispatchDialogues {
   complete: string;
 }
 
+type LosSantosDistrictHint =
+  | 'downtown'
+  | 'vinewood'
+  | 'coastal'
+  | 'marina'
+  | 'industrial'
+  | 'chinatown'
+  | 'cyber_strip'
+  | 'arts_district'
+  | 'midtown'
+  | 'suburbs'
+  | 'skyport';
+
+interface AiCheckpointDef {
+  name: string;
+  districtHint: LosSantosDistrictHint;
+  action: 'goto' | 'hold' | 'steal_car' | 'assassinate' | 'evade_wanted' | 'deliver_car';
+  objective: string;
+  dialogue: string;
+  timeBonusSec: number;
+  cashBonus: number;
+  holdSeconds?: number;
+  wantedTrigger?: number;
+}
+
+interface RewardSummaryDef {
+  codename: string;
+  reputationBonus: number;
+  armorRefill: boolean;
+  nitroRefill: boolean;
+  bonusCondition: string;
+}
+
 interface GeneratedMissionPayload {
   kind: GeneratedKind;
   channel: MissionChannel;
@@ -44,16 +77,18 @@ interface GeneratedMissionPayload {
   npcRole: string;
   npcBrief: string;
   description: string;
-  routeStyle: 'downtown' | 'coastal' | 'industrial' | 'cross_city';
+  routeStyle: 'downtown' | 'vinewood' | 'coastal' | 'industrial' | 'cross_city';
   heistObjectiveType: HeistObjectiveType;
   complicationModifier: ComplicationModifier;
   randomizedObjectives: string[];
+  checkpoints: AiCheckpointDef[];
   wantedStars: number;
   timeLimitSec: number;
   baseReward: number;
   bonusCashMultiplier: number;
   rewardWeaponDrop: RewardWeaponDrop;
   bonusLoot: BonusLootKind;
+  rewardSummary: RewardSummaryDef;
   targetName: string;
   targetRole: string;
   guardCount: number;
@@ -72,7 +107,7 @@ const MISSION_RESPONSE_SCHEMA = {
     },
     title: {
       type: 'string',
-      description: 'Punchy short mission title in uppercase Polish or English, max 42 chars.',
+      description: 'Punchy short mission title in uppercase, max 42 chars.',
     },
     npcName: {
       type: 'string',
@@ -80,11 +115,11 @@ const MISSION_RESPONSE_SCHEMA = {
     },
     npcRole: {
       type: 'string',
-      description: 'Short role tag (e.g. NETRUNNER, SYNDYKAT, KURIER VIP, BROKER).',
+      description: 'Short role tag (e.g. NETRUNNER, SYNDICATE, VIP COURIER, BROKER).',
     },
     smsPreview: {
       type: 'string',
-      description: 'Short, urgent encrypted SMS message teaser sent to the player burner phone (max 110 chars).',
+      description: 'Short urgent encrypted message teaser sent to the player burner phone (max 110 chars).',
     },
     npcBrief: {
       type: 'string',
@@ -96,8 +131,8 @@ const MISSION_RESPONSE_SCHEMA = {
     },
     routeStyle: {
       type: 'string',
-      enum: ['downtown', 'coastal', 'industrial', 'cross_city'],
-      description: 'District routing theme across the open-world grid.',
+      enum: ['downtown', 'vinewood', 'coastal', 'industrial', 'cross_city'],
+      description: 'Los Santos district routing theme across the open-world grid.',
     },
     heistObjectiveType: {
       type: 'string',
@@ -112,7 +147,67 @@ const MISSION_RESPONSE_SCHEMA = {
     randomizedObjectives: {
       type: 'array',
       items: { type: 'string' },
-      description: '2 or 3 crisp tactical sub-objective strings describing each randomized step.',
+      description: '3 to 4 crisp tactical sub-objective strings describing each step.',
+    },
+    checkpoints: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description: 'Short tactical Los Santos checkpoint name (max 34 chars, e.g. "Vinewood Vault Terminal", "Ocean Drive Gate").',
+          },
+          districtHint: {
+            type: 'string',
+            enum: [
+              'downtown',
+              'vinewood',
+              'coastal',
+              'marina',
+              'industrial',
+              'chinatown',
+              'cyber_strip',
+              'arts_district',
+              'midtown',
+              'suburbs',
+              'skyport',
+            ],
+            description: 'Los Santos city zone where this checkpoint should be placed.',
+          },
+          action: {
+            type: 'string',
+            enum: ['goto', 'hold', 'steal_car', 'assassinate', 'evade_wanted', 'deliver_car'],
+            description: 'Gameplay action required to clear this checkpoint.',
+          },
+          objective: {
+            type: 'string',
+            description: 'Clear 1-line live HUD objective instruction for the player.',
+          },
+          dialogue: {
+            type: 'string',
+            description: 'Short fixer radio transmission when this checkpoint starts.',
+          },
+          timeBonusSec: {
+            type: 'integer',
+            description: 'Bonus seconds granted when clearing this checkpoint (10 to 35).',
+          },
+          cashBonus: {
+            type: 'integer',
+            description: 'Instant cash bonus awarded on clearing this checkpoint (150 to 950).',
+          },
+          holdSeconds: {
+            type: 'number',
+            description: 'Seconds to hold position for hold checkpoints (1.2 to 2.8, or 0 for non-hold).',
+          },
+          wantedTrigger: {
+            type: 'integer',
+            description: 'Wanted stars triggered at this checkpoint (0 to 4).',
+          },
+        },
+        required: ['name', 'districtHint', 'action', 'objective', 'dialogue', 'timeBonusSec', 'cashBonus'],
+      },
+      description: '3 to 5 sequential AI-generated mission checkpoints with distinct actions, locations, and payouts.',
     },
     wantedStars: {
       type: 'integer',
@@ -120,20 +215,20 @@ const MISSION_RESPONSE_SCHEMA = {
     },
     timeLimitSec: {
       type: 'integer',
-      description: 'Mission countdown in seconds (45 to 145).',
+      description: 'Mission countdown in seconds (50 to 150).',
     },
     baseReward: {
       type: 'integer',
-      description: 'Cash reward in USD between 1600 and 9200.',
+      description: 'Base cash reward in USD between 1800 and 9500.',
     },
     bonusCashMultiplier: {
       type: 'number',
-      description: 'Optional bonus payout multiplier (1.1 to 1.5) awarded for beating complication or timer.',
+      description: 'Bonus payout multiplier (1.15 to 1.55) awarded for beating the complication or timer.',
     },
     rewardWeaponDrop: {
       type: 'string',
       enum: ['none', 'grenade', 'rpg', 'rifle', 'smg', 'shotgun'],
-      description: 'Randomized bonus weapon crate granted on completion (pick grenade, rpg, rifle, smg, shotgun, or none).',
+      description: 'Bonus weapon crate granted on completion.',
     },
     bonusLoot: {
       type: 'string',
@@ -145,7 +240,33 @@ const MISSION_RESPONSE_SCHEMA = {
         'GRENADE + RPG PACK',
         'SYNDICATE PAYOUT x1.5',
       ],
-      description: 'Randomized bonus reward drop granted on completion.',
+      description: 'Bonus reward drop granted on completion.',
+    },
+    rewardSummary: {
+      type: 'object',
+      properties: {
+        codename: {
+          type: 'string',
+          description: 'Short stylish payout package label (e.g. "BLACK-OPS WIRE", "CARTEL BOUNTY", "APEX PURSE").',
+        },
+        reputationBonus: {
+          type: 'integer',
+          description: 'Reputation/score points awarded on completion (500 to 2500).',
+        },
+        armorRefill: {
+          type: 'boolean',
+          description: 'Whether completion refills player armor.',
+        },
+        nitroRefill: {
+          type: 'boolean',
+          description: 'Whether completion refills vehicle nitro.',
+        },
+        bonusCondition: {
+          type: 'string',
+          description: 'Short bonus payout condition displayed on HUD (max 48 chars).',
+        },
+      },
+      required: ['codename', 'reputationBonus', 'armorRefill', 'nitroRefill', 'bonusCondition'],
     },
     targetName: {
       type: 'string',
@@ -153,7 +274,7 @@ const MISSION_RESPONSE_SCHEMA = {
     },
     targetRole: {
       type: 'string',
-      description: 'Short tactical descriptor of the target/cargo (e.g. KONWÓJ PANCERNY, SKARBIEC, KAPSULA KRYPTO).',
+      description: 'Short tactical descriptor of the target/cargo.',
     },
     guardCount: {
       type: 'integer',
@@ -167,9 +288,9 @@ const MISSION_RESPONSE_SCHEMA = {
       type: 'object',
       properties: {
         intro: { type: 'string', description: 'Live dispatch opening transmission as contract starts.' },
-        midpoint: { type: 'string', description: 'Live dispatch mid-mission update (vault breached, convoy hijacked, or express halfway callout).' },
-        escalation: { type: 'string', description: 'Live dispatch tactical warning when police heat or danger spikes.' },
-        extraction: { type: 'string', description: 'Live dispatch final stretch/dropoff instruction.' },
+        midpoint: { type: 'string', description: 'Live dispatch mid-mission update.' },
+        escalation: { type: 'string', description: 'Live dispatch tactical warning when police heat spikes.' },
+        extraction: { type: 'string', description: 'Live dispatch final dropoff instruction.' },
         complete: { type: 'string', description: 'Live dispatch debrief confirming wire payout.' },
       },
       required: ['intro', 'midpoint', 'escalation', 'extraction', 'complete'],
@@ -177,7 +298,7 @@ const MISSION_RESPONSE_SCHEMA = {
     stageLines: {
       type: 'array',
       items: { type: 'string' },
-      description: '3 short tactical dialogue lines for stages/checkpoints.',
+      description: '3 to 4 short tactical dialogue lines for stages/checkpoints.',
     },
   },
   required: [
@@ -192,12 +313,14 @@ const MISSION_RESPONSE_SCHEMA = {
     'heistObjectiveType',
     'complicationModifier',
     'randomizedObjectives',
+    'checkpoints',
     'wantedStars',
     'timeLimitSec',
     'baseReward',
     'bonusCashMultiplier',
     'rewardWeaponDrop',
     'bonusLoot',
+    'rewardSummary',
     'targetName',
     'targetRole',
     'guardCount',
@@ -258,28 +381,28 @@ async function startServer() {
   > = {
     cipher: {
       name: 'CIPHER',
-      role: 'NETRUNNER & SKOKI',
+      role: 'NETRUNNER & HEISTS',
       phone: '555-0194',
       specialty: 'encrypted bank vaults, server breaches & cyber extractions',
       preferredKind: 'heist',
     },
     vito: {
       name: 'DON VITO',
-      role: 'SYNDYKAT ZBROJNIOWY',
+      role: 'SYNDICATE BOSS',
       phone: '555-0148',
       specialty: 'armored convoy hijackings & high-profile HVT takedowns',
       preferredKind: 'assassination',
     },
     kaze: {
       name: 'KAZE',
-      role: 'EKSPRES & DRIFT',
+      role: 'EXPRESS & DRIFT',
       phone: '555-0177',
       specialty: 'turbo contraband deliveries & midnight street sprints',
       preferredKind: 'delivery',
     },
     malik: {
       name: 'MALIK',
-      role: 'BROKER ULICZNY',
+      role: 'STREET BROKER',
       phone: '555-0123',
       specialty: 'chaotic street drops, smash-and-grab getaways & heavy loot crates',
       preferredKind: 'getaway',
@@ -291,6 +414,9 @@ async function startServer() {
     difficulty?: RequestedDifficulty;
     themeHint?: string;
     district?: string;
+    streetName?: string;
+    targetDistrict?: string;
+    wantedLevel?: number;
     channel?: MissionChannel;
     fixerId?: string;
     cash?: number;
@@ -311,27 +437,39 @@ async function startServer() {
     const difficulty: RequestedDifficulty =
       body.difficulty === 'street' || body.difficulty === 'legendary' ? body.difficulty : 'pro';
     const themeHint = typeof body.themeHint === 'string' ? body.themeHint.trim().slice(0, 140) : '';
-    const district = typeof body.district === 'string' ? body.district.trim().slice(0, 60) : 'Downtown Los Santos';
+    const district = typeof body.district === 'string' ? body.district.trim().slice(0, 60) : 'Centrum Finansowe (Los Santos Blvd)';
+    const streetName = typeof body.streetName === 'string' ? body.streetName.trim().slice(0, 60) : 'LOS SANTOS BLVD';
+    const targetDistrict = typeof body.targetDistrict === 'string' ? body.targetDistrict.trim().toLowerCase() : 'any';
+    const currentWanted = Math.max(0, Math.min(5, Math.round(Number(body.wantedLevel) || 0)));
 
     const resolvedKindNote =
       reqKind === 'any'
-        ? 'Randomly pick one of: "heist", "race", "delivery", "assassination", or "getaway" (strongly favor randomized heists, street races, and delivery quests with cash rewards).'
+        ? 'Pick one mission kind — prioritize "heist", "race", or "delivery" (~80% chance), or "assassination" / "getaway".'
         : `Must use kind "${reqKind}".`;
 
-    const diffRanges: Record<RequestedDifficulty, { minPay: number; maxPay: number; stars: string }> = {
-      street: { minPay: 2100, maxPay: 3900, stars: '1 or 2' },
-      pro: { minPay: 3700, maxPay: 6500, stars: '2 or 3' },
-      legendary: { minPay: 6200, maxPay: 9400, stars: '3 or 4' },
+    const districtAnchorMap: Record<string, string> = {
+      downtown: 'Focus routeStyle "downtown" and checkpoints in "downtown" / "cyber_strip" / "midtown" (Los Santos Blvd, Financial Core, Neon Cyber St).',
+      vinewood: 'Focus routeStyle "vinewood" and checkpoints in "vinewood" / "midtown" (Vinewood Hills Way, Mulholland Vista, Sunset Ave).',
+      coastal: 'Focus routeStyle "coastal" and checkpoints in "coastal" / "marina" (Ocean Drive, Coral Palms, Grand Marina Yacht Club).',
+      industrial: 'Focus routeStyle "industrial" and checkpoints in "industrial" / "skyport" (Port Przemyslowy, Cargo Terminal, Aerospace Skyport).',
+      cyber_strip: 'Focus routeStyle "downtown" and checkpoints in "cyber_strip" / "downtown" (Cyber Strip Blvd, Neon Cyber St, Hollywood Ave).',
+      chinatown: 'Focus routeStyle "cross_city" and checkpoints in "chinatown" / "arts_district" / "downtown" (Dragon Gate Ave, Little Tokyo, Jade Pavilion).',
+    };
+    const districtInstruction =
+      districtAnchorMap[targetDistrict] ??
+      'Span iconic Los Santos districts (Centrum Finansowe, Cyber Strip, Vinewood Hills, Ocean Drive, Grand Marina, Chinatown, Port Przemyslowy, Sunset Arts District, Skyport).';
+
+    const diffRanges: Record<RequestedDifficulty, { minPay: number; maxPay: number; stars: string; cpPayMax: number }> = {
+      street: { minPay: 2200, maxPay: 4000, stars: '1 or 2', cpPayMax: 450 },
+      pro: { minPay: 3800, maxPay: 6600, stars: '2 or 3', cpPayMax: 700 },
+      legendary: { minPay: 6400, maxPay: 9500, stars: '3 or 4', cpPayMax: 950 },
     };
     const tier = diffRanges[difficulty];
     const entropySeed = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-    const archetypes: HeistObjectiveType[] = [
-      'vault_breach',
-      'armored_convoy',
-      'cyber_extract',
-      'vip_takedown',
-      'hot_courier',
-    ];
+    const archetypes: HeistObjectiveType[] =
+      reqKind === 'race' || reqKind === 'delivery'
+        ? ['hot_courier']
+        : ['vault_breach', 'armored_convoy', 'cyber_extract', 'vip_takedown'];
     const suggestedObjective = archetypes[Math.floor(Math.random() * archetypes.length)];
     const complications: ComplicationModifier[] = [
       'swat_response',
@@ -343,51 +481,76 @@ async function startServer() {
     const suggestedComplication = complications[Math.floor(Math.random() * complications.length)];
 
     const prompt = [
-      `Generate a unique open-world ${channel === 'phone' ? 'ENCRYPTED BURNER PHONE CONTRACT' : 'STREET PAYPHONE / DEAD-DROP MISSION'} for Grand Theft XR (Los Santos / Vice City inspired city).`,
+      `Design a dynamic, replayable Los Santos open-world ${channel === 'phone' ? 'ENCRYPTED BURNER PHONE CONTRACT' : 'STREET DEAD-DROP MISSION'} for Grand Theft XR.`,
       resolvedKindNote,
       fixer
-        ? `Contacting Fixer "${fixer.name}" (${fixer.role}), known for ${fixer.specialty}. Use "${fixer.name}" as npcName and "${fixer.role}" as npcRole.`
-        : 'Invent a gritty underground fixer name and role.',
-      `Difficulty tier: "${difficulty}" (reward range $${tier.minPay}-$${tier.maxPay}, wantedStars ${tier.stars}).`,
-      `Player current district: ${district}.`,
-      `Suggested heistObjectiveType: "${suggestedObjective}" (or match kind appropriately: vault_breach / armored_convoy / cyber_extract / vip_takedown / hot_courier).`,
-      `Suggested complicationModifier: "${suggestedComplication}".`,
-      themeHint ? `Player custom twist/request: "${themeHint}".` : 'Invent a fresh, high-octane randomized heist objective & street payout.',
-      `Entropy seed for novelty: ${entropySeed}.`,
-      `Make titles, smsPreview, randomizedObjectives, targetName, dispatchDialogues, and stageLines punchy in Polish with GTA-style underground slang (or match the language of the custom twist).`,
-      `For "armored_convoy": target is an armored syndicate sports/muscle car guarded by crew — steal the vehicle & deliver it to the dropoff.`,
-      `For "vault_breach" / "cyber_extract": armed guards protect a vault or server terminal — breach it (hold position), lose police heat, and extract.`,
-      `For "vip_takedown" / "assassination": eliminate HVT protected by 2-4 bodyguards, shake pursuit, and extract.`,
-      `For "hot_courier" / "delivery": grab hot cargo, blast through cross-city checkpoints under timer pressure, and deliver for cash.`,
-      `For "race": underground street race across city avenues through timed checkpoints against rival racers for a big cash payout.`,
-      `Randomize rewardWeaponDrop ("grenade", "rpg", "rifle", "smg", "shotgun", or "none") and bonusCashMultiplier (1.15 - 1.50).`,
-      `Fill all 5 dispatchDialogues fields (intro, midpoint, escalation, extraction, complete) and 2-3 randomizedObjectives items.`,
+        ? `Fixer contact: "${fixer.name}" (${fixer.role}), specializing in ${fixer.specialty}. Use "${fixer.name}" as npcName and "${fixer.role}" as npcRole.`
+        : 'Invent a memorable Los Santos underground fixer name and role.',
+      `Difficulty tier: "${difficulty}" (baseReward $${tier.minPay}-$${tier.maxPay}, per-checkpoint cashBonus $150-$${tier.cpPayMax}, wantedStars ${tier.stars}).`,
+      `Player current Los Santos location: ${district} near ${streetName} (current wanted level: ${currentWanted}★).`,
+      districtInstruction,
+      `Suggested heistObjectiveType: "${suggestedObjective}". Suggested complicationModifier: "${suggestedComplication}".`,
+      themeHint ? `Player custom scenario twist: "${themeHint}". Match the language of this twist if clear, otherwise use crisp GTA-style English.` : 'Use crisp, punchy GTA Los Santos crime-thriller English for all mission copy.',
+      `Entropy seed: ${entropySeed}.`,
+      `CRITICAL: Generate 3 to 5 sequential, playable "checkpoints" in the checkpoints array:`,
+      `- For "heist" (vault_breach/cyber_extract): e.g. [hold (breach bank/server vault), goto (relay/getaway checkpoint), evade_wanted (shake LSPD heat), goto (safehouse dropoff)].`,
+      `- For "heist" (armored_convoy): e.g. [steal_car (hijack armored convoy), evade_wanted (lose pursuit), deliver_car (deliver convoy to chop shop)]. Only use "deliver_car" if an earlier checkpoint is "steal_car".`,
+      `- For "assassination": e.g. [goto (scout vantage / intercept), assassinate (eliminate HVT & guards), evade_wanted (shake heat), goto (extraction wire drop)].`,
+      `- For "delivery": e.g. [hold (load contraband crate), goto (express relay 1), goto (express relay 2), goto (final drop zone in Los Santos)].`,
+      `- For "getaway": e.g. [hold (grab crew bag), evade_wanted (lose police pursuit), goto (checkpoint rally), goto (safehouse extraction)].`,
+      `- For "race": 4 to 5 "goto" checkpoints across distinct Los Santos districts forming a high-speed illegal street circuit.`,
+      `Give every checkpoint a unique Los Santos landmark/street name, matching districtHint, crisp 1-line objective, radio dialogue, timeBonusSec (10-30), and cashBonus ($150-$${tier.cpPayMax}).`,
+      `Fill rewardSummary with a stylish codename, reputationBonus (600-2400), armorRefill/nitroRefill booleans, and a clear bonusCondition.`,
     ].join('\n');
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction:
-        'You are an underground crime fixer & encrypted burner-phone broker designing dynamic street missions and heists with randomized objectives and rewards. Output strictly valid JSON matching the schema.',
-      generation_config: {
-        thinking_level: 'low',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: MISSION_RESPONSE_SCHEMA,
-      },
-      store: false,
-    });
+    let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          input: prompt,
+          system_instruction:
+            'You are a Los Santos open-world crime mission director generating structured multi-checkpoint GTA contracts (heists, illegal street races, high-stakes deliveries, assassinations, and getaways) grounded in Los Santos districts. Output strictly valid JSON matching the schema.',
+          generation_config: {
+            thinking_level: 'low',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: MISSION_RESPONSE_SCHEMA,
+          },
+          store: false,
+        });
+        break;
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        // Do not retry auth/quota/invalid-argument client errors
+        if (/400|401|403|404|429|API_KEY_INVALID|PERMISSION_DENIED|RESOURCE_EXHAUSTED/i.test(msg)) {
+          throw err;
+        }
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 450));
+        }
+      }
+    }
+    if (!interaction) {
+      throw lastErr ?? new Error('EMPTY_RESPONSE');
+    }
 
     const rawText = interaction.output_text?.trim();
     if (!rawText) {
       throw new Error('EMPTY_RESPONSE');
     }
+    const cleanJsonText = rawText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
 
-    const parsed = JSON.parse(rawText) as Partial<GeneratedMissionPayload>;
+    const parsed = JSON.parse(cleanJsonText) as Partial<GeneratedMissionPayload>;
     const validKinds: GeneratedKind[] = ['heist', 'assassination', 'delivery', 'race', 'getaway'];
-    const primaryPool: GeneratedKind[] = ['heist', 'race', 'delivery', 'assassination', 'getaway'];
+    const primaryPool: GeneratedKind[] = ['heist', 'race', 'delivery'];
     const safeKind: GeneratedKind = validKinds.includes(parsed.kind as GeneratedKind)
       ? (parsed.kind as GeneratedKind)
       : reqKind === 'any'
@@ -408,7 +571,7 @@ async function startServer() {
           ? 'hot_courier'
           : safeKind === 'getaway'
             ? 'cyber_extract'
-            : Math.random() < 0.45
+            : Math.random() < 0.4
               ? 'armored_convoy'
               : 'vault_breach';
     const heistObjectiveType: HeistObjectiveType = validObjTypes.includes(
@@ -430,7 +593,7 @@ async function startServer() {
       ? (parsed.complicationModifier as ComplicationModifier)
       : suggestedComplication;
 
-    const jitterMult = 0.88 + Math.random() * 0.34;
+    const jitterMult = 0.92 + Math.random() * 0.22;
     const clampedBase = Math.max(tier.minPay, Math.min(tier.maxPay, Number(parsed.baseReward) || tier.minPay));
     const finalReward = Math.round((clampedBase * jitterMult) / 50) * 50;
 
@@ -459,11 +622,14 @@ async function startServer() {
 
     const safeRoute: GeneratedMissionPayload['routeStyle'] =
       parsed.routeStyle === 'downtown' ||
+      parsed.routeStyle === 'vinewood' ||
       parsed.routeStyle === 'coastal' ||
       parsed.routeStyle === 'industrial' ||
       parsed.routeStyle === 'cross_city'
         ? parsed.routeStyle
-        : 'cross_city';
+        : targetDistrict === 'vinewood' || targetDistrict === 'coastal' || targetDistrict === 'industrial' || targetDistrict === 'downtown'
+          ? (targetDistrict as GeneratedMissionPayload['routeStyle'])
+          : 'cross_city';
 
     const needsGuards =
       safeKind === 'assassination' ||
@@ -479,38 +645,144 @@ async function startServer() {
 
     const rawDD = (parsed.dispatchDialogues ?? {}) as Partial<DispatchDialogues>;
     const stageArr = Array.isArray(parsed.stageLines)
-      ? parsed.stageLines.map((l) => String(l).trim().slice(0, 160)).filter(Boolean).slice(0, 3)
+      ? parsed.stageLines.map((l) => String(l).trim().slice(0, 160)).filter(Boolean).slice(0, 4)
       : [];
     const dispatchDialogues: DispatchDialogues = {
-      intro: String(rawDD.intro || stageArr[0] || parsed.npcBrief || 'Kanał szyfrowany otwarty — ruszaj do celu!')
+      intro: String(rawDD.intro || stageArr[0] || parsed.npcBrief || 'Encrypted line open — move to the first checkpoint!')
         .trim()
         .slice(0, 180),
-      midpoint: String(rawDD.midpoint || stageArr[1] || 'Cel namierzony — przejmujemy fanty!')
+      midpoint: String(rawDD.midpoint || stageArr[1] || 'Checkpoint locked — keep your foot down!')
         .trim()
         .slice(0, 180),
-      escalation: String(rawDD.escalation || 'Uwaga! Służby namierzyły sygnał — gaz do dechy!')
+      escalation: String(rawDD.escalation || 'Heads up! Police units are converging on your signal!')
         .trim()
         .slice(0, 180),
-      extraction: String(rawDD.extraction || stageArr[2] || 'Dobra robota! Pędź na punkt ewakuacji po wypłatę!')
+      extraction: String(rawDD.extraction || stageArr[2] || 'Final stretch! Hit the extraction checkpoint to cash out!')
         .trim()
         .slice(0, 180),
-      complete: String(rawDD.complete || 'Kontrakt zaliczony. Przelew krypto zaksięgowany na koncie!')
+      complete: String(rawDD.complete || 'Contract cleared. Wire payout confirmed in your account!')
         .trim()
         .slice(0, 180),
     };
 
-    const objArr = Array.isArray(parsed.randomizedObjectives)
-      ? parsed.randomizedObjectives.map((o) => String(o).trim().slice(0, 96)).filter(Boolean).slice(0, 3)
-      : [];
-
-    const phoneNum =
-      fixer?.phone ?? `555-01${Math.floor(10 + Math.random() * 89)}`;
-    const resolvedNpcName = fixer?.name ?? String(parsed.npcName || 'FIXER').trim().slice(0, 22);
-    const resolvedNpcRole = fixer?.role ?? String(parsed.npcRole || 'SYNDYKAT').trim().slice(0, 24);
-    const rawTime = Math.max(45, Math.min(150, Math.round(Number(parsed.timeLimitSec) || 85)));
-    const adjustedTime = complicationModifier === 'tight_timer' ? Math.max(42, Math.round(rawTime * 0.82)) : rawTime;
+    // Validate and sanitize Gemini's structured multi-stage checkpoints
+    const validDistricts: LosSantosDistrictHint[] = [
+      'downtown',
+      'vinewood',
+      'coastal',
+      'marina',
+      'industrial',
+      'chinatown',
+      'cyber_strip',
+      'arts_district',
+      'midtown',
+      'suburbs',
+      'skyport',
+    ];
+    const validActions: AiCheckpointDef['action'][] = ['goto', 'hold', 'steal_car', 'assassinate', 'evade_wanted', 'deliver_car'];
+    const rawTime = Math.max(50, Math.min(150, Math.round(Number(parsed.timeLimitSec) || 90)));
+    const adjustedTime = complicationModifier === 'tight_timer' ? Math.max(45, Math.round(rawTime * 0.84)) : rawTime;
     const rawStars = Math.max(1, Math.min(4, Math.round(Number(parsed.wantedStars) || 2)));
     const adjustedStars = complicationModifier === 'swat_response' ? Math.min(4, rawStars + 1) : rawStars;
+
+    let seenStealCar = false;
+    let seenAssassinate = false;
+    const sanitizedCheckpoints: AiCheckpointDef[] = [];
+    if (Array.isArray(parsed.checkpoints)) {
+      for (const rawCp of parsed.checkpoints.slice(0, 5)) {
+        if (!rawCp || typeof rawCp !== 'object') continue;
+        const cpObj = rawCp as Partial<AiCheckpointDef>;
+        let action: AiCheckpointDef['action'] = validActions.includes(cpObj.action as AiCheckpointDef['action'])
+          ? (cpObj.action as AiCheckpointDef['action'])
+          : 'goto';
+        if (safeKind === 'race') {
+          action = 'goto';
+        } else {
+          // Ensure deliver_car only runs if steal_car already occurred, and prevent duplicate unique scenario spawns
+          if (action === 'deliver_car' && !seenStealCar) action = 'goto';
+          if (action === 'steal_car') {
+            if (seenStealCar) action = 'goto';
+            else seenStealCar = true;
+          }
+          if (action === 'assassinate') {
+            if (seenAssassinate) action = 'goto';
+            else seenAssassinate = true;
+          }
+        }
+        const fallbackDistrict: LosSantosDistrictHint = validDistricts.includes(targetDistrict as LosSantosDistrictHint)
+          ? (targetDistrict as LosSantosDistrictHint)
+          : safeRoute === 'cross_city'
+            ? validDistricts[sanitizedCheckpoints.length % validDistricts.length]
+            : (safeRoute as LosSantosDistrictHint);
+        const districtHint: LosSantosDistrictHint = validDistricts.includes(
+          cpObj.districtHint as LosSantosDistrictHint,
+        )
+          ? (cpObj.districtHint as LosSantosDistrictHint)
+          : fallbackDistrict;
+
+        const cashBonusRaw = Number(cpObj.cashBonus);
+        const cashBonus = Math.round(
+          Math.max(150, Math.min(tier.cpPayMax, Number.isFinite(cashBonusRaw) ? cashBonusRaw : 300)) / 25,
+        ) * 25;
+        const timeBonusRaw = Number(cpObj.timeBonusSec);
+        const timeBonusSec = Math.max(8, Math.min(35, Math.round(Number.isFinite(timeBonusRaw) ? timeBonusRaw : 16)));
+        const holdRaw = Number(cpObj.holdSeconds);
+        const holdSeconds =
+          action === 'hold'
+            ? Math.max(1.2, Math.min(2.8, Number.isFinite(holdRaw) && holdRaw > 0 ? holdRaw : 1.7))
+            : undefined;
+        const wtRaw = Number(cpObj.wantedTrigger);
+        const wantedTrigger =
+          action === 'evade_wanted'
+            ? Math.max(1, Math.min(4, Math.round(Number.isFinite(wtRaw) && wtRaw > 0 ? wtRaw : adjustedStars)))
+            : Number.isFinite(wtRaw) && wtRaw > 0
+              ? Math.min(4, Math.round(wtRaw))
+              : undefined;
+
+        sanitizedCheckpoints.push({
+          name: String(cpObj.name || `Checkpoint ${sanitizedCheckpoints.length + 1}`).trim().slice(0, 38),
+          districtHint,
+          action,
+          objective: String(cpObj.objective || `Advance to ${cpObj.name || 'next checkpoint'}`).trim().slice(0, 120),
+          dialogue: String(cpObj.dialogue || dispatchDialogues.midpoint).trim().slice(0, 175),
+          timeBonusSec,
+          cashBonus,
+          holdSeconds,
+          wantedTrigger,
+        });
+      }
+    }
+
+    const objArr =
+      sanitizedCheckpoints.length >= 2
+        ? sanitizedCheckpoints.map((cp) => cp.name)
+        : Array.isArray(parsed.randomizedObjectives)
+          ? parsed.randomizedObjectives.map((o) => String(o).trim().slice(0, 96)).filter(Boolean).slice(0, 4)
+          : [];
+
+    const rawRS = (parsed.rewardSummary ?? {}) as Partial<RewardSummaryDef>;
+    const rewardSummary: RewardSummaryDef = {
+      codename: String(rawRS.codename || `${difficulty.toUpperCase()} PAYOUT`).trim().toUpperCase().slice(0, 28),
+      reputationBonus: Math.round(
+        Math.max(500, Math.min(2600, Number(rawRS.reputationBonus) || (difficulty === 'legendary' ? 1800 : difficulty === 'pro' ? 1200 : 800))) / 50,
+      ) * 50,
+      armorRefill: typeof rawRS.armorRefill === 'boolean' ? rawRS.armorRefill : difficulty !== 'street',
+      nitroRefill: typeof rawRS.nitroRefill === 'boolean' ? rawRS.nitroRefill : true,
+      bonusCondition: String(
+        rawRS.bonusCondition ||
+          (complicationModifier === 'clean_car_bonus'
+            ? 'Finish with vehicle health ≥ 76%'
+            : complicationModifier === 'tight_timer'
+              ? 'Beat the express countdown timer'
+              : 'Clear all AI checkpoints before expiry'),
+      )
+        .trim()
+        .slice(0, 56),
+    };
+
+    const phoneNum = fixer?.phone ?? `555-01${Math.floor(10 + Math.random() * 89)}`;
+    const resolvedNpcName = fixer?.name ?? String(parsed.npcName || 'FIXER').trim().slice(0, 22);
+    const resolvedNpcRole = fixer?.role ?? String(parsed.npcRole || 'SYNDICATE').trim().slice(0, 24);
 
     return {
       kind: safeKind,
@@ -520,7 +792,7 @@ async function startServer() {
       smsPreview: String(
         parsed.smsPreview ||
           parsed.npcBrief ||
-          `Mam gorące zlecenie w sektorze ${district}. Wypłata $${finalReward}. Bierzesz?`,
+          `Hot contract active in ${district}. Payout $${finalReward}. Are you in?`,
       )
         .trim()
         .slice(0, 130),
@@ -528,9 +800,7 @@ async function startServer() {
       npcName: resolvedNpcName,
       npcRole: resolvedNpcRole,
       npcBrief: String(parsed.npcBrief || dispatchDialogues.intro).trim().slice(0, 180),
-      description: String(parsed.description || 'Dynamiczny kontrakt wygenerowany przez sieć podziemia.')
-        .trim()
-        .slice(0, 180),
+      description: String(parsed.description || 'Dynamic multi-checkpoint contract generated by Gemini.').trim().slice(0, 180),
       routeStyle: safeRoute,
       heistObjectiveType,
       complicationModifier,
@@ -538,29 +808,31 @@ async function startServer() {
         objArr.length >= 2
           ? objArr
           : [
-              `Przełam cel: ${String(parsed.targetName || 'OBIEKT').trim().slice(0, 28)}`,
-              `Zgub obławę (${adjustedStars}★)`,
-              'Dostarcz łup na punkt zrzutu',
+              `Breach ${String(parsed.targetName || 'OBJECTIVE').trim().slice(0, 28)}`,
+              `Shake pursuit (${adjustedStars}★)`,
+              'Reach extraction checkpoint',
             ],
+      checkpoints: sanitizedCheckpoints,
       wantedStars: adjustedStars,
       timeLimitSec: adjustedTime,
       baseReward: finalReward,
       bonusCashMultiplier,
       rewardWeaponDrop,
       bonusLoot,
+      rewardSummary,
       targetName: String(
         parsed.targetName ||
-          (safeKind === 'assassination' ? 'EL VERDUGO' : safeKind === 'delivery' ? 'KRYPTO-KASETA' : 'SKARBIEC'),
+          (safeKind === 'assassination' ? 'EL VERDUGO' : safeKind === 'delivery' ? 'CRYPTO-CASE' : 'VAULT'),
       )
         .trim()
         .slice(0, 32),
       targetRole: String(
         parsed.targetRole ||
           (heistObjectiveType === 'armored_convoy'
-            ? 'KONWÓJ PANCERNY'
+            ? 'ARMORED CONVOY'
             : safeKind === 'assassination'
-              ? 'CEL WYSOKIEGO RYZYKA'
-              : 'SEJF SYNDYKATU'),
+              ? 'HIGH-VALUE TARGET'
+              : 'SYNDICATE VAULT'),
       )
         .trim()
         .slice(0, 34),
@@ -578,22 +850,28 @@ async function startServer() {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg === 'EMPTY_RESPONSE') {
       res.status(502).json({
-        error: 'Gemini returned an empty response. Please try generating again.',
+        error: 'Gemini returned an empty mission payload. Please try again.',
         code: 'EMPTY_RESPONSE',
       });
       return;
     }
-    const status =
-      /403|PERMISSION_DENIED/i.test(msg)
-        ? 403
-        : /429|RESOURCE_EXHAUSTED/i.test(msg)
-          ? 429
-          : /400|API_KEY_INVALID/i.test(msg)
-            ? 400
-            : 502;
+    const isAuthErr = /403|PERMISSION_DENIED|400|API_KEY_INVALID/i.test(msg);
+    const isQuotaErr = /429|RESOURCE_EXHAUSTED/i.test(msg);
+    const status = /403|PERMISSION_DENIED/i.test(msg)
+      ? 403
+      : isQuotaErr
+        ? 429
+        : /400|API_KEY_INVALID/i.test(msg)
+          ? 400
+          : 502;
+    const friendlyError = isAuthErr
+      ? 'Gemini API key was rejected. Please check GEMINI_API_KEY in Settings > Secrets.'
+      : isQuotaErr
+        ? 'Gemini API rate limit reached (429). Wait a moment or upgrade your key in Settings > Secrets.'
+        : msg || 'Failed to generate mission via Gemini API.';
     res.status(status).json({
-      error: msg || 'Failed to generate mission via Gemini API.',
-      code: 'GEMINI_UPSTREAM_ERROR',
+      error: friendlyError,
+      code: isAuthErr ? 'API_KEY_ERROR' : isQuotaErr ? 'RATE_LIMITED' : 'GEMINI_UPSTREAM_ERROR',
     });
   }
 

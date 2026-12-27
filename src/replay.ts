@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleEntity } from './types';
 
-export type ReplayCamAngle = 'auto' | 'drone' | 'orbit' | 'low' | 'track' | 'overhead';
+export type ReplayCamAngle = 'auto' | 'drone' | 'orbit' | 'low' | 'track' | 'overhead' | 'pursuit';
 export type ReplayHighlightKind = 'drift' | 'stunt' | 'shootout' | 'pursuit';
 export type ReplayFilmFilter = 'clean' | 'vice' | 'noir' | 'action';
 
@@ -160,8 +160,12 @@ export class ReplayDirector {
   private _focusDrifting = false;
   private _focusAirborne = false;
   private _focusShootout = false;
+  private _focusWanted = 0;
   private _focusSteer = 0;
   private _focusInCar = false;
+  private _focusCopPos = new THREE.Vector3();
+  private _focusCopYaw = 0;
+  private _focusHasCop = false;
   private _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   // Lightweight Director HUD overlay
@@ -199,7 +203,7 @@ export class ReplayDirector {
       inset: 0;
       pointer-events: none;
       z-index: 42;
-      transition: background 220ms ease, backdrop-filter 220ms ease;
+      transition: background 220ms ease;
     `;
     document.body.appendChild(this.filterOverlay);
 
@@ -282,10 +286,9 @@ export class ReplayDirector {
       width: min(940px, calc(100vw - 24px));
       padding: 10px 14px 11px;
       border-radius: 12px;
-      background: rgba(8, 12, 20, 0.88);
+      background: rgba(8, 12, 20, 0.92);
       border: 1px solid rgba(110, 198, 255, 0.34);
-      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.52);
-      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.56);
       pointer-events: auto;
       display: flex;
       flex-direction: column;
@@ -385,6 +388,7 @@ export class ReplayDirector {
       { id: 'low', label: '4 NISKA' },
       { id: 'track', label: '5 NAJAZD' },
       { id: 'overhead', label: '6 Z GÓRY' },
+      { id: 'pursuit', label: '7 POŚCIG' },
     ];
     for (const a of angles) {
       const btn = this.makeBtn(a.label, () => this.setAngle(a.id));
@@ -427,7 +431,7 @@ export class ReplayDirector {
 
     this.keyHint = document.createElement('div');
     this.keyHint.textContent =
-      'DRON: [WASD] lot • [SPACJA/E] góra • [Q/SHIFT] dół • przeciągnij myszą = obrót • rolka = zoom/FOV • [1–6] ujęcia • [H] czysty obraz';
+      'DRON: [WASD] lot • [SPACJA/E] góra • [Q/SHIFT] dół • przeciągnij myszą = obrót • rolka = zoom/FOV • [1–7] ujęcia akcji • [H] czysty obraz';
     this.keyHint.style.cssText = `
       font-size: 10px;
       color: rgba(190, 214, 245, 0.72);
@@ -796,6 +800,7 @@ export class ReplayDirector {
     if (k === '4') { this.setAngle('low'); return true; }
     if (k === '5') { this.setAngle('track'); return true; }
     if (k === '6') { this.setAngle('overhead'); return true; }
+    if (k === '7') { this.setAngle('pursuit'); return true; }
     if (k === ' ') {
       if (this.angle !== 'drone') {
         if (this.replayActive) this.playing = !this.playing;
@@ -917,24 +922,36 @@ export class ReplayDirector {
       this._focusDrifting = f0.player.drifting || f1.player.drifting;
       this._focusAirborne = f0.player.airborne || f1.player.airborne;
       this._focusShootout = f0.shootoutActive || f1.shootoutActive;
+      this._focusWanted = Math.max(f0.wantedLevel, f1.wantedLevel);
       this._focusSteer = THREE.MathUtils.lerp(f0.player.steerAngle, f1.player.steerAngle, alpha);
       this._focusInCar = f0.player.inCar;
+      this._focusHasCop = false;
+      let nearestCopDist = 90;
 
-      // Apply interpolated vehicle poses
+      // Apply interpolated vehicle poses & find closest pursuing police cruiser
       const f1Map = new Map<VehicleEntity, ReplayVehicleSnap>();
       for (const vs of f1.vehicles) f1Map.set(vs.veh, vs);
       for (const v0 of f0.vehicles) {
         const v1 = f1Map.get(v0.veh) ?? v0;
-        v0.veh.mesh.position.set(
-          THREE.MathUtils.lerp(v0.x, v1.x, alpha),
-          THREE.MathUtils.lerp(v0.y, v1.y, alpha),
-          THREE.MathUtils.lerp(v0.z, v1.z, alpha),
-        );
+        const vx = THREE.MathUtils.lerp(v0.x, v1.x, alpha);
+        const vy = THREE.MathUtils.lerp(v0.y, v1.y, alpha);
+        const vz = THREE.MathUtils.lerp(v0.z, v1.z, alpha);
+        const vyaw = lerpAngle(v0.yaw, v1.yaw, alpha);
+        v0.veh.mesh.position.set(vx, vy, vz);
         v0.veh.mesh.rotation.set(
           lerpAngle(v0.pitch, v1.pitch, alpha),
-          lerpAngle(v0.yaw, v1.yaw, alpha),
+          vyaw,
           lerpAngle(v0.roll, v1.roll, alpha),
         );
+        if (v0.veh.isPolice && v0.veh !== ctx.playerCar) {
+          const dCop = Math.hypot(vx - this._focusPos.x, vz - this._focusPos.z);
+          if (dCop < nearestCopDist && dCop > 2.5) {
+            nearestCopDist = dCop;
+            this._focusCopPos.set(vx, vy, vz);
+            this._focusCopYaw = vyaw;
+            this._focusHasCop = true;
+          }
+        }
       }
 
       if (!f0.player.inCar) {
@@ -957,8 +974,21 @@ export class ReplayDirector {
       this._focusDrifting = ctx.drifting;
       this._focusAirborne = ctx.airborne;
       this._focusShootout = ctx.shootoutActive;
+      this._focusWanted = ctx.wantedLevel;
       this._focusSteer = ctx.steerAngle;
       this._focusInCar = ctx.inCar;
+      this._focusHasCop = false;
+      let nearestCopDist = 90;
+      for (const v of ctx.vehicles) {
+        if (!v.isPolice || v === ctx.playerCar) continue;
+        const dCop = Math.hypot(v.pos.x - this._focusPos.x, v.pos.z - this._focusPos.z);
+        if (dCop < nearestCopDist && dCop > 2.5) {
+          nearestCopDist = dCop;
+          this._focusCopPos.copy(v.pos);
+          this._focusCopYaw = v.yaw;
+          this._focusHasCop = true;
+        }
+      }
     }
 
     // Update recording duration badge
@@ -1017,31 +1047,38 @@ export class ReplayDirector {
 
     if (this.angle === 'auto') {
       this.autoCutTimer += unscaledDt;
-      if (this.autoCutTimer > 3.6) {
+      const cutSpan = this._focusWanted >= 1 ? 3.1 : 3.6;
+      if (this.autoCutTimer > cutSpan) {
         this.autoCutTimer = 0;
         this.autoCutIdx = (this.autoCutIdx + 1) % 4;
         this.trackAnchorValid = false;
       }
-      const mode: 'orbit' | 'low' | 'track' | 'overhead' = this._focusAirborne
-        ? 'low'
-        : this._focusDrifting
-          ? this.autoCutIdx % 2 === 0
-            ? 'low'
-            : 'orbit'
-          : this._focusShootout
+      const mode: 'orbit' | 'low' | 'track' | 'overhead' | 'pursuit' = this._focusAirborne
+        ? this.autoCutIdx % 2 === 0
+          ? 'low'
+          : 'orbit'
+        : this._focusWanted >= 1 && this._focusHasCop
+          ? (['pursuit', 'track', 'low', 'overhead'] as const)[this.autoCutIdx]
+          : this._focusDrifting
             ? this.autoCutIdx % 2 === 0
-              ? 'orbit'
-              : 'overhead'
-            : (['low', 'orbit', 'track', 'overhead'] as const)[this.autoCutIdx];
+              ? 'low'
+              : 'orbit'
+            : this._focusShootout
+              ? this.autoCutIdx % 2 === 0
+                ? 'orbit'
+                : 'overhead'
+              : (['low', 'orbit', 'track', 'overhead'] as const)[this.autoCutIdx];
 
       this.applyPresetCamera(mode, now, unscaledDt, cam);
       const tag = this._focusAirborne
-        ? 'STUNT'
-        : this._focusDrifting
-          ? 'DRIFT'
-          : this._focusShootout
-            ? 'STRZELANINA'
-            : 'AUTO';
+        ? 'STUNT SLOW-MO'
+        : this._focusWanted >= 1
+          ? `POŚCIG ★${this._focusWanted}`
+          : this._focusDrifting
+            ? 'DRIFT'
+            : this._focusShootout
+              ? 'STRZELANINA'
+              : 'AUTO';
       this.angleLabel.textContent = `${tag} • ${mode.toUpperCase()}`;
       return true;
     }
@@ -1052,6 +1089,7 @@ export class ReplayDirector {
       low: 'NISKA ASFALT',
       track: 'NAJAZD STATYW',
       overhead: 'Z GÓRY / HELI',
+      pursuit: 'POŚCIG • ZDERZAK RADIOWOZU',
     };
     this.angleLabel.textContent = presetNames[this.angle];
     void targetFov;
@@ -1060,7 +1098,7 @@ export class ReplayDirector {
   }
 
   private applyPresetCamera(
-    preset: 'orbit' | 'low' | 'track' | 'overhead',
+    preset: 'orbit' | 'low' | 'track' | 'overhead' | 'pursuit',
     now: number,
     dt: number,
     cam: THREE.PerspectiveCamera,
@@ -1071,7 +1109,39 @@ export class ReplayDirector {
     let targetFov = 56;
     let targetRoll = 0;
 
-    if (preset === 'orbit') {
+    if (preset === 'pursuit') {
+      if (this._focusHasCop) {
+        // Dramatic police-cruiser hood/bumper chase cam framing both the flashing cop car & fleeing player!
+        const dx = p.x - this._focusCopPos.x;
+        const dz = p.z - this._focusCopPos.z;
+        const chaseYaw = Math.atan2(dx, dz);
+        const sideRightX = Math.cos(chaseYaw);
+        const sideRightZ = -Math.sin(chaseYaw);
+        this._camTarget.set(
+          this._focusCopPos.x - Math.sin(chaseYaw) * 4.8 + sideRightX * 1.45,
+          Math.max(1.25, this._focusCopPos.y + 1.85),
+          this._focusCopPos.z - Math.cos(chaseYaw) * 4.8 + sideRightZ * 1.45,
+        );
+        this._lookTarget.set(
+          THREE.MathUtils.lerp(this._focusCopPos.x, p.x, 0.78),
+          p.y + 1.05,
+          THREE.MathUtils.lerp(this._focusCopPos.z, p.z, 0.78),
+        );
+        targetFov = 50 + speedRatio * 10;
+        targetRoll = -this._focusSteer * 0.085;
+      } else {
+        // Fallback high-speed front-quarter pursuit hero angle
+        const frontAng = yaw + 0.36 + Math.sin(now * 0.55) * 0.14;
+        this._camTarget.set(
+          p.x + Math.sin(frontAng) * 8.6,
+          Math.max(1.1, p.y + 1.45),
+          p.z + Math.cos(frontAng) * 8.6,
+        );
+        this._lookTarget.set(p.x, p.y + 1.0, p.z);
+        targetFov = 58 + speedRatio * 10;
+        targetRoll = -this._focusSteer * 0.07;
+      }
+    } else if (preset === 'orbit') {
       if (!this.droneDragActive) {
         this.orbitYaw += dt * (this._focusDrifting ? 0.58 : 0.36);
       }
@@ -1230,22 +1300,18 @@ export class ReplayDirector {
     if (!this.isActive() || this.filter === 'clean') {
       this.filterOverlay.style.display = 'none';
       this.filterOverlay.style.background = 'none';
-      this.filterOverlay.style.backdropFilter = 'none';
       return;
     }
     this.filterOverlay.style.display = 'block';
     if (this.filter === 'vice') {
       this.filterOverlay.style.background =
         'radial-gradient(circle at 50% 45%, rgba(255,105,180,0.08) 0%, rgba(24,8,44,0.34) 100%)';
-      this.filterOverlay.style.backdropFilter = 'saturate(1.28) contrast(1.08)';
     } else if (this.filter === 'noir') {
       this.filterOverlay.style.background =
-        'radial-gradient(circle at 50% 50%, rgba(0,0,0,0.0) 45%, rgba(0,0,0,0.48) 100%)';
-      this.filterOverlay.style.backdropFilter = 'grayscale(1) contrast(1.28) brightness(0.95)';
+        'radial-gradient(circle at 50% 50%, rgba(0,0,0,0.0) 45%, rgba(0,0,0,0.52) 100%)';
     } else {
       this.filterOverlay.style.background =
-        'radial-gradient(circle at 50% 48%, rgba(0,180,220,0.04) 20%, rgba(12,18,28,0.36) 100%)';
-      this.filterOverlay.style.backdropFilter = 'contrast(1.16) saturate(1.12)';
+        'radial-gradient(circle at 50% 48%, rgba(0,180,220,0.05) 20%, rgba(12,18,28,0.38) 100%)';
     }
   }
 

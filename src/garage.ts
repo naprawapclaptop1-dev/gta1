@@ -13,6 +13,7 @@ export interface SavedVehicle {
   spoilerStyle?: SpoilerStyle;
   neonColor?: number | null;
   neonMode?: 'steady' | 'pulse' | 'strobe';
+  neonLayout?: UnderglowKitLayout;
   nitroFlameColor?: number | null;
   engineLevel: number; // 0..4
   turboLevel: number; // 0..3
@@ -161,6 +162,14 @@ export const NEON_MODES: Array<{ id: NeonMode; label: string }> = [
   { id: 'steady', label: 'STAŁY' },
   { id: 'pulse', label: 'PULS' },
   { id: 'strobe', label: 'STROBO' },
+];
+
+export type UnderglowKitLayout = 'full' | 'sides' | 'front_rear';
+
+export const UNDERGLOW_LAYOUTS: Array<{ id: UnderglowKitLayout; label: string }> = [
+  { id: 'full', label: 'PEŁNY 360°' },
+  { id: 'sides', label: 'PROGI BOK' },
+  { id: 'front_rear', label: 'ZDERZAKI' },
 ];
 
 export const PAINT_PRICE = 250;
@@ -583,14 +592,86 @@ export function buildGarageBay(loc: GarageLocation = GARAGE_LOCATIONS[0]): THREE
     g.add(chest, chestTop);
   }
 
+  // Dyno telemetry monitor console & neon kit display rack (outside driving lane!)
+  const dynoCanvas = document.createElement('canvas');
+  dynoCanvas.width = 256;
+  dynoCanvas.height = 128;
+  const dctx = dynoCanvas.getContext('2d')!;
+  dctx.fillStyle = '#070c14';
+  dctx.fillRect(0, 0, 256, 128);
+  dctx.strokeStyle = '#26e6ff';
+  dctx.lineWidth = 3;
+  dctx.strokeRect(4, 4, 248, 120);
+  dctx.fillStyle = '#ff5ec4';
+  dctx.font = 'bold 18px monospace';
+  dctx.fillText('DYNO TELEMETRY • HP', 14, 26);
+  // Torque & HP curve
+  dctx.beginPath();
+  dctx.moveTo(18, 108);
+  dctx.quadraticCurveTo(105, 92, 168, 48);
+  dctx.quadraticCurveTo(212, 34, 238, 42);
+  dctx.strokeStyle = '#5ee68a';
+  dctx.lineWidth = 4;
+  dctx.stroke();
+  dctx.beginPath();
+  dctx.moveTo(18, 96);
+  dctx.quadraticCurveTo(95, 62, 175, 58);
+  dctx.quadraticCurveTo(215, 64, 238, 76);
+  dctx.strokeStyle = '#ffca3a';
+  dctx.lineWidth = 3;
+  dctx.stroke();
+  const dynoTex = new THREE.CanvasTexture(dynoCanvas);
+  dynoTex.colorSpace = THREE.SRGBColorSpace;
+
+  const dynoStand = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.38, 0.52), metalMat);
+  dynoStand.position.set(5.55, 0.69, 1.45);
+  const dynoScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.64, 0.36),
+    new THREE.MeshBasicMaterial({ map: dynoTex }),
+  );
+  dynoScreen.position.set(5.19, 1.18, 1.45);
+  dynoScreen.rotation.y = -Math.PI / 2;
+  g.add(dynoStand, dynoScreen);
+
+  // Glowing neon underglow tube showcase rack on left side pillar
+  const neonDemoCols = [0x26e6ff, 0xff2ec4, 0x4dff6a, 0xffca3a];
+  const rackFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.65, 1.55), metalMat);
+  rackFrame.position.set(-5.78, 1.05, 1.35);
+  g.add(rackFrame);
+  for (let ni = 0; ni < neonDemoCols.length; ni++) {
+    const tube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.09, 1.25),
+      new THREE.MeshBasicMaterial({ color: neonDemoCols[ni] }),
+    );
+    tube.position.set(-5.66, 0.56 + ni * 0.32, 1.35);
+    g.add(tube);
+  }
+
+  // Illuminated workshop checkered turntable stripes along pad edge
+  for (let ci = -3; ci <= 3; ci++) {
+    const stripeMat = new THREE.MeshBasicMaterial({
+      color: ci % 2 === 0 ? loc.accentHex : 0xffffff,
+      transparent: true,
+      opacity: 0.42,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const frontMark = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.24).rotateX(-Math.PI / 2), stripeMat);
+    frontMark.position.set(ci * 0.86, 0.075, 4.65);
+    const backMark = frontMark.clone();
+    backMark.position.z = -4.65;
+    g.add(frontMark, backMark);
+  }
+
   // Double-sided custom neon sign
   const tex = buildGarageSignTexture(loc);
   const signFace = new THREE.MeshStandardMaterial({
     map: tex,
     emissive: loc.accentHex,
     emissiveMap: tex,
-    emissiveIntensity: 0.95,
-    roughness: 0.28,
+    emissiveIntensity: 1.15,
+    roughness: 0.24,
   });
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(6.8, 1.56, 0.24),
@@ -599,9 +680,9 @@ export function buildGarageBay(loc: GarageLocation = GARAGE_LOCATIONS[0]): THREE
   sign.position.set(0, 5.9, isSpray ? 2.15 : 0);
   g.add(sign);
 
-  // Corner warning lamps
+  // Corner warning lamps + neon roof accent halo
   for (const sx of [-6.4, 6.4]) {
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), accentMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), accentMat);
     bulb.position.set(sx, 5.75, 0);
     g.add(bulb);
   }

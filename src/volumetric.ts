@@ -417,11 +417,11 @@ export class VolumetricAtmosphere {
     const goldenPeak = Math.exp(-Math.pow((sunDir.y - 0.16) / 0.24, 2));
 
     const bldgIntensity =
-      elevMask * nightFade * rainFade * fogScatterBoost * (0.064 + goldenPeak * 0.145);
+      elevMask * nightFade * rainFade * fogScatterBoost * (0.032 + goldenPeak * 0.072);
     const palmIntensity =
-      elevMask * nightFade * rainFade * fogScatterBoost * (0.072 + goldenPeak * 0.165);
+      elevMask * nightFade * rainFade * fogScatterBoost * (0.038 + goldenPeak * 0.082);
     const dustIntensity =
-      elevMask * nightFade * rainFade * (0.28 + goldenPeak * 0.56);
+      elevMask * nightFade * rainFade * (0.18 + goldenPeak * 0.38);
 
     const visible = bldgIntensity > 0.002;
     this.group.visible = visible;

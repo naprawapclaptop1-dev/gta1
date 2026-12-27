@@ -781,6 +781,89 @@ export class GameAudio {
     }
   }
 
+  /**
+   * Spatial multi-class civilian vehicle horn synthesis with stereo panning & realistic cadences:
+   * - 'tap': quick polite reminder chirp (e.g. green light reminder)
+   * - 'short': sharp warning honk (jaywalker / lane intrusion)
+   * - 'double': classic impatient city BEEP-BEEP! (blocked lane)
+   * - 'long': angry sustained blast (cut-off / collision / road rage)
+   */
+  public playTrafficHorn(
+    kind: string,
+    pattern: 'tap' | 'short' | 'double' | 'long' = 'short',
+    distance = 12,
+    pan = 0,
+  ) {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const atten = Math.max(0, Math.min(1, 1 - distance / 58));
+    if (atten <= 0.04) return;
+    const volScale = atten * atten * 0.92;
+    const now = this.ctx.currentTime;
+
+    // Distinct authentic dual-tone horn pitch per vehicle class
+    let freqs: [number, number] = [392, 494]; // Sedan / taxi dual-tone
+    let cutoff = 1280;
+    let wave: OscillatorType = 'sawtooth';
+    if (kind === 'bus' || kind === 'ambulance') {
+      freqs = [194, 245]; // Deep airhorn
+      cutoff = 780;
+    } else if (kind === 'suv') {
+      freqs = [330, 415]; // Low truck/SUV dual-tone
+      cutoff = 1040;
+    } else if (kind === 'sports' || kind === 'muscle') {
+      freqs = [440, 554]; // Crisp European / muscle dual-tone
+      cutoff = 1480;
+    } else if (kind === 'motorcycle' || kind === 'scooter' || kind === 'escooter') {
+      freqs = [635, 778]; // High-pitched compact beep-beep
+      cutoff = 1850;
+      wave = 'square';
+    }
+    // Tiny organic per-car detune (±2.5%) so nearby cars sound like distinct real vehicles
+    const detuneMul = 0.975 + Math.random() * 0.05;
+
+    const bursts: Array<{ off: number; dur: number; amp: number }> =
+      pattern === 'tap'
+        ? [{ off: 0, dur: 0.11, amp: 0.095 }]
+        : pattern === 'double'
+          ? [
+              { off: 0, dur: 0.13, amp: 0.115 },
+              { off: 0.21, dur: 0.16, amp: 0.125 },
+            ]
+          : pattern === 'long'
+            ? [{ off: 0, dur: 0.52, amp: 0.135 }]
+            : [{ off: 0, dur: 0.24, amp: 0.115 }];
+
+    const panner = typeof this.ctx.createStereoPanner === 'function' ? this.ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.setValueAtTime(Math.max(-0.92, Math.min(0.92, pan)), now);
+      panner.connect(this.masterGain);
+    }
+    const dest: AudioNode = panner ?? this.masterGain;
+
+    for (const b of bursts) {
+      const t = now + b.off;
+      const peak = b.amp * volScale;
+      for (const baseFreq of freqs) {
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(baseFreq * detuneMul, t);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(cutoff * (0.65 + 0.35 * atten), t);
+        gain.gain.setValueAtTime(0.0008, t);
+        gain.gain.linearRampToValueAtTime(peak, t + 0.016);
+        gain.gain.setValueAtTime(peak * 0.92, t + Math.max(0.03, b.dur - 0.035));
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + b.dur);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        osc.start(t);
+        osc.stop(t + b.dur + 0.02);
+      }
+    }
+  }
+
   public playWantedUp() {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;

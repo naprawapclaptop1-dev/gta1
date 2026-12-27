@@ -5,9 +5,11 @@ import type {
   MpActivityMode,
   MpAvatarMode,
   MpChatMessage,
+  MpGangState,
   MpHeistState,
   MpRaceState,
   MpSharedWaypoint,
+  MpTurfZoneState,
 } from './multiplayerProtocol';
 
 export interface AABB {
@@ -81,6 +83,8 @@ export interface VehicleEntity {
   underglowGroup?: THREE.Group;
   underglowPoolMat?: THREE.MeshBasicMaterial;
   underglowTubeMat?: THREE.MeshBasicMaterial;
+  underglowSideTubes?: THREE.Mesh[];
+  underglowEndTubes?: THREE.Mesh[];
   bodyColor: number;
   paintFinish?: CarPaintFinish;
   pearlColor?: number;
@@ -89,6 +93,7 @@ export interface VehicleEntity {
   spoilerStyle: SpoilerStyle;
   neonColor: number | null; // null = OFF, -1 = RGB Rainbow, -2 = Miami Dual, -3 = Ice/Fire Pulse, >= 0 = hex color
   neonMode?: 'steady' | 'pulse' | 'strobe';
+  neonLayout?: 'full' | 'sides' | 'front_rear';
   nitroFlameColor?: number | null; // null = default cyan, -1 = RGB Rainbow, >= 0 = hex color
   engineLevel: number;
   turboLevel: number;
@@ -97,6 +102,8 @@ export interface VehicleEntity {
   brakeGlowSprites?: THREE.Sprite[];
   brakeGlowPools?: THREE.Mesh[];
   headlightPools?: THREE.Mesh[];
+  turnSignalLeftMat?: THREE.MeshStandardMaterial;
+  turnSignalRightMat?: THREE.MeshStandardMaterial;
   lightbarRed?: THREE.Mesh;
   lightbarBlue?: THREE.Mesh;
   lightbarGlowRed?: THREE.Sprite;
@@ -139,6 +146,19 @@ export interface VehicleEntity {
   panicSpeedMul?: number;
   pullOverTimer?: number;
   pullOverSide?: number;
+  // Enhanced civilian AI navigation, intersection queueing & responsive honking
+  driverPersonality?: 'polite' | 'normal' | 'impatient';
+  plannedTurnKey?: string;
+  plannedTurn?: -1 | 0 | 1; // -1 = right, 0 = straight, 1 = left
+  turnSignal?: -1 | 0 | 1; // active amber blinker side
+  waitingAtSignal?: boolean;
+  greenReactTimer?: number;
+  blockedWaitTimer?: number;
+  honkCooldown?: number;
+  honkEscalation?: number;
+  honkReplyTimer?: number;
+  headlightFlashTimer?: number;
+  prevAiSpeed?: number;
   rpmNorm?: number;
   currentGear?: number;
   slipAngle?: number;
@@ -522,7 +542,23 @@ export interface HudSnapshot {
   }>;
   helicopterBlips?: Array<{ x: number; z: number; yaw: number; patrol?: boolean }>;
   pickupBlips: Array<{ x: number; z: number; kind: PickupEntity['kind']; weaponId?: WeaponId }>;
-  carBlips: Array<{ x: number; z: number; isPolice: boolean; yaw?: number; isParked?: boolean; isBus?: boolean }>;
+  carBlips: Array<{
+    x: number;
+    z: number;
+    isPolice: boolean;
+    yaw?: number;
+    isParked?: boolean;
+    isBus?: boolean;
+    kind?: VehicleKind;
+    braking?: boolean;
+    turnSignal?: -1 | 0 | 1;
+    waitingAtSignal?: boolean;
+    honking?: boolean;
+  }>;
+  trafficSignals?: {
+    ns: 'green' | 'amber' | 'red';
+    ew: 'green' | 'amber' | 'red';
+  };
   npcBlips?: Array<{ x: number; z: number; fleeing?: boolean; rival?: boolean }>;
   targetBlips: Array<{ x: number; z: number }>;
   radioIndex: number;
@@ -564,6 +600,8 @@ export interface HudSnapshot {
   headshotFlash?: boolean;
   killCamActive?: boolean;
   perfMode?: 'eco' | 'balanced' | 'high';
+  gamepadActive?: boolean;
+  gamepadName?: string;
   timeLabel: string;
   weatherLabel: string;
   missionActiveId: string | null;
@@ -578,6 +616,41 @@ export interface HudSnapshot {
   missionComplication?: string;
   missionBonusLoot?: string;
   missionWeaponDrop?: WeaponId | 'none';
+  missionIsGenerated?: boolean;
+  missionCheckpointBonusesEarned?: number;
+  missionCheckpoints?: Array<{
+    x: number;
+    z: number;
+    label: string;
+    done: boolean;
+    active: boolean;
+    cashBonus: number;
+  }>;
+  missionRewardSummary?: {
+    codename: string;
+    reputationBonus: number;
+    armorRefill: boolean;
+    nitroRefill: boolean;
+    bonusCondition: string;
+  };
+  aiMissionBusy?: boolean;
+  missionRewardPopup?: {
+    title: string;
+    codename: string;
+    isGenerated: boolean;
+    baseCash: number;
+    checkpointCash: number;
+    timeBonusCash: number;
+    multiplierCash: number;
+    empireCash: number;
+    totalCash: number;
+    reputationBonus: number;
+    weaponDrop?: string;
+    bonusLoot?: string;
+    armorRefill?: boolean;
+    nitroRefill?: boolean;
+    timeLeft: number;
+  } | null;
   unreadPhoneCount?: number;
   incomingCall?: {
     contractId: string;
@@ -593,7 +666,7 @@ export interface HudSnapshot {
     totalTime: number;
   } | null;
   storyChapter?: number;
-  storyStages?: Array<{ label: string; done: boolean; active: boolean }>;
+  storyStages?: Array<{ label: string; done: boolean; active: boolean; cashBonus?: number }>;
   storyDialogue?: {
     speaker: string;
     role: string;
@@ -636,6 +709,14 @@ export interface HudSnapshot {
     isGenerated?: boolean;
     phoneUnread?: boolean;
     createdAt?: number;
+    streetAddress?: string;
+    rewardSummary?: {
+      codename: string;
+      reputationBonus: number;
+      armorRefill: boolean;
+      nitroRefill: boolean;
+      bonusCondition: string;
+    };
   }>;
   raceState?: {
     active: boolean;
@@ -690,6 +771,7 @@ export interface HudSnapshot {
   garageSpoilerStyle: SpoilerStyle;
   garageNeonColor: number | null;
   garageNeonMode?: 'steady' | 'pulse' | 'strobe';
+  garageNeonLayout?: 'full' | 'sides' | 'front_rear';
   garageNitroFlameColor?: number | null;
   nearGarageBayName?: string | null;
   garageStats?: {
@@ -697,6 +779,9 @@ export interface HudSnapshot {
     accel: number; // 0..100
     grip: number; // 0..100
     nitro: number; // 0..100
+    horsepower?: number;
+    zeroToHundred?: number;
+    topSpeedKmh?: number;
   };
   garageSaved: Array<{
     id: string;
@@ -709,6 +794,7 @@ export interface HudSnapshot {
     spoilerStyle?: SpoilerStyle;
     neonColor?: number | null;
     neonMode?: 'steady' | 'pulse' | 'strobe';
+    neonLayout?: 'full' | 'sides' | 'front_rear';
     nitroFlameColor?: number | null;
     engineLevel: number;
     turboLevel: number;
@@ -759,6 +845,9 @@ export interface HudSnapshot {
   }>;
   cinematicBars?: boolean;
   cinematicLabel?: string;
+  cinematicModeActive?: boolean;
+  actionReplayReady?: boolean;
+  actionReplayPrompt?: string;
   slowMoActive?: boolean;
   timeScale?: number;
   stuntPopup?: {
@@ -877,8 +966,15 @@ export interface HudSnapshot {
     vehicleName: string;
     wantedLevel: number;
     activity: MpActivityMode;
+    gangId?: string | null;
+    gangTag?: string | null;
+    gangColor?: string | null;
     distM: number;
   }>;
+  mpGangs?: MpGangState[];
+  mpMyGangId?: string | null;
+  mpTurfZones?: MpTurfZoneState[];
+  mpActiveTurf?: MpTurfZoneState | null;
   mpChat?: MpChatMessage[];
   mpRace?: MpRaceState | null;
   mpHeist?: MpHeistState | null;

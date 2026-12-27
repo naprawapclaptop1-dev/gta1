@@ -8,6 +8,7 @@ import {
   applyVehicleRims,
   applyVehicleSpoiler,
   applyVehicleUnderglow,
+  applyVehicleUnderglowLayout,
   buildCharacterModel,
   buildPickupModel,
   buildVehicleTargetMarker,
@@ -36,6 +37,7 @@ import { EnvironmentController } from './environment';
 import { VolumetricAtmosphere } from './volumetric';
 import { MissionManager, type MissionContract, type StoryStageDef } from './missions';
 import { TransitManager } from './transit';
+import { CivilianTrafficController, computeTrafficCycle } from './traffic';
 import { StuntJumpManager } from './stunts';
 import { PoliceRoadblockManager } from './police';
 import { PoliceHelicopterManager } from './helicopter';
@@ -47,6 +49,7 @@ import { BankCasinoHeistManager, type HeistCallbacks } from './heist';
 import { CockpitDashboardController } from './cockpit';
 import { PropertyManager, type SavedGameState } from './properties';
 import { CinematicXRPass } from './postprocess';
+import { GamepadController, type GamepadState } from './gamepad';
 import {
   buildScaleFromSize,
   loadCharacterConfig,
@@ -55,6 +58,7 @@ import {
 } from './character';
 import {
   GarageStorage,
+  GARAGE_LOCATIONS,
   buildAllGarageBays,
   getNearestGarage,
   PAINT_PRICE,
@@ -70,7 +74,9 @@ import {
   SPOILER_STYLES,
   NEON_COLORS,
   NITRO_FLAME_COLORS,
+  UNDERGLOW_LAYOUTS,
   type NeonMode,
+  type UnderglowKitLayout,
 } from './garage';
 import { GameHud } from './hud';
 import {
@@ -188,6 +194,8 @@ export class GTAOpenWorldGame extends xb.Script {
     totalTime: number;
   } | null = null;
   private nextDynamicCallTimer = 15.0;
+  private aiMissionBusy = false;
+  private missionRewardPopup: HudSnapshot['missionRewardPopup'] = null;
   private airSupport!: TacticalAirSupport;
   private airSupportCallbacks!: AirSupportCallbacks;
   private gangs!: GangTerritoryManager;
@@ -267,6 +275,11 @@ export class GTAOpenWorldGame extends xb.Script {
   private mp!: MultiplayerManager;
   private mpBreachTickTimer = 0;
   private mpLootTickTimer = 0;
+  private mpUnjamHoldTimer = 0;
+  private mpHeistLastPhase = '';
+  private mpGetawayPingCooldown = 0;
+  private mpHeliBoardTimer = 0;
+  private mpHeliLastLzId = '';
   private targets: TargetEntity[] = [];
   private tracers: BulletTracer[] = [];
   private readonly _sharedTracerGeo = new THREE.CylinderGeometry(1, 1, 1, 5).rotateX(Math.PI / 2);
@@ -405,6 +418,12 @@ export class GTAOpenWorldGame extends xb.Script {
     age: number;
   }> = [];
   private aimHeld = false;
+  private mouseAimHeld = false;
+  private padAimHeld = false;
+  private gamepad = new GamepadController();
+  private padState: GamepadState | null = null;
+  private padLbPressedAt = 0;
+  private padWeaponWheelOpened = false;
   private lockOnManual = false;
   private hasLockedTarget = false;
   private lockedTargetPos = new THREE.Vector3();
@@ -451,6 +470,13 @@ export class GTAOpenWorldGame extends xb.Script {
   private cinemaShotIdx = 0;
   private cinemaLabel = '';
   private cinemaRoll = 0;
+  private cinemaFlybyAnchor = new THREE.Vector3();
+  private cinemaFlybyValid = false;
+  private prevCameraBeforeCinematic: CameraMode = 'chase';
+  private actionReplayPromptTimer = 0;
+  private actionReplayPromptText = '';
+  private dynoRevTimer = 0;
+  private playerUnderglowLight!: THREE.PointLight;
   private isInXRHeadset = false;
   private npcHornCooldown = 0;
   private prevCamYaw = 0;
@@ -472,6 +498,41 @@ export class GTAOpenWorldGame extends xb.Script {
   private curTurboBoost = 0;
   private gearShiftCooldown = 0;
   private trafficCycleTimer = 0;
+  private traffic!: CivilianTrafficController;
+  private readonly _trafficRemoteBuf: Array<{ x: number; z: number; inVehicle: boolean }> = [];
+  private readonly _hornOriginVec = new THREE.Vector3();
+  private readonly _busSnapshotsBuf: Array<{ x: number; z: number; speed: number; isPlayer: boolean }> = [];
+  private readonly _activeVehIndicesBuf: number[] = [];
+  private readonly _hudPoliceBlipsBuf: Array<{ x: number; z: number; yaw: number; tactic?: VehicleEntity['policeTactic']; isSwat?: boolean }> = [];
+  private readonly _hudRoadblockBlipsBuf: Array<{ x: number; z: number; axis: 'x' | 'z'; heavy: boolean; hasSpikes: boolean; spikeOnly?: boolean }> = [];
+  private readonly _hudPickupBlipsBuf: Array<{ x: number; z: number; kind: PickupEntity['kind']; weaponId?: WeaponId }> = [];
+  private readonly _hudCarBlipsBuf: Array<{ x: number; z: number; isPolice: boolean; yaw: number; isParked?: boolean; isBus?: boolean; kind?: VehicleKind; braking?: boolean; turnSignal?: -1 | 0 | 1; waitingAtSignal?: boolean; honking?: boolean }> = [];
+  private readonly _hudNpcBlipsBuf: Array<{ x: number; z: number; fleeing?: boolean; rival?: boolean }> = [];
+  private readonly _hudTargetBlipsBuf: Array<{ x: number; z: number }> = [];
+  private readonly _hudPropertyBlipsBuf: Array<{ x: number; z: number; category: 'safehouse' | 'garage' | 'business'; owned: boolean; hasIncome: boolean; name: string }> = [];
+  private readonly _hudWeaponAmmosBuf: Record<WeaponId, number> = {
+    unarmed: 0,
+    bat: 0,
+    katana: 0,
+    pistol: 0,
+    smg: 0,
+    shotgun: 0,
+    rifle: 0,
+    rpg: 0,
+    grenade: 0,
+  };
+  private readonly _hudWeaponMaxAmmosBuf: Record<WeaponId, number> = {
+    unarmed: 0,
+    bat: 0,
+    katana: 0,
+    pistol: 0,
+    smg: 0,
+    shotgun: 0,
+    rifle: 0,
+    rpg: 0,
+    grenade: 0,
+  };
+  private readonly _hudTrafficSignalsBuf: { ns: 'green' | 'amber' | 'red'; ew: 'green' | 'amber' | 'red' } = { ns: 'green', ew: 'red' };
   private driftBankedScore = 0;
   private driftBankedTimer = 0;
   private readonly sunProj = new THREE.Vector3();
@@ -578,6 +639,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (e.button === 2 && this.mode === 'playing' && !(e.target instanceof HTMLButtonElement)) {
       const targetEl = e.target instanceof HTMLElement ? e.target : null;
       if (!targetEl || !targetEl.closest('#gta-hud')) {
+        this.mouseAimHeld = true;
         this.aimHeld = true;
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
@@ -632,7 +694,8 @@ export class GTAOpenWorldGame extends xb.Script {
       return;
     }
     if (e.button === 2) {
-      this.aimHeld = false;
+      this.mouseAimHeld = false;
+      this.aimHeld = this.padAimHeld;
       return;
     }
     const dist = Math.hypot(e.clientX - this.mouseDownPos.x, e.clientY - this.mouseDownPos.y);
@@ -760,8 +823,8 @@ export class GTAOpenWorldGame extends xb.Script {
     this.sunLight.shadow.camera.right = sBound;
     this.sunLight.shadow.camera.top = sBound;
     this.sunLight.shadow.camera.bottom = -sBound;
-    this.sunLight.shadow.bias = -0.00018;
-    this.sunLight.shadow.normalBias = 0.022;
+    this.sunLight.shadow.bias = -0.00032;
+    this.sunLight.shadow.normalBias = 0.028;
     this.add(this.sunLight);
     this.add(this.sunLight.target);
 
@@ -824,6 +887,8 @@ export class GTAOpenWorldGame extends xb.Script {
     this.missions = new MissionManager(xb.core.scene);
     this.missions.ensureInitialContacts(0, 0);
     this.transit = new TransitManager(xb.core.scene);
+    this.traffic = new CivilianTrafficController();
+    this.add(this.traffic.group);
     this.stunts = new StuntJumpManager(xb.core.scene);
     this.roadblocks = new PoliceRoadblockManager(xb.core.scene);
     this.helicopters = new PoliceHelicopterManager(xb.core.scene, this.isSoftwareGl);
@@ -979,6 +1044,8 @@ export class GTAOpenWorldGame extends xb.Script {
     this.properties = new PropertyManager(xb.core.scene);
     this.cachedSave = this.properties.loadSavedGame();
     this.add(buildAllGarageBays());
+    this.playerUnderglowLight = new THREE.PointLight(0x26e6ff, 0, 10.5, 1.7);
+    this.add(this.playerUnderglowLight);
     if (xb.core?.camera) {
       xb.core.camera.near = 0.25;
       xb.core.camera.far = 6800;
@@ -1105,18 +1172,77 @@ export class GTAOpenWorldGame extends xb.Script {
         this.showBanner(`🏁 ${title}: #${rank} MIEJSCE! +$${payout.toLocaleString('en-US')}`, '#ffcf48', 4.4);
       },
       onHeistStarted: (heist) => {
-        this.waypoint = { x: heist.targetPos.x, z: heist.targetPos.z };
-        this.waypointBeacon.position.set(heist.targetPos.x, 0, heist.targetPos.z);
+        const selfId = this.mp?.getSelfId();
+        const me = heist.members.find((m) => m.id === selfId);
+        const navTarget = me?.role === 'KIEROWCA' && heist.getawayPos
+          ? heist.getawayPos
+          : (heist.securityPos ?? heist.targetPos);
+        this.waypoint = { x: navTarget.x, z: navTarget.z };
+        this.waypointBeacon.position.set(navTarget.x, 0, navTarget.z);
         this.waypointBeacon.visible = true;
+        this.mpHeistLastPhase = heist.phase;
+        this.mpUnjamHoldTimer = 0;
         this.audio.playPoliceHorn();
-        this.showBanner(`💰 NAPAD EKIPY: ${heist.title} — JEDŹ DO CELU!`, '#ffcf48', 4.0);
+        const roleHint = me?.role === 'KIEROWCA'
+          ? 'PODSTAW WÓZ UCIECZKOWY W ZIELONĄ STREFĘ!'
+          : 'ZHAKUJ ZABEZPIECZENIA I PRZEWIERĆ SKARBIEC!';
+        this.showBanner(`🏦 ${heist.title} — ${roleHint}`, '#ffcf48', 4.6);
       },
       onHeistPayout: (payout, title) => {
         this.cash += payout;
         this.score += 1800;
         this.heistsDone += 1;
+        this.mpHeistLastPhase = '';
+        this.mpHeliLastLzId = '';
+        this.mpHeliBoardTimer = 0;
         this.audio.playPickup('heist');
         this.showBanner(`💰 ${title} UKOŃCZONY! +$${payout.toLocaleString('en-US')}`, '#3dff9e', 4.8);
+      },
+      onHeistHeliEvent: (ev) => {
+        if (ev.kind === 'dispatched' || ev.kind === 'relocated') {
+          this.waypoint = { x: ev.x, z: ev.z };
+          this.waypointBeacon.position.set(ev.x, 0, ev.z);
+          this.waypointBeacon.visible = true;
+          this.mpHeliBoardTimer = 0;
+          this.audio.playPoliceHorn();
+          this.showBanner(ev.message, ev.kind === 'relocated' ? '#f97316' : '#38bdf8', 4.6);
+        } else if (ev.kind === 'arrived') {
+          this.audio.playCheckpointPass(true);
+          this.showBanner(ev.message, '#3dff9e', 4.4);
+        } else if (ev.kind === 'flare') {
+          this.spawnSparks(ev.x, 0.8, ev.z, 12);
+          this.audio.playCheckpointPass(false);
+          this.showBanner(ev.message, '#5ee68a', 3.6);
+        } else if (ev.kind === 'boarded') {
+          this.audio.playCarDoor();
+          this.showBanner(ev.message, '#67e8f9', 3.2);
+        } else if (ev.kind === 'liftoff') {
+          this.wantedLevel = 0;
+          this.evadeTimer = 0;
+          this.bustProgress = 0;
+          this.crimeHeat = 0;
+          this.wantedLastCrime = '';
+          this.wantedSpottedNow = false;
+          this.hasLastSpotted = false;
+          this.waypoint = null;
+          this.waypointBeacon.visible = false;
+          this.audio.playCheckpointPass(true);
+          this.showBanner(ev.message, '#3dff9e', 5.0);
+        }
+      },
+      onTurfPayout: (amount, ownedCount, dominationBonus) => {
+        this.cash += amount;
+        this.score += Math.round(amount * 0.25);
+        this.audio.playPickup('cash');
+        this.showBanner(
+          `🏴 DOCHÓD Z TERYTORIUM: +$${amount.toLocaleString('en-US')} (${ownedCount} ${ownedCount === 1 ? 'strefa' : 'strefy'}${dominationBonus ? ' • BONUS DOMINACJI!' : ''})`,
+          dominationBonus ? '#fbbf24' : '#3dff9e',
+          4.2,
+        );
+      },
+      onTurfCaptured: (zoneName, gangTag, gangName, gangColor) => {
+        this.audio.playCheckpointPass(true);
+        this.showBanner(`🏴 [${gangTag}] ${gangName} PRZEJĄŁ ${zoneName}!`, gangColor || '#3dff9e', 4.4);
       },
       onRemoteHorn: (rx, rz) => {
         const p = this.getPlayerPos();
@@ -1161,6 +1287,8 @@ export class GTAOpenWorldGame extends xb.Script {
     }, true);
     window.addEventListener('keydown', this.onKeyDownBound, true);
     window.addEventListener('keyup', this.onKeyUpBound, true);
+    window.addEventListener('blur', this.onWindowBlurBound);
+    document.addEventListener('visibilitychange', this.onWindowBlurBound);
     window.addEventListener('contextmenu', this.onContextMenuBound);
     window.addEventListener('mousedown', this.onMouseDownBound);
     window.addEventListener('mousemove', this.onMouseMoveBound);
@@ -1314,11 +1442,17 @@ export class GTAOpenWorldGame extends xb.Script {
         this.showBanner('KONTRAKT ANULOWANY', '#ff8c8c', 1.6);
       },
       onGenerateGeminiMission: (opts) => this.generateGeminiMission(opts),
+      onQuickLaunchGeminiMission: () => void this.quickLaunchGeminiMission(),
+      onDismissMissionReward: () => {
+        this.missionRewardPopup = null;
+      },
       onDeleteGeneratedMission: (id) => this.deleteGeneratedMission(id),
       onMarkPhoneRead: () => this.missions.markPhoneContractsRead(),
       onPhoneDialSound: () => this.audio.playPhoneDial(),
       onAnswerIncomingCall: () => this.answerIncomingCall(),
       onDeclineIncomingCall: () => this.declineIncomingCall(),
+      onToggleCinematic: () => this.toggleCinematicCamera(),
+      onNextCinematicAngle: () => this.nextCinematicAngle(),
       onGarageSaveCar: () => this.saveCurrentCarToGarage(),
       onGaragePaint: (hex) => this.paintCurrentCar(hex),
       onGaragePaintFinish: (finish) => this.setCarPaintFinish(finish),
@@ -1329,10 +1463,13 @@ export class GTAOpenWorldGame extends xb.Script {
       onGarageSpoiler: (style) => this.setCarSpoiler(style),
       onGarageNeon: (hex) => this.setCarNeon(hex),
       onGarageNeonMode: (mode) => this.setCarNeonMode(mode),
+      onGarageNeonLayout: (layout) => this.setCarNeonLayout(layout),
       onGarageNitroFlame: (hex) => this.setCarNitroFlame(hex),
       onGarageUpgradeEngine: () => this.upgradeCurrentEngine(),
       onGarageUpgradeTurbo: () => this.upgradeCurrentTurbo(),
       onGarageUpgradeNitro: () => this.upgradeCurrentNitro(),
+      onGarageDynoRev: () => this.triggerGarageDynoRev(),
+      onGarageNavigateNearest: () => this.navigateToNearestGarage(),
       onGarageRepair: () => this.repairCurrentCar(),
       onGarageSpawnCar: (id) => this.spawnSavedCar(id),
       onGarageDeleteCar: (id) => {
@@ -1369,6 +1506,16 @@ export class GTAOpenWorldGame extends xb.Script {
           .catch(() => this.showBanner(`LINK POKOJU: ${url}`, '#26e6ff', 3.4));
       },
       onMpSendChat: (text) => this.mp.sendChat(text),
+      onMpJoinGlobal: () => this.mp.joinGlobalRoom(),
+      onMpGangCreate: (name, tag, color) => this.mp.createGang(name, tag, color),
+      onMpGangJoin: (gangId) => this.mp.joinGang(gangId),
+      onMpGangLeave: () => this.mp.leaveGang(),
+      onMpGangRally: () => {
+        const p = this.waypoint ?? this.getPlayerPos();
+        this.mp.setGangRally(p.x, p.z, this.waypoint ? 'CEL GANGU (GPS)' : 'ZBIÓRKA GANGU');
+        this.showBanner('WYSŁANO ZBIÓRKĘ GPS DO CAŁEGO GANGU!', '#ff4fa8', 2.2);
+      },
+      onMpGangChat: (text) => this.mp.sendGangChat(text),
       onMpShareWaypoint: () => {
         const p = this.waypoint ?? this.getPlayerPos();
         this.mp.shareWaypoint(p.x, p.z, this.waypoint ? 'PUNKT GPS' : 'POZYCJA EKIPY');
@@ -1382,6 +1529,18 @@ export class GTAOpenWorldGame extends xb.Script {
       onMpHeistLeave: () => this.mp.leaveHeist(),
       onMpHeistReady: (role) => this.mp.toggleHeistReady(undefined, role),
       onMpHeistStart: () => this.mp.startHeist(),
+      onMpHeistPopFlare: () => {
+        const h = this.mp.getHeist();
+        if (h && h.heliExtraction?.active) {
+          this.mp.sendHeistAction(h.heistId, 'pop_flare');
+        }
+      },
+      onMpHeistRelocateLz: () => {
+        const h = this.mp.getHeist();
+        if (h && h.heliExtraction?.active) {
+          this.mp.sendHeistAction(h.heistId, 'request_relocate');
+        }
+      },
     }, this.charConfig);
 
     this.hideSimulatorRoom();
@@ -1574,10 +1733,10 @@ export class GTAOpenWorldGame extends xb.Script {
   }
 
   private spawnInitialWorld() {
-    // Spawn player directly on foot on Los Santos Blvd sidewalk/curb beside parked supercars!
+    // Spawn player on Los Santos Blvd west sidewalk right beside their curb-parked supercar & bike
     this.playerCar = null;
     this.lastDrivenCar = null;
-    this.playerFootPos.set(-1.4, 0, 18.5);
+    this.playerFootPos.set(-7.6, 0.24, 18.5);
     this.playerFootYaw = Math.PI;
     if (this.playerFoot) {
       this.playerFoot.group.position.copy(this.playerFootPos);
@@ -1585,35 +1744,55 @@ export class GTAOpenWorldGame extends xb.Script {
       this.playerFoot.group.visible = true;
     }
 
-    // Player starter supercar parked right beside spawn (Solar Flare dual-tone pearlescent clearcoat)
-    this.createVehicle('sports', 3.5, 18, Math.PI, true, false, 0xd91f26, 'dualtone', 0xffc84a);
+    // Player starter supercar neatly curb-parked beside spawn (Solar Flare dual-tone pearlescent clearcoat)
+    this.createVehicle('sports', -5.75, 18, Math.PI, true, false, 0xd91f26, 'dualtone', 0xffc84a);
 
-    // Parked showroom vehicles along the central boulevard & coastal avenues
-    this.createVehicle('muscle', -3.6, -2, Math.PI, true, false, 0xff6b1a, 'dualtone', 0xffe066);
-    this.createVehicle('suv', 48.5, -18, 0, true, false, 0x1f6b5c, 'pearl', 0x47f0c4);
-    this.createVehicle('sports', -48.5, 22, 0, true, false, 0x1678f2, 'dualtone', 0x3ef0ff);
-    this.createVehicle('taxi', 4.0, -34, Math.PI, true, false, 0xf4c41c, 'metallic');
-    this.createVehicle('ambulance', -4.0, 26, Math.PI, true, false);
-    this.createVehicle('sports', 931.5, -38, 0, true, false, 0x0eb4d9, 'dualtone', 0xff3ca8);
-    this.createVehicle('sports', 931.5, 40, Math.PI, true, false, 0x6b32d9, 'dualtone', 0x26e6ff);
+    // Curb-parked showroom vehicles neatly along outer curbs (leaving ±3.4m driving lanes clear!)
+    this.createVehicle('muscle', -5.75, -6, Math.PI, true, false, 0xff6b1a, 'dualtone', 0xffe066);
+    this.createVehicle('suv', 46.25, -18, 0, true, false, 0x1f6b5c, 'pearl', 0x47f0c4);
+    this.createVehicle('sports', -46.25, 22, 0, true, false, 0x1678f2, 'dualtone', 0x3ef0ff);
+    this.createVehicle('taxi', 5.75, -34, 0, true, false, 0xf4c41c, 'metallic');
+    this.createVehicle('ambulance', -5.75, 28, Math.PI, true, false);
+    this.createVehicle('sports', 930.25, -38, 0, true, false, 0x0eb4d9, 'dualtone', 0xff3ca8);
+    this.createVehicle('sports', 930.25, 40, Math.PI, true, false, 0x6b32d9, 'dualtone', 0x26e6ff);
 
-    // Parked motorcycles, classic scooters & electric kick scooters (hulajnogi) right near spawn & key hubs!
-    this.createVehicle('motorcycle', -3.2, 16.2, Math.PI, true, false, 0xe62939, 'dualtone', 0xffc84a, 'stock', 0xd0d7e2, 'none', 0xff3b5c);
-    this.createVehicle('scooter', -5.4, 20.6, Math.PI * 0.85, true, false, 0x1bc4b8, 'pearl', 0xf4f0e4);
-    this.createVehicle('escooter', -6.6, 18.0, Math.PI * 0.72, true, false, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
-    this.createVehicle('escooter', 6.4, 17.6, -Math.PI * 0.65, true, false, 0x1d232d, 'matte', undefined, 'stock', 0x26e6ff, 'none', 0x26e6ff);
-    this.createVehicle('motorcycle', 5.2, 12.2, Math.PI, true, false, 0x1678f2, 'candy', 0x3ef0ff, 'stock', 0xd0d7e2, 'none', 0x26e6ff);
-    this.createVehicle('scooter', 4.4, -10.5, 0, true, false, 0xff5a87, 'pearl', 0xfff3e0);
-    this.createVehicle('escooter', -6.8, -6.5, Math.PI * 0.4, true, false, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
-    this.createVehicle('motorcycle', 47.0, 12.0, 0, true, false, 0xff8c1a, 'metallic');
-    this.createVehicle('scooter', -47.0, -8.0, Math.PI, true, false, 0x26c6da, 'pearl', 0xffffff);
-    this.createVehicle('escooter', 45.8, -6.0, Math.PI * 0.5, true, false, 0x1d232d, 'matte', undefined, 'stock', 0x26e6ff, 'none', 0x26e6ff);
-    this.createVehicle('motorcycle', 931.5, -18, 0, true, false, 0xff3ca8, 'dualtone', 0x26e6ff, 'stock', 0xd0d7e2, 'none', 0xff3ca8);
-    this.createVehicle('scooter', 931.5, 16, Math.PI, true, false, 0xffe066, 'pearl', 0xffffff);
-    this.createVehicle('escooter', 928.5, 6.0, Math.PI * 0.5, true, false, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
+    // Curb/sidewalk-parked motorcycles, scooters & e-scooters near spawn & hubs (with natural kickstand lean)
+    const parkBike = (
+      kind: 'motorcycle' | 'scooter' | 'escooter',
+      x: number,
+      z: number,
+      yaw: number,
+      color?: number,
+      finish: CarPaintFinish = 'metallic',
+      pearl?: number,
+      rimStyle: RimStyle = 'stock',
+      rimColor = 0xd0d7e2,
+      spoilerStyle?: SpoilerStyle,
+      neonColor?: number | null,
+    ) => {
+      const b = this.createVehicle(kind, x, z, yaw, true, false, color, finish, pearl, rimStyle, rimColor, spoilerStyle, neonColor);
+      b.roll = kind === 'escooter' ? 0.04 : 0.11;
+      b.pos.y = isOnSidewalk(x, z) ? 0.24 : 0;
+      b.mesh.position.y = b.pos.y;
+      b.bodyPivot.rotation.z = b.roll;
+      return b;
+    };
+    parkBike('motorcycle', -6.4, 13.8, Math.PI, 0xe62939, 'dualtone', 0xffc84a, 'stock', 0xd0d7e2, 'none', 0xff3b5c);
+    parkBike('scooter', -7.6, 21.8, Math.PI * 0.85, 0x1bc4b8, 'pearl', 0xf4f0e4);
+    parkBike('escooter', -7.8, 16.4, Math.PI * 0.72, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
+    parkBike('escooter', 7.55, 17.6, -Math.PI * 0.65, 0x1d232d, 'matte', undefined, 'stock', 0x26e6ff, 'none', 0x26e6ff);
+    parkBike('motorcycle', 6.4, 12.2, 0, 0x1678f2, 'candy', 0x3ef0ff, 'stock', 0xd0d7e2, 'none', 0x26e6ff);
+    parkBike('scooter', 6.4, -10.5, 0, 0xff5a87, 'pearl', 0xfff3e0);
+    parkBike('escooter', -7.65, -6.5, Math.PI * 0.4, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
+    parkBike('motorcycle', 45.6, 12.0, 0, 0xff8c1a, 'metallic');
+    parkBike('scooter', -45.6, -8.0, Math.PI, 0x26c6da, 'pearl', 0xffffff);
+    parkBike('escooter', 44.4, -6.0, Math.PI * 0.5, 0x1d232d, 'matte', undefined, 'stock', 0x26e6ff, 'none', 0x26e6ff);
+    parkBike('motorcycle', 929.6, -18, 0, 0xff3ca8, 'dualtone', 0x26e6ff, 'stock', 0xd0d7e2, 'none', 0xff3ca8);
+    parkBike('scooter', 929.6, 16, Math.PI, 0xffe066, 'pearl', 0xffffff);
+    parkBike('escooter', 928.3, 6.0, Math.PI * 0.5, 0x1d232d, 'matte', undefined, 'stock', 0x3eff8a, 'none', 0x3eff8a);
 
-    // Drivable City Bus parked along central boulevard + 24 moving city buses across the entire 44x44 map!
-    this.createVehicle('bus', -4.2, 6.0, 0, true, false, 0x0ec4b8, 'metallic');
+    // Drivable City Bus neatly parked at curbside bay + 24 moving city buses across the entire 44x44 map!
+    this.createVehicle('bus', 5.68, -19.0, 0, true, false, 0x0ec4b8, 'metallic');
     const busDefs: Array<{ x: number; z: number; axis: 'x' | 'z'; dir: 1 | -1; road: number; color: number }> = [
       // Downtown core
       { x: 52 - 3.4, z: -48, axis: 'z', dir: 1, road: 52, color: 0x0ec4b8 },
@@ -1655,19 +1834,33 @@ export class GTAOpenWorldGame extends xb.Script {
       bCar.laneDir = bd.dir;
       bCar.laneCoord = bd.road + laneOff;
       bCar.cruiseSpeed = 20.5 + (bi % 4) * 2.5;
+      bCar.speed = bCar.cruiseSpeed * 0.85;
+      bCar.vx = Math.sin(yaw) * bCar.speed;
+      bCar.vz = Math.cos(yaw) * bCar.speed;
     }
 
-    // 2 patrolling police units spread across the expanded city
-    const patrol = this.createVehicle('police', -3.5, -62, 0, false, false);
+    // 3 patrolling police units spread across the expanded city
+    const patrol = this.createVehicle('police', -3.4, -74, 0, false, false);
     patrol.isPolice = true;
     patrol.laneAxis = 'z';
     patrol.laneDir = 1;
-    patrol.laneCoord = -3.5;
-    const patrol2 = this.createVehicle('police', 107.5, 48, Math.PI, false, false);
+    patrol.laneCoord = -3.4;
+    patrol.speed = patrol.cruiseSpeed * 0.85;
+    patrol.vz = patrol.speed;
+    const patrol2 = this.createVehicle('police', 107.4, 30, Math.PI, false, false);
     patrol2.isPolice = true;
     patrol2.laneAxis = 'z';
     patrol2.laneDir = -1;
-    patrol2.laneCoord = 107.5;
+    patrol2.laneCoord = 107.4;
+    patrol2.speed = patrol2.cruiseSpeed * 0.85;
+    patrol2.vz = -patrol2.speed;
+    const patrol3 = this.createVehicle('police', -24, 52 + 3.4, Math.PI / 2, false, false);
+    patrol3.isPolice = true;
+    patrol3.laneAxis = 'x';
+    patrol3.laneDir = 1;
+    patrol3.laneCoord = 52 + 3.4;
+    patrol3.speed = patrol3.cruiseSpeed * 0.85;
+    patrol3.vx = patrol3.speed;
 
     // Live moving civilian traffic across the 44x44 block metropolis (including motorcycles & scooters!)
     const kinds: VehicleKind[] = ['muscle', 'suv', 'motorcycle', 'taxi', 'sports', 'scooter', 'muscle', 'ambulance', 'motorcycle', 'suv', 'taxi', 'scooter'];
@@ -1682,12 +1875,27 @@ export class GTAOpenWorldGame extends xb.Script {
         : ROAD_CENTERS[(i * 3) % ROAD_CENTERS.length];
       const dir: 1 | -1 = i % 4 < 2 ? 1 : -1;
       const laneOff = axis === 'z' ? (dir === 1 ? -3.4 : 3.4) : (dir === 1 ? 3.4 : -3.4);
-      const along = isCoreSlot
+      let along = isCoreSlot
         ? -145 + ((i * 23) % 290)
         : -1100 + ((i * 97) % 2200);
+      // Shift away from intersection centers (multiples of 52m) so traffic spawns cruising mid-block
+      const modInter = ((along % 52) + 52) % 52;
+      if (modInter < 13) along += 13 - modInter;
+      else if (modInter > 39) along -= modInter - 39;
       const x = axis === 'z' ? road + laneOff : along;
       const z = axis === 'z' ? along : road + laneOff;
-      if (Math.hypot(x - 3.5, z - 18) < 10 || Math.hypot(x + 1.4, z - 18.5) < 9) continue; // Keep player spawn clear
+      if (Math.hypot(x + 7.6, z - 18.5) < 10) continue; // Keep player spawn clear
+      let overlapsExisting = false;
+      for (let vi = 0; vi < this.vehicles.length; vi++) {
+        const ov = this.vehicles[vi];
+        const odx = ov.pos.x - x;
+        const odz = ov.pos.z - z;
+        if (odx * odx + odz * odz < 11 * 11) {
+          overlapsExisting = true;
+          break;
+        }
+      }
+      if (overlapsExisting) continue;
       const yaw = axis === 'z' ? (dir === 1 ? 0 : Math.PI) : dir === 1 ? Math.PI / 2 : -Math.PI / 2;
       const kind = kinds[i % kinds.length];
       const col = kind === 'taxi' ? undefined : CAR_COLORS[(i * 3) % CAR_COLORS.length];
@@ -1703,6 +1911,9 @@ export class GTAOpenWorldGame extends xb.Script {
       v.laneDir = dir;
       v.laneCoord = road + laneOff;
       v.cruiseSpeed = 10.8 + (i % 5) * 2.2;
+      v.speed = v.cruiseSpeed * 0.85;
+      v.vx = Math.sin(yaw) * v.speed;
+      v.vz = Math.cos(yaw) * v.speed;
     }
 
     // Procedurally generated diverse pedestrians wandering city sidewalks, downtown & Ocean Beach promenade
@@ -1963,6 +2174,8 @@ export class GTAOpenWorldGame extends xb.Script {
       underglowGroup: built.underglowGroup,
       underglowPoolMat: built.underglowPoolMat,
       underglowTubeMat: built.underglowTubeMat,
+      underglowSideTubes: built.underglowSideTubes,
+      underglowEndTubes: built.underglowEndTubes,
       bodyColor: overrideColor ?? config.bodyColor,
       paintFinish,
       pearlColor,
@@ -1971,6 +2184,7 @@ export class GTAOpenWorldGame extends xb.Script {
       spoilerStyle: built.defaultSpoilerStyle,
       neonColor: built.defaultNeonColor,
       neonMode: 'steady',
+      neonLayout: 'full',
       engineLevel: 0,
       turboLevel: 0,
       nitroLevel: 0,
@@ -1978,6 +2192,8 @@ export class GTAOpenWorldGame extends xb.Script {
       brakeGlowSprites: built.brakeGlowSprites,
       brakeGlowPools: built.brakeGlowPools,
       headlightPools: built.headlightPools,
+      turnSignalLeftMat: built.turnSignalLeftMat,
+      turnSignalRightMat: built.turnSignalRightMat,
       lightbarRed: built.lightbarRed,
       lightbarBlue: built.lightbarBlue,
       lightbarGlowRed: built.lightbarGlowRed,
@@ -2013,6 +2229,11 @@ export class GTAOpenWorldGame extends xb.Script {
       avoidTimer: 0,
       lastTurnKey: '',
       braking: false,
+      driverPersonality:
+        Math.random() < 0.28 ? 'impatient' : Math.random() < 0.78 ? 'normal' : 'polite',
+      plannedTurn: 0,
+      turnSignal: 0,
+      waitingAtSignal: false,
     };
     if (v.npcRider) {
       v.npcRider.visible = !isParked && !isPlayer;
@@ -2199,7 +2420,13 @@ export class GTAOpenWorldGame extends xb.Script {
       else if (k === 'escape' && this.hud?.isPhoneDrawerOpen()) this.hud.togglePhoneDrawer(false);
       else if (k === 'd' && this.hud?.isRadioWheelOpen()) this.triggerRadioDj(this.hud.getRadioHoveredIndex());
       else if (k === 'n' && this.mode === 'playing') this.hud?.toggleScannerExpanded();
-      else if (k === 'j') this.hud?.toggleContractDrawer();
+      else if (k === 'j') {
+        if (e.shiftKey && this.mode === 'playing') {
+          void this.quickLaunchGeminiMission();
+        } else {
+          this.hud?.toggleContractDrawer();
+        }
+      }
       else if (k === 'f3' && this.mode === 'playing') {
         e.preventDefault();
         this.hud?.togglePhoneDrawer();
@@ -2257,9 +2484,17 @@ export class GTAOpenWorldGame extends xb.Script {
           this.audio.playHorn();
         }
         const hornPos = activeTr?.pos ?? this.playerCar!.pos;
+        const hornYaw = activeTr?.yaw ?? this.playerCar!.yaw;
         this.scareNearbyPedestrians(hornPos, 24);
+        this.traffic?.onPlayerHorn(hornPos, hornYaw, this.vehicles);
       } else if (k === 'c') this.cycleCamera();
-      else if (k === 'i' && this.mode === 'playing') this.toggleReplayMode();
+      else if (k === 'f6' && this.mode === 'playing') {
+        e.preventDefault();
+        this.toggleCinematicCamera();
+      } else if (k === 'f8' && this.mode === 'playing' && this.cameraMode === 'cinematic') {
+        e.preventDefault();
+        this.nextCinematicAngle();
+      } else if (k === 'i' && this.mode === 'playing') this.toggleReplayMode();
       else if (k === 'f2' && this.mode === 'playing') this.toggleDroneMode();
       else if (k === 'z' && this.mode === 'playing') this.togglePointerLock();
       else if (k === 'backspace') this.restartGame();
@@ -2780,7 +3015,9 @@ export class GTAOpenWorldGame extends xb.Script {
     this.clearRaceRivals();
     const firstWp = c.waypoints[0];
     if (!firstWp) return;
-    const baseYaw = Math.atan2(firstWp.x - c.startPos.x, firstWp.z - c.startPos.z);
+    const distToFirst = Math.hypot(firstWp.x - c.startPos.x, firstWp.z - c.startPos.z);
+    const aimWp = distToFirst >= 2 ? firstWp : (c.waypoints[1] ?? firstWp);
+    const baseYaw = Math.atan2(aimWp.x - c.startPos.x, aimWp.z - c.startPos.z);
     const fx = Math.sin(baseYaw);
     const fz = Math.cos(baseYaw);
     const rx = Math.cos(baseYaw);
@@ -2886,8 +3123,10 @@ export class GTAOpenWorldGame extends xb.Script {
     kind: 'any' | 'heist' | 'assassination' | 'delivery' | 'race' | 'getaway';
     difficulty: 'street' | 'pro' | 'legendary';
     themeHint: string;
+    targetDistrict?: string;
     channel?: 'phone' | 'street';
     fixerId?: string;
+    autoStart?: boolean;
   }): Promise<{
     ok: boolean;
     error?: string;
@@ -2897,20 +3136,34 @@ export class GTAOpenWorldGame extends xb.Script {
     reward?: number;
     bonusCashMultiplier?: number;
     smsPreview?: string;
+    checkpointCount?: number;
+    rewardSummary?: MissionContract['rewardSummary'];
   }> {
+    this.aiMissionBusy = true;
     try {
       const pPos = this.getPlayerPos();
-      const district = getLocationInfo(pPos.x, pPos.z).districtName;
+      const loc = getLocationInfo(pPos.x, pPos.z);
       const endpoint = opts.channel ? '/api/missions/phone-contract' : '/api/missions/generate';
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...opts, district }),
+        body: JSON.stringify({
+          kind: opts.kind,
+          difficulty: opts.difficulty,
+          themeHint: opts.themeHint,
+          targetDistrict: opts.targetDistrict || 'any',
+          channel: opts.channel,
+          fixerId: opts.fixerId,
+          district: loc.districtName,
+          streetName: loc.streetName,
+          wantedLevel: this.wantedLevel,
+        }),
       });
       const rawText = await resp.text();
       let data: {
         ok?: boolean;
         error?: string;
+        code?: string;
         mission?: Parameters<MissionManager['addGeneratedContract']>[0];
       } = {};
       if (rawText) {
@@ -2920,32 +3173,25 @@ export class GTAOpenWorldGame extends xb.Script {
           return {
             ok: false,
             error: resp.ok
-              ? 'Nieprawidłowa odpowiedź serwera misji.'
-              : `Błąd serwera misji (${resp.status}).`,
+              ? 'Nieprawidłowa odpowiedź serwera misji Gemini.'
+              : `Błąd serwera misji Gemini (HTTP ${resp.status}).`,
           };
         }
       }
       if (!resp.ok || !data?.mission) {
-        const localContract = this.missions.buildInstantContactOffer(pPos.x, pPos.z, {
-          channel: opts.channel ?? 'phone',
-          kind: opts.kind,
-          fixerId: opts.fixerId,
-          difficulty: opts.difficulty,
-          district,
-        });
-        this.presentContactOffer(localContract, false);
         return {
-          ok: true,
-          contractId: localContract.id,
-          title: localContract.title,
-          kind: localContract.kind,
-          reward: localContract.reward,
-          bonusCashMultiplier: localContract.bonusCashMultiplier,
-          smsPreview: localContract.smsPreview,
+          ok: false,
+          error:
+            data?.error ||
+            `Usługa Gemini API zwróciła błąd (HTTP ${resp.status}). Spróbuj ponownie za chwilę.`,
         };
       }
       const contract = this.missions.addGeneratedContract(data.mission, pPos.x, pPos.z);
-      this.presentContactOffer(contract, false);
+      if (opts.autoStart) {
+        this.acceptContract(contract.id);
+      } else {
+        this.presentContactOffer(contract, false);
+      }
       return {
         ok: true,
         contractId: contract.id,
@@ -2954,27 +3200,33 @@ export class GTAOpenWorldGame extends xb.Script {
         reward: contract.reward,
         bonusCashMultiplier: data.mission.bonusCashMultiplier,
         smsPreview: contract.smsPreview,
+        checkpointCount: contract.storyStages?.length ?? contract.waypoints?.length ?? 0,
+        rewardSummary: contract.rewardSummary,
       };
-    } catch {
-      const pPos = this.getPlayerPos();
-      const district = getLocationInfo(pPos.x, pPos.z).districtName;
-      const localContract = this.missions.buildInstantContactOffer(pPos.x, pPos.z, {
-        channel: opts.channel ?? 'phone',
-        kind: opts.kind,
-        fixerId: opts.fixerId,
-        difficulty: opts.difficulty,
-        district,
-      });
-      this.presentContactOffer(localContract, false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Brak połączenia z serwerem Gemini.';
       return {
-        ok: true,
-        contractId: localContract.id,
-        title: localContract.title,
-        kind: localContract.kind,
-        reward: localContract.reward,
-        bonusCashMultiplier: localContract.bonusCashMultiplier,
-        smsPreview: localContract.smsPreview,
+        ok: false,
+        error: `Nie udało się połączyć z Gemini API: ${msg}`,
       };
+    } finally {
+      this.aiMissionBusy = false;
+    }
+  }
+
+  private async quickLaunchGeminiMission(): Promise<void> {
+    if (this.aiMissionBusy) return;
+    this.showBanner('⚡ GEMINI AI: Generuję dynamiczną misję i punkty kontrolne...', '#c084fc', 3.4);
+    const difficulty: 'street' | 'pro' | 'legendary' =
+      this.cash > 25000 ? 'legendary' : this.cash > 8000 ? 'pro' : 'street';
+    const res = await this.generateGeminiMission({
+      kind: 'any',
+      difficulty,
+      themeHint: '',
+      autoStart: true,
+    });
+    if (!res.ok) {
+      this.showBanner(`BŁĄD GEMINI: ${res.error ?? 'Spróbuj ponownie'}`, '#ff5c5c', 4.4);
     }
   }
 
@@ -3153,6 +3405,7 @@ export class GTAOpenWorldGame extends xb.Script {
         spoilerStyle: c.spoilerStyle ?? 'none',
         neonColor: c.neonColor ?? null,
         neonMode: c.neonMode ?? 'steady',
+        neonLayout: c.neonLayout ?? 'full',
         nitroFlameColor: c.nitroFlameColor ?? 0x38d8ff,
         engineLevel: c.engineLevel,
         turboLevel: c.turboLevel,
@@ -3326,8 +3579,11 @@ export class GTAOpenWorldGame extends xb.Script {
       bus.isParked = false;
       bus.engineLevel = 2;
       bus.turboLevel = 1;
+      bus.speed = 0;
+      bus.vx = 0;
+      bus.vz = 0;
       this.playerCar = bus;
-      this.playerFoot.group.visible = false;
+      this.playerFoot.group.visible = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
       this.snapCameraBehindPlayer();
       this.audio.playPickup('repair');
       this.showBanner('AUTOBUS EXPRESS 102 • PEŁNY TUNING [L]!', '#5ee68a', 2.4);
@@ -3455,6 +3711,56 @@ export class GTAOpenWorldGame extends xb.Script {
     this.showBanner(`TRYB NEONU: ${lbl}`, '#ff5ec4', 1.5);
   }
 
+  private setCarNeonLayout(layout: UnderglowKitLayout) {
+    if (!this.playerCar) return;
+    if (this.playerCar.neonColor === null) {
+      applyVehicleUnderglow(this.playerCar, 0x26e6ff);
+    }
+    applyVehicleUnderglowLayout(this.playerCar, layout);
+    this.audio.playPickup('cash');
+    const opt = UNDERGLOW_LAYOUTS.find((l) => l.id === layout);
+    this.showBanner(`ZESTAW NEONÓW: ${opt?.label ?? layout.toUpperCase()}`, '#ff5ec4', 1.5);
+  }
+
+  private triggerGarageDynoRev() {
+    if (!this.playerCar) return;
+    const c = this.playerCar;
+    this.dynoRevTimer = 1.15;
+    c.pitch = -0.045 - c.engineLevel * 0.012;
+    this.audio.playTurboBlowOff(0.65 + c.turboLevel * 0.18);
+    // Exhaust backfire nitro flames & sparks right behind the tailpipes!
+    const backX = c.pos.x - Math.sin(c.yaw) * (c.config.length * 0.54);
+    const backZ = c.pos.z - Math.cos(c.yaw) * (c.config.length * 0.54);
+    const flameHex =
+      c.nitroFlameColor === -1
+        ? 0xff5ec4
+        : c.nitroFlameColor ?? 0x38d8ff;
+    this.spawnSparks(backX, c.pos.y + 0.36, backZ, 12);
+    this.spawnSmoke(backX, c.pos.y + 0.38, backZ, flameHex, 0.85);
+    const stats = this.getCarGarageStats(c);
+    this.showBanner(
+      `DYNO TEST • ${stats?.horsepower ?? 380} KM • 0-100: ${(stats?.zeroToHundred ?? 4.8).toFixed(1)}s • V-MAX ${stats?.topSpeedKmh ?? 220} KM/H`,
+      '#5ee68a',
+      2.2,
+    );
+  }
+
+  private navigateToNearestGarage() {
+    const p = this.getPlayerPos();
+    let best = GARAGE_LOCATIONS[0];
+    let bestD = Infinity;
+    for (const g of GARAGE_LOCATIONS) {
+      const d = Math.hypot(g.x - p.x, g.z - p.z);
+      if (d < bestD) {
+        bestD = d;
+        best = g;
+      }
+    }
+    this.waypoint = { x: best.x, z: best.z };
+    this.audio.playPickup('cash');
+    this.showBanner(`GPS USTAWIONY: ${best.name} (${Math.round(bestD)}m • RABAT -${best.discountPct}%)`, '#ffad42', 2.4);
+  }
+
   private setCarNitroFlame(hex: number) {
     if (!this.playerCar || this.playerCar.nitroFlameColor === hex) return;
     const opt = NITRO_FLAME_COLORS.find((n) => n.hex === hex);
@@ -3495,6 +3801,12 @@ export class GTAOpenWorldGame extends xb.Script {
 
     v.bodyPivot.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
+      // Never deform interior passengers, seats, grab poles, or seated drivers!
+      let anc: THREE.Object3D | null = obj;
+      while (anc && anc !== v.bodyPivot) {
+        if (anc.userData?.noDeform) return;
+        anc = anc.parent;
+      }
       const geo = obj.geometry;
       if (!(geo instanceof THREE.BufferGeometry)) return;
       const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
@@ -3573,6 +3885,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.cash -= cost;
     this.playerCar.engineLevel = nextLv;
     this.audio.playPickup('repair');
+    this.triggerGarageDynoRev();
     this.showBanner(`SILNIK -> Lv.${nextLv}: ${ENGINE_STAGE_NAMES[nextLv]}!`, '#5ee68a', 2.2);
   }
 
@@ -3588,6 +3901,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerCar.turboLevel = nextLv;
     this.nitro = 100;
     this.audio.playPickup('repair');
+    this.triggerGarageDynoRev();
     this.showBanner(`TURBO -> Lv.${nextLv}: ${TURBO_STAGE_NAMES[nextLv]}!`, '#3ec6ff', 2.2);
   }
 
@@ -3603,18 +3917,25 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerCar.nitroLevel = nextLv;
     this.nitro = 100;
     this.audio.playPickup('repair');
+    this.triggerGarageDynoRev();
     this.showBanner(`NITRO BOOSTER -> Lv.${nextLv}: ${NITRO_STAGE_NAMES[nextLv]}!`, '#ff5ec4', 2.2);
   }
 
   private getCarGarageStats(car: VehicleEntity | null): HudSnapshot['garageStats'] {
-    if (!car) return { speed: 0, accel: 0, grip: 0, nitro: 0 };
+    if (!car) return { speed: 0, accel: 0, grip: 0, nitro: 0, horsepower: 0, zeroToHundred: 0, topSpeedKmh: 0 };
     const engMult = 1 + car.engineLevel * 0.16 + car.turboLevel * 0.04;
     const spoilerBonus = SPOILER_STYLES.find((s) => s.id === car.spoilerStyle)?.gripBonus ?? 0;
-    const speed = Math.round(THREE.MathUtils.clamp(((car.config.maxSpeed * engMult) / 72) * 100, 18, 100));
-    const accel = Math.round(THREE.MathUtils.clamp(((car.config.accel * engMult) / 55) * 100, 16, 100));
+    const topMs = car.config.maxSpeed * engMult;
+    const accVal = car.config.accel * engMult;
+    const speed = Math.round(THREE.MathUtils.clamp((topMs / 72) * 100, 18, 100));
+    const accel = Math.round(THREE.MathUtils.clamp((accVal / 55) * 100, 16, 100));
     const grip = Math.round(THREE.MathUtils.clamp(((car.config.grip * (1 + spoilerBonus)) / 12.5) * 100, 20, 100));
     const nitro = Math.round(THREE.MathUtils.clamp(22 + car.turboLevel * 12 + (car.nitroLevel ?? 0) * 14, 22, 100));
-    return { speed, accel, grip, nitro };
+    const baseHp = car.config.kind === 'sports' ? 480 : car.config.kind === 'muscle' ? 420 : car.config.kind === 'motorcycle' ? 210 : car.config.kind === 'bus' ? 360 : 280;
+    const horsepower = Math.round(baseHp * (1 + car.engineLevel * 0.22 + car.turboLevel * 0.15 + (car.nitroLevel ?? 0) * 0.08));
+    const zeroToHundred = Number(THREE.MathUtils.clamp(27.8 / Math.max(8, accVal * 0.28), 1.9, 9.8).toFixed(1));
+    const topSpeedKmh = Math.round(topMs * 3.6);
+    return { speed, accel, grip, nitro, horsepower, zeroToHundred, topSpeedKmh };
   }
 
   private repairCurrentCar() {
@@ -3659,6 +3980,7 @@ export class GTAOpenWorldGame extends xb.Script {
     car.turboLevel = saved.turboLevel;
     car.nitroLevel = saved.nitroLevel ?? 0;
     car.neonMode = saved.neonMode ?? 'steady';
+    applyVehicleUnderglowLayout(car, saved.neonLayout ?? 'full');
     car.nitroFlameColor = saved.nitroFlameColor ?? 0x38d8ff;
     this.playerCar = car;
     this.lastDrivenCar = car;
@@ -5264,10 +5586,42 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.cameraMode === 'fps') {
       this.showBanner('WIDOK 1. OSOBY (FPS) — CELOWANIE I STRZAŁ Z RĘKI', '#26e6ff', 2.4);
     } else if (this.cameraMode === 'cinematic') {
-      this.showBanner('KAMERA KINOWA: ORBITY • SLOW-MO SKOKI • AKCJA', '#ffd23f', 2.6);
+      this.cinemaFlybyValid = false;
+      this.showBanner('KAMERA KINOWA: POŚCIGI • SLOW-MO SKOKI • UJĘCIA AKCJI [F8]', '#ffd23f', 2.6);
     } else if (this.cameraMode === 'cockpit') {
       this.showBanner('KAMERA KOKPIT: ZEGARY • KIEROWNICA • LUSTERKO WSTECZNE', '#26e6ff', 2.4);
     }
+  }
+
+  private toggleCinematicCamera() {
+    if (this.cameraMode === 'cinematic') {
+      this.cameraMode = this.prevCameraBeforeCinematic === 'cinematic' ? 'chase' : this.prevCameraBeforeCinematic;
+      this.cinemaFlybyValid = false;
+      this.showBanner('KAMERA KINOWA: WYŁĄCZONA', '#94a3b8', 1.4);
+    } else {
+      this.prevCameraBeforeCinematic = this.cameraMode;
+      this.cameraMode = 'cinematic';
+      this.cinemaShotTimer = 0;
+      this.cinemaShotIdx = 0;
+      this.cinemaFlybyValid = false;
+      const ridingTwoWheeler = !!this.playerCar && isTwoWheelerKind(this.playerCar.config.kind);
+      this.playerFoot.group.visible =
+        (!this.playerCar && !this.playerHeli) ||
+        (!!this.playerCar && (ridingTwoWheeler || true));
+      if (this.fpWeaponRig) this.fpWeaponRig.visible = false;
+      this.showBanner('KAMERA KINOWA AKCJI [F6] • [F8] ZMIANA UJĘCIA • [I] POWTÓRKA', '#ffd23f', 2.8);
+    }
+  }
+
+  private nextCinematicAngle() {
+    if (this.cameraMode !== 'cinematic') {
+      this.toggleCinematicCamera();
+      return;
+    }
+    this.cinemaShotTimer = 0;
+    this.cinemaShotIdx = (this.cinemaShotIdx + 1) % 6;
+    this.cinemaFlybyValid = false;
+    this.audio.playPickup('cash');
   }
 
   private bailOutOfHeli() {
@@ -5315,6 +5669,42 @@ export class GTAOpenWorldGame extends xb.Script {
 
   private handleEnterExitVehicle() {
     if (this.mode !== 'playing') return;
+
+    // Instant [E] actions for synchronized multiplayer Bank Heist (unjam drill, pop LZ flare, board extraction chopper)
+    const mpHeist = this.mp?.getHeist();
+    if (mpHeist && mpHeist.phase !== 'lobby' && mpHeist.phase !== 'completed') {
+      const selfId = this.mp.getSelfId();
+      const me = mpHeist.members.find((m) => m.id === selfId);
+      if (me) {
+        const pPos = this.getPlayerPos();
+        if (mpHeist.phase === 'drill_vault' && mpHeist.drillJammed) {
+          if (Math.hypot(pPos.x - mpHeist.targetPos.x, pPos.z - mpHeist.targetPos.z) < 15.0) {
+            this.mp.sendHeistAction(mpHeist.heistId, 'unjam_drill');
+            this.mpUnjamHoldTimer = 0;
+            this.spawnSparks(mpHeist.targetPos.x, 1.35, mpHeist.targetPos.z, 10);
+            this.audio.playWheelTick();
+            this.showBanner('🔧 WIERTŁO SKARBCA ODBLOKOWANE — WIERĆ DALEJ!', '#fbbf24', 2.2);
+            return;
+          }
+        }
+        const hx = mpHeist.heliExtraction;
+        if ((mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') && hx && hx.active && hx.status !== 'departed') {
+          const distLz = Math.hypot(pPos.x - hx.x, pPos.z - hx.z);
+          if (hx.status === 'inbound' && !hx.flareLit && distLz < hx.radius + 8) {
+            this.mp.sendHeistAction(mpHeist.heistId, 'pop_flare');
+            this.spawnSparks(hx.x, 0.7, hx.z, 12);
+            this.audio.playCheckpointPass(false);
+            return;
+          }
+          if (hx.status === 'hovering' && !me.escaped && distLz < hx.radius + 4) {
+            this.mp.sendHeistAction(mpHeist.heistId, 'board_heli');
+            this.mpHeliBoardTimer = 0;
+            this.audio.playCarDoor();
+            return;
+          }
+        }
+      }
+    }
 
     if (this.playerHeli) {
       const h = this.playerHeli;
@@ -5367,6 +5757,11 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       car.isPlayer = false;
       car.isParked = true;
+      car.vx = 0;
+      car.vz = 0;
+      car.speed = 0;
+      this.keys['w'] = false;
+      this.keys['arrowup'] = false;
       this.lastDrivenCar = car;
       this.playerCar = null;
       this.driveByHoldTimer = 0;
@@ -5634,6 +6029,11 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     car.isPlayer = true;
     car.isParked = false;
+    car.waitingAtSignal = false;
+    car.turnSignal = 0;
+    car.plannedTurn = 0;
+    if (car.turnSignalLeftMat) car.turnSignalLeftMat.emissiveIntensity = 0.12;
+    if (car.turnSignalRightMat) car.turnSignalRightMat.emissiveIntensity = 0.12;
     this.playerCar = car;
     this.lastDrivenCar = car;
     this.camTrackYaw = car.yaw;
@@ -5794,7 +6194,7 @@ export class GTAOpenWorldGame extends xb.Script {
         } else if (prev < 4 && next === 4) {
           this.showBanner(`★★★★ ${this.wantedLevel} — ${reason} • CIĘŻKIE BLOKADY SWAT I STRZELEC ŚMIGŁOWCA!`, '#ff4848', 3.4);
         } else if (prev < 5 && next >= 5) {
-          this.showBanner(`★★★★★ 5 — ${reason} • PEŁNA OBŁAWA • 2 ŚMIGŁOWCE I 8 RADIOWOZÓW!`, '#ff2b2b', 3.6);
+          this.showBanner(`★★★★★ 5 — ${reason} • PEŁNA OBŁAWA • 10 RADIOWOZÓW SWAT & 2 ŚMIGŁOWCE!`, '#ff2b2b', 3.6);
         } else {
           this.showBanner(`★ ${this.wantedLevel} — ${reason}`, '#ff5c5c', 3.0);
         }
@@ -5809,7 +6209,10 @@ export class GTAOpenWorldGame extends xb.Script {
     this.lastSpottedZ = pPos.z;
     this.hasLastSpotted = true;
     this.spawnPoliceIfNeeded();
-    if (bumped && this.wantedLevel >= 4) {
+    if (bumped && this.wantedLevel >= 3) {
+      this.spawnPoliceIfNeeded();
+    }
+    if (bumped && this.wantedLevel >= 5) {
       this.spawnPoliceIfNeeded();
     }
     this.scanner.connect(this.audio.getContext(), this.audio.getMasterGain(), this.audio.getNoiseBuffer());
@@ -6024,12 +6427,8 @@ export class GTAOpenWorldGame extends xb.Script {
   private spawnPoliceIfNeeded() {
     const cops = this.vehicles.filter((v) => v.isPolice && !v.isPlayer);
     const activeCops = cops.length;
-    const desired =
-      this.wantedLevel === 0
-        ? 2
-        : this.wantedLevel >= 5
-          ? 8
-          : Math.min(7, 3 + this.wantedLevel);
+    const desiredByStar = [2, 3, 5, 6, 8, 10];
+    const desired = desiredByStar[Math.min(5, Math.max(0, this.wantedLevel))];
     const pPos = this.getPlayerPos();
     if (activeCops >= desired) {
       // If wanted > 0 and all existing cruisers are far away, redeploy the farthest one closer to start the chase right away
@@ -6045,19 +6444,22 @@ export class GTAOpenWorldGame extends xb.Script {
             farthestCop = c;
           }
         }
-        if (nearestDist > 92) {
+        const redeployThresh = this.wantedLevel >= 4 ? 76 : 92;
+        if (nearestDist > redeployThresh) {
           const nearbyRoads = ROAD_CENTERS.filter(
             (rc) => Math.abs(rc - pPos.x) < 120 || Math.abs(rc - pPos.z) < 120,
           );
           const road = (nearbyRoads.length > 0 ? nearbyRoads : ROAD_CENTERS)[0];
           const sx = road + 3.4;
-          const sz = THREE.MathUtils.clamp(pPos.z + (Math.random() > 0.5 ? 64 : -64), -1110, 1110);
-          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 46) {
-            farthestCop.pos.set(sx, 0, sz);
-            farthestCop.yaw = Math.atan2(pPos.x - sx, pPos.z - sz);
-            farthestCop.speed = 18;
-            farthestCop.vx = Math.sin(farthestCop.yaw) * 18;
-            farthestCop.vz = Math.cos(farthestCop.yaw) * 18;
+          const sz = THREE.MathUtils.clamp(pPos.z + (Math.random() > 0.5 ? 62 : -62), -1110, 1110);
+          if (Math.hypot(sx - pPos.x, sz - pPos.z) > 44) {
+            const safeYaw = Math.atan2(pPos.x - sx, pPos.z - sz);
+            const col = this.resolveVehicleBuildingCollision(sx, sz, safeYaw, farthestCop.config.width * 0.5, farthestCop.config.length * 0.5);
+            farthestCop.pos.set(col.x, 0, col.z);
+            farthestCop.yaw = safeYaw;
+            farthestCop.speed = 20 + this.wantedLevel * 2;
+            farthestCop.vx = Math.sin(safeYaw) * farthestCop.speed;
+            farthestCop.vz = Math.cos(safeYaw) * farthestCop.speed;
             farthestCop.policeTactic = 'intercept';
           }
         }
@@ -6073,16 +6475,24 @@ export class GTAOpenWorldGame extends xb.Script {
       (rc) => Math.abs(rc - pPos.x) < 165 || Math.abs(rc - pPos.z) < 165,
     );
     const roadPool = nearbyRoads.length > 0 ? nearbyRoads : ROAD_CENTERS;
-    const spawnSwat = this.wantedLevel >= 4 && activeCops % 2 === 1;
+    const spawnSwat = this.wantedLevel >= 4 && (this.wantedLevel >= 5 ? activeCops % 2 === 0 : activeCops % 2 === 1);
     const setupUnit = (v: VehicleEntity, axis: 'x' | 'z', laneOff: number, road: number) => {
       v.isPolice = true;
       v.laneAxis = axis;
       v.laneCoord = road + laneOff;
       v.policeTactic = this.wantedLevel === 0 ? 'patrol' : 'intercept';
+      const safe = this.resolveVehicleBuildingCollision(v.pos.x, v.pos.z, v.yaw, v.config.width * 0.5, v.config.length * 0.5);
+      v.pos.x = safe.x;
+      v.pos.z = safe.z;
+      if (this.wantedLevel > 0) {
+        v.speed = 16 + this.wantedLevel * 2;
+        v.vx = Math.sin(v.yaw) * v.speed;
+        v.vz = Math.cos(v.yaw) * v.speed;
+      }
       if (spawnSwat) {
         v.isSwat = true;
-        v.maxHealth = 175;
-        v.health = 175;
+        v.maxHealth = 185;
+        v.health = 185;
       }
     };
     let fallbackSpot: { x: number; z: number; axis: 'x' | 'z'; road: number; laneOff: number } | null = null;
@@ -6215,6 +6625,8 @@ export class GTAOpenWorldGame extends xb.Script {
     this.syncWeaponMeshes();
     this.reloading = false;
     this.reloadTimer = 0;
+    this.mouseAimHeld = false;
+    this.padAimHeld = false;
     this.aimHeld = false;
     this.lockOnManual = false;
     this.hasLockedTarget = false;
@@ -6659,7 +7071,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.isSoftwareGl || lowCores || lowMem) {
       return 'eco';
     }
-    return 'high';
+    return 'balanced';
   }
 
   private applyPerfMode(mode: 'eco' | 'balanced' | 'high', notify = false) {
@@ -6675,8 +7087,8 @@ export class GTAOpenWorldGame extends xb.Script {
     const camera = xb.core?.camera;
 
     if (mode === 'eco') {
-      this.vehCullDist = 145;
-      this.pedCullDist = 115;
+      this.vehCullDist = 140;
+      this.pedCullDist = 110;
       this.perfTierLevel = 2;
       if (renderer && renderer instanceof THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = false;
@@ -6685,7 +7097,7 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (this.sunLight) this.sunLight.castShadow = false;
       if (camera) {
-        camera.far = 1600;
+        camera.far = 1650;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
@@ -6693,43 +7105,55 @@ export class GTAOpenWorldGame extends xb.Script {
       this.postPass?.setPerfTier(0.35);
       if (notify) this.showBanner('TRYB ECO (MAKS. WYDAJNOŚĆ)', '#86efac', 2.0);
     } else if (mode === 'balanced') {
-      this.vehCullDist = 180;
-      this.pedCullDist = 150;
+      this.vehCullDist = 175;
+      this.pedCullDist = 140;
       this.perfTierLevel = 1;
       if (renderer && renderer instanceof THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = !this.isSoftwareGl;
-        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.autoUpdate = !this.isSoftwareGl;
         renderer.shadowMap.needsUpdate = !this.isSoftwareGl;
-        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.25));
+        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.35));
       }
       if (this.sunLight) {
         this.sunLight.castShadow = !this.isSoftwareGl;
-        if (this.sunLight.shadow.mapSize.x !== 1024) {
+        const sb = 32;
+        this.sunLight.shadow.camera.left = -sb;
+        this.sunLight.shadow.camera.right = sb;
+        this.sunLight.shadow.camera.top = sb;
+        this.sunLight.shadow.camera.bottom = -sb;
+        this.sunLight.shadow.camera.updateProjectionMatrix();
+        if (this.sunLight.shadow.mapSize.x !== 1536) {
           this.sunLight.shadow.map?.dispose();
           this.sunLight.shadow.map = null;
-          this.sunLight.shadow.mapSize.set(1024, 1024);
+          this.sunLight.shadow.mapSize.set(1536, 1536);
         }
       }
       if (camera) {
-        camera.far = 3600;
+        camera.far = 3200;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
       this.postPass?.setLowQuality(this.isSoftwareGl);
-      this.postPass?.setPerfTier(0.72);
+      this.postPass?.setPerfTier(0.84);
       if (notify) this.showBanner('TRYB ZBALANSOWANY', '#7dd3fc', 2.0);
     } else {
       this.vehCullDist = 215;
-      this.pedCullDist = 190;
+      this.pedCullDist = 185;
       this.perfTierLevel = 0;
       if (renderer && renderer instanceof THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = !this.isSoftwareGl;
         renderer.shadowMap.autoUpdate = !this.isSoftwareGl;
         renderer.shadowMap.needsUpdate = !this.isSoftwareGl;
-        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.5));
+        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.65));
       }
       if (this.sunLight) {
         this.sunLight.castShadow = !this.isSoftwareGl;
+        const sb = 38;
+        this.sunLight.shadow.camera.left = -sb;
+        this.sunLight.shadow.camera.right = sb;
+        this.sunLight.shadow.camera.top = sb;
+        this.sunLight.shadow.camera.bottom = -sb;
+        this.sunLight.shadow.camera.updateProjectionMatrix();
         const targetSize = this.isSoftwareGl ? 1024 : 2048;
         if (this.sunLight.shadow.mapSize.x !== targetSize) {
           this.sunLight.shadow.map?.dispose();
@@ -6738,7 +7162,7 @@ export class GTAOpenWorldGame extends xb.Script {
         }
       }
       if (camera) {
-        camera.far = 6800;
+        camera.far = 4500;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
@@ -6759,7 +7183,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.lastPerfTickMs > 0) {
       const frameMs = nowMs - this.lastPerfTickMs;
       if (frameMs > 1 && frameMs < 120) {
-        this.emaFrameMs = this.emaFrameMs * 0.92 + frameMs * 0.08;
+        this.emaFrameMs = this.emaFrameMs * 0.90 + frameMs * 0.10;
       }
     }
     this.lastPerfTickMs = nowMs;
@@ -6772,26 +7196,237 @@ export class GTAOpenWorldGame extends xb.Script {
       return;
     }
 
-    // Downgrade smoothly on sustained slow frames without oscillating pixelRatio during gameplay
+    // Downgrade smoothly only on sustained slow frames (>30ms EMA) to preserve crisp shadows & SSAO
     let nextTier = this.perfTierLevel;
-    if (this.emaFrameMs > 28 && this.perfTierLevel < 2) {
+    if (this.emaFrameMs > 30 && this.perfTierLevel < 2) {
       nextTier = (this.perfTierLevel + 1) as 0 | 1 | 2;
-    } else if (this.emaFrameMs < 14 && this.perfTierLevel > 0) {
+    } else if (this.emaFrameMs < 15 && this.perfTierLevel > 0) {
       nextTier = (this.perfTierLevel - 1) as 0 | 1 | 2;
     }
     if (nextTier === this.perfTierLevel) return;
 
     this.perfTierLevel = nextTier;
-    this.perfCooldownSec = 6.0;
-    const perfScalar = nextTier === 0 ? 1.0 : nextTier === 1 ? 0.72 : 0.48;
+    this.perfCooldownSec = 3.2;
+    const perfScalar = nextTier === 0 ? 0.96 : nextTier === 1 ? 0.78 : 0.45;
     this.postPass?.setPerfTier(perfScalar);
+    this.postPass?.setLowQuality(nextTier >= 2);
+    this.vehCullDist = nextTier === 0 ? 195 : nextTier === 1 ? 175 : 145;
+    this.pedCullDist = nextTier === 0 ? 160 : nextTier === 1 ? 140 : 112;
 
-    // Only lower pixelRatio once when struggling — never thrash it back up mid-session
     const renderer = xb.core?.renderer;
-    if (renderer && renderer instanceof THREE.WebGLRenderer && !this.isInXRHeadset && nextTier > 0) {
-      const targetCap = nextTier === 1 ? 1.15 : 0.9;
-      if (renderer.getPixelRatio() > targetCap + 0.04) {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, targetCap));
+    if (renderer && renderer instanceof THREE.WebGLRenderer) {
+      if (nextTier >= 2) {
+        renderer.shadowMap.enabled = false;
+        if (this.sunLight) this.sunLight.castShadow = false;
+      } else {
+        renderer.shadowMap.enabled = !this.isSoftwareGl;
+        if (this.sunLight) this.sunLight.castShadow = !this.isSoftwareGl;
+      }
+      if (!this.isInXRHeadset && nextTier > 0) {
+        const targetCap = nextTier === 1 ? 1.25 : 0.95;
+        if (renderer.getPixelRatio() > targetCap + 0.04) {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, targetCap));
+        }
+      }
+    }
+  }
+
+  private processGamepadInput(unscaledDt: number) {
+    const pad = this.gamepad.poll();
+    this.padState = pad;
+    if (pad.justConnected) {
+      this.audio.unlock();
+      this.showBanner(`🎮 PAD PODŁĄCZONY: ${pad.name.toUpperCase()}`, '#5ee68a', 2.8);
+    } else if (pad.justDisconnected) {
+      this.padAimHeld = false;
+      this.aimHeld = this.mouseAimHeld;
+      this.showBanner('🎮 PAD ODŁĄCZONY', '#94a3b8', 2.0);
+    }
+    if (!pad.connected) {
+      this.padAimHeld = false;
+      this.aimHeld = this.mouseAimHeld;
+      return;
+    }
+
+    if (pad.anyInputActive) {
+      this.audio.unlock();
+    }
+
+    // Right Stick 360° camera look (or character preview orbit on select screen)
+    if (Math.abs(pad.lookX) > 0 || Math.abs(pad.lookY) > 0) {
+      const lookGain = unscaledDt * 880;
+      this.applyCameraLookDelta(pad.lookX * lookGain, pad.lookY * lookGain);
+    }
+
+    if (this.mode === 'select') {
+      if (pad.aJustPressed || pad.startJustPressed) {
+        this.spawnIntoCity();
+      }
+      return;
+    }
+
+    if (this.mode !== 'playing') return;
+
+    // LB: tap = quick cycle weapon, hold > 220ms = weapon wheel
+    if (pad.lbJustPressed) {
+      this.padLbPressedAt = performance.now();
+      this.padWeaponWheelOpened = false;
+    }
+    if (pad.lbDown && !this.padWeaponWheelOpened && performance.now() - this.padLbPressedAt >= 220) {
+      this.padWeaponWheelOpened = true;
+      this.hud?.openWeaponWheel();
+    }
+    if (pad.lbJustReleased) {
+      if (this.padWeaponWheelOpened || this.hud?.isWeaponWheelOpen()) {
+        this.hud?.closeWeaponWheel(true);
+      } else {
+        this.quickCycleWeapon(1);
+      }
+      this.padWeaponWheelOpened = false;
+    }
+
+    if (this.hud?.isWeaponWheelOpen()) {
+      if (pad.dpadRightJustPressed) this.hud.cycleWeaponWheel(1);
+      if (pad.dpadLeftJustPressed) this.hud.cycleWeaponWheel(-1);
+      if (pad.aJustPressed) this.hud.closeWeaponWheel(true);
+      if (pad.bJustPressed) this.hud.closeWeaponWheel(false);
+      return;
+    }
+
+    // LT Aim / Lock-on while on foot
+    const onFootNow = !this.playerCar && !this.playerHeli && !this.transit?.getActiveVehicle();
+    const wantPadAim = onFootNow && pad.lt > 0.25;
+    if (wantPadAim && !this.padAimHeld && this.hasLockedTarget) {
+      this.audio.playTargetLock(true);
+    }
+    this.padAimHeld = wantPadAim;
+    this.aimHeld = this.mouseAimHeld || this.padAimHeld;
+
+    // Y (Triangle): Enter/Exit/Steal vehicle or bail out of helicopter
+    if (pad.yJustPressed) {
+      if (this.playerHeli) this.bailOutOfHeli();
+      else this.handleEnterExitVehicle();
+    }
+
+    // A (Cross): Deploy parachute / Bank heist PIN crack
+    if (pad.aJustPressed) {
+      if (this.bankHeist.getHudState().phase === 'crack') {
+        this.bankHeist.tryCrackVaultPin(this.heistCallbacks);
+      } else if (this.skydiving && !this.parachuteOpen && this.hasParachute) {
+        this.deployParachute();
+      }
+    }
+
+    // B (Circle): Close open drawers, or Reload / cool drill on foot
+    if (pad.bJustPressed) {
+      if (this.hud?.isAmmuNationOpen()) this.hud.toggleAmmuNation(false);
+      else if (this.hud?.isRadioWheelOpen()) this.hud.toggleRadioWheel(false);
+      else if (this.hud?.isPhoneDrawerOpen()) this.hud.togglePhoneDrawer(false);
+      else if (onFootNow) {
+        if (this.bankHeist.getHudState().phase === 'drill') {
+          this.bankHeist.coolOrUnjamDrill(this.heistCallbacks);
+        } else {
+          this.startReload();
+        }
+      }
+    }
+
+    // X (Square): Reload on foot, Heli spotlight, or quick swap weapon in vehicle
+    if (pad.xJustPressed) {
+      if (this.playerHeli) {
+        this.toggleHeliSpotlight();
+      } else if (this.playerCar) {
+        this.quickSwapWeapon();
+      } else if (this.bankHeist.getHudState().phase === 'drill') {
+        this.bankHeist.coolOrUnjamDrill(this.heistCallbacks);
+      } else {
+        this.startReload();
+      }
+    }
+
+    // RT: Single shot / melee press on foot
+    if (pad.rtJustPressed && onFootNow) {
+      this.tryFireWeapon();
+    }
+
+    // RB: Drive-by shot in car, or toggle manual lock-on on foot
+    if (pad.rbJustPressed) {
+      if (this.playerCar) {
+        if (!WEAPON_PRESETS[this.currentWeapon].driveBy) {
+          this.equipWeapon(this.lastDriveByWeapon);
+        }
+        this.tryFireWeapon();
+      } else if (onFootNow) {
+        this.lockOnManual = !this.lockOnManual;
+        this.audio.playTargetLock(this.lockOnManual);
+        this.showBanner(
+          this.lockOnManual ? 'NAMIERZANIE CELU: WŁ.' : 'NAMIERZANIE CELU: WYŁ.',
+          this.lockOnManual ? '#ff5ec4' : '#94a3b8',
+          1.4,
+        );
+      }
+    }
+
+    // L3 (Left Stick click): Horn / Tram bell when driving
+    if (pad.l3JustPressed && (this.playerCar || this.transit?.getActiveVehicle())) {
+      const activeTr = this.transit?.getActiveVehicle();
+      if (activeTr?.kind === 'tram') this.audio.playTramBell(true, 1.0);
+      else this.audio.playHorn();
+      const hornPos = activeTr?.pos ?? this.playerCar!.pos;
+      const hornYaw = activeTr?.yaw ?? this.playerCar!.yaw;
+      this.scareNearbyPedestrians(hornPos, 24);
+      this.traffic?.onPlayerHorn(hornPos, hornYaw, this.vehicles);
+    }
+
+    // R3 (Right Stick click): Reset camera behind player
+    if (pad.r3JustPressed) {
+      this.camOrbitYaw = 0;
+      this.camOrbitPitch = 0.24;
+      this.freeCamHoldTimer = 0;
+    }
+
+    // Back / View: Cycle camera modes
+    if (pad.backJustPressed) {
+      this.cycleCamera();
+    }
+
+    // Start / Menu: Close open drawer or open Character customization menu
+    if (pad.startJustPressed) {
+      if (this.hud?.isAmmuNationOpen()) this.hud.toggleAmmuNation(false);
+      else if (this.hud?.isRadioWheelOpen()) this.hud.toggleRadioWheel(false);
+      else if (this.hud?.isPhoneDrawerOpen()) this.hud.togglePhoneDrawer(false);
+      else this.openCharacterMenu();
+    }
+
+    // D-Pad: Left/Right = Radio station (in vehicle) or Weapon cycle (on foot), Down = Map, Up = Context/Phone
+    if (pad.dpadRightJustPressed) {
+      if (this.playerCar || this.playerHeli || this.transit?.getActiveVehicle()) this.switchRadio('next');
+      else this.quickCycleWeapon(1);
+    }
+    if (pad.dpadLeftJustPressed) {
+      if (this.playerCar || this.playerHeli || this.transit?.getActiveVehicle()) this.switchRadio('prev');
+      else this.quickCycleWeapon(-1);
+    }
+    if (pad.dpadDownJustPressed) {
+      this.hud?.toggleMapExpanded();
+    }
+    if (pad.dpadUpJustPressed) {
+      if (this.incomingCall) {
+        this.answerIncomingCall();
+      } else {
+        const pPos = this.getPlayerPos();
+        const offer = this.missions.getNearestOffer(pPos.x, pPos.z, this.playerCar ? 9.5 : 6.2);
+        if (offer) {
+          this.acceptContract(offer.id);
+        } else if (
+          this.playerCar &&
+          (this.playerCar.config.kind === 'taxi' || this.playerCar.config.kind === 'ambulance') &&
+          !this.missions.hasActiveMission()
+        ) {
+          this.startVehicleSideMission(this.playerCar.config.kind);
+        } else {
+          this.hud?.togglePhoneDrawer();
+        }
       }
     }
   }
@@ -6805,14 +7440,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const rawDt = xb.getDeltaTime();
     const unscaledDt = Math.min(0.05, Math.max(0.001, rawDt > 0 ? rawDt : 0.016));
     this.updatePerformanceGovernor(performance.now(), unscaledDt);
-    if (
-      this.perfMode === 'balanced' &&
-      !this.isSoftwareGl &&
-      (++this.shadowFrameCounter & 3) === 0 &&
-      xb.core?.renderer instanceof THREE.WebGLRenderer
-    ) {
-      xb.core.renderer.shadowMap.needsUpdate = true;
-    }
+    this.processGamepadInput(unscaledDt);
 
     // When Replay Playback or Freeze-Frame Drone is active, freeze gameplay physics cleanly and drive director camera
     if (this.replay?.isWorldFrozen()) {
@@ -6830,6 +7458,18 @@ export class GTAOpenWorldGame extends xb.Script {
       this.stuntLandedTimer = Math.max(0, this.stuntLandedTimer - unscaledDt);
       if (this.stuntLandedTimer === 0) this.stuntLandedPopup = null;
     }
+    if (this.actionReplayPromptTimer > 0) {
+      this.actionReplayPromptTimer = Math.max(0, this.actionReplayPromptTimer - unscaledDt);
+      if (this.actionReplayPromptTimer === 0) this.actionReplayPromptText = '';
+    }
+    if (this.dynoRevTimer > 0) {
+      this.dynoRevTimer = Math.max(0, this.dynoRevTimer - unscaledDt);
+      if (this.playerCar && Math.abs(this.playerCar.speed) < 2) {
+        const revWave = Math.sin(this.dynoRevTimer * 28) * 0.008 * this.dynoRevTimer;
+        this.playerCar.roll = revWave;
+        this.playerCar.pitch = THREE.MathUtils.damp(this.playerCar.pitch, -0.025 * this.dynoRevTimer, 8, unscaledDt);
+      }
+    }
     this.ammuNation?.update(unscaledDt);
 
     // Smooth bullet-time slow-motion on stunt jumps / high air OR cinematic kill cams!
@@ -6837,16 +7477,38 @@ export class GTAOpenWorldGame extends xb.Script {
       this.mode === 'playing' &&
       !!this.playerCar &&
       this.playerCar.airborne &&
-      (!!this.playerCar.activeRampId || this.playerCar.jumpPeakY > 1.85);
+      (!!this.playerCar.activeRampId || this.playerCar.jumpPeakY > 1.75);
     const wheelSlowMo = this.mode === 'playing' && !!this.hud?.isWeaponWheelOpen();
     const wantSlowMo =
       wheelSlowMo ||
       this.killCamTimer > 0 ||
-      (isStuntAir && (this.cameraMode === 'cinematic' || this.playerCar!.jumpAirTime > 0.12));
+      (isStuntAir && (this.cameraMode === 'cinematic' || this.playerCar!.jumpAirTime > 0.1));
     this.slowMoActive = wantSlowMo;
-    const targetScale = wheelSlowMo ? 0.18 : this.killCamTimer > 0 ? 0.22 : wantSlowMo ? 0.36 : 1.0;
+    const isRampApex = isStuntAir && !!this.playerCar?.activeRampId && Math.abs(this.playerCar.vy) < 6.5;
+    const targetScale = wheelSlowMo
+      ? 0.18
+      : this.killCamTimer > 0
+        ? 0.22
+        : isRampApex
+          ? 0.28
+          : wantSlowMo
+            ? 0.36
+            : 1.0;
     this.timeScale = THREE.MathUtils.damp(this.timeScale, targetScale, wantSlowMo ? 12.0 : 5.5, unscaledDt);
     const dt = unscaledDt * this.timeScale;
+
+    // Trigger instant Action Replay badge during thrilling high-speed police chases
+    if (
+      this.mode === 'playing' &&
+      this.playerCar &&
+      this.wantedLevel >= 1 &&
+      Math.abs(this.playerCar.speed) > 28 &&
+      this.actionReplayPromptTimer <= 0.2 &&
+      this.replay?.hasFrames()
+    ) {
+      this.actionReplayPromptTimer = 4.5;
+      this.actionReplayPromptText = `POŚCIG ${Math.round(Math.abs(this.playerCar.speed) * 3.6)} KM/H • POWTÓRKA AKCJI [I]`;
+    }
 
     if (this.shootoutTimer > 0) this.shootoutTimer = Math.max(0, this.shootoutTimer - unscaledDt);
     if (this.mode === 'playing' && this.wantedLevel >= 2 && this.currentWeapon !== 'unarmed' && !this.playerCar) {
@@ -6882,16 +7544,20 @@ export class GTAOpenWorldGame extends xb.Script {
     this.env.update(dt, followPos);
     const envState = this.env.getState();
     if (this.volumetrics) {
-      const camPosNow = xb.core?.camera ? xb.core.camera.position : followPos;
-      this.volumetrics.update(
-        nowSec,
-        this.city.skyUniforms.sunDir.value,
-        camPosNow,
-        followPos,
-        envState.nightFactor,
-        envState.rainIntensity,
-        envState.fogIntensity,
-      );
+      if (this.perfTierLevel >= 2) {
+        this.volumetrics.group.visible = false;
+      } else {
+        const camPosNow = xb.core?.camera ? xb.core.camera.position : followPos;
+        this.volumetrics.update(
+          nowSec,
+          this.city.skyUniforms.sunDir.value,
+          camPosNow,
+          followPos,
+          envState.nightFactor,
+          envState.rainIntensity,
+          envState.fogIntensity,
+        );
+      }
     }
     if (this.envMaps && xb.core?.scene) {
       const nextBracket: 'day' | 'sunset' | 'night' =
@@ -6927,6 +7593,12 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.bannerTimer <= 0) this.bannerText = '';
     }
     if (this.crimeCooldown > 0) this.crimeCooldown -= dt;
+    if (this.missionRewardPopup) {
+      this.missionRewardPopup.timeLeft -= dt;
+      if (this.missionRewardPopup.timeLeft <= 0) {
+        this.missionRewardPopup = null;
+      }
+    }
 
     // Dynamic incoming criminal heist / getaway phone calls & street contact alerts
     if (this.incomingCall) {
@@ -6958,29 +7630,38 @@ export class GTAOpenWorldGame extends xb.Script {
     let driftAudioAmount = 0;
     let nitroActive = false;
 
-    // Live synchronized 16s N-S / E-W intersection traffic lights
-    this.trafficCycleTimer = (this.trafficCycleTimer + dt) % 16.0;
-    const nsSignal: 'green' | 'amber' | 'red' =
-      this.trafficCycleTimer < 6.5 ? 'green' : this.trafficCycleTimer < 8.0 ? 'amber' : 'red';
-    const ewSignal: 'green' | 'amber' | 'red' =
-      this.trafficCycleTimer >= 8.0 && this.trafficCycleTimer < 14.5
-        ? 'green'
-        : this.trafficCycleTimer >= 14.5
-          ? 'amber'
-          : 'red';
+    // Live synchronized 18.8s N-S / E-W intersection traffic lights with 1.0s all-red clearance phases
+    this.trafficCycleTimer = (this.trafficCycleTimer + dt) % 18.8;
+    const sigState = computeTrafficCycle(this.trafficCycleTimer);
+    const nsSignal = sigState.ns;
+    const ewSignal = sigState.ew;
     if (this.city?.trafficSignals) {
       const { ns, ew } = this.city.trafficSignals;
-      ns.grnMat.emissiveIntensity = nsSignal === 'green' ? 3.5 : 0.14;
-      ns.ambMat.emissiveIntensity = nsSignal === 'amber' ? 3.5 : 0.14;
-      ns.redMat.emissiveIntensity = nsSignal === 'red' ? 3.5 : 0.14;
-      ew.grnMat.emissiveIntensity = ewSignal === 'green' ? 3.5 : 0.14;
-      ew.ambMat.emissiveIntensity = ewSignal === 'amber' ? 3.5 : 0.14;
-      ew.redMat.emissiveIntensity = ewSignal === 'red' ? 3.5 : 0.14;
+      ns.grnMat.emissiveIntensity = nsSignal === 'green' ? 5.5 : 0.12;
+      ns.ambMat.emissiveIntensity = nsSignal === 'amber' ? 5.5 : 0.12;
+      ns.redMat.emissiveIntensity = nsSignal === 'red' ? 5.5 : 0.12;
+      ew.grnMat.emissiveIntensity = ewSignal === 'green' ? 5.5 : 0.12;
+      ew.ambMat.emissiveIntensity = ewSignal === 'amber' ? 5.5 : 0.12;
+      ew.redMat.emissiveIntensity = ewSignal === 'red' ? 5.5 : 0.12;
+      if (ns.grnHaloMat) ns.grnHaloMat.opacity = nsSignal === 'green' ? 0.92 : 0.0;
+      if (ns.ambHaloMat) ns.ambHaloMat.opacity = nsSignal === 'amber' ? 0.92 : 0.0;
+      if (ns.redHaloMat) ns.redHaloMat.opacity = nsSignal === 'red' ? 0.92 : 0.0;
+      if (ew.grnHaloMat) ew.grnHaloMat.opacity = ewSignal === 'green' ? 0.92 : 0.0;
+      if (ew.ambHaloMat) ew.ambHaloMat.opacity = ewSignal === 'amber' ? 0.92 : 0.0;
+      if (ew.redHaloMat) ew.redHaloMat.opacity = ewSignal === 'red' ? 0.92 : 0.0;
     }
+    this.traffic?.updateVfx(dt);
 
     if (this.mode === 'playing') {
-      const trThrottle = this.keys['w'] || this.keys['arrowup'] ? 1 : 0;
-      const trBrake = this.keys['s'] || this.keys['arrowdown'] ? 1 : 0;
+      const pad = this.padState;
+      const trThrottle = Math.max(
+        this.keys['w'] || this.keys['arrowup'] ? 1 : 0,
+        pad ? Math.max(pad.rt, pad.moveY < -0.25 ? -pad.moveY : 0) : 0,
+      );
+      const trBrake = Math.max(
+        this.keys['s'] || this.keys['arrowdown'] ? 1 : 0,
+        pad ? Math.max(pad.lt, pad.moveY > 0.25 ? pad.moveY : 0) : 0,
+      );
       const listenerPos = this.getPlayerPos();
       this.transit.update(dt, trThrottle, trBrake, {
         onRailClack: (tv, spdAbs) => {
@@ -6999,7 +7680,8 @@ export class GTAOpenWorldGame extends xb.Script {
           if (prox > 0.05) this.audio.playRailSqueal(prox);
         },
       });
-      const busSnapshots: Array<{ x: number; z: number; speed: number; isPlayer: boolean }> = [];
+      const busSnapshots = this._busSnapshotsBuf;
+      busSnapshots.length = 0;
       for (const bv of this.vehicles) {
         if (bv.config.kind === 'bus') {
           busSnapshots.push({ x: bv.pos.x, z: bv.pos.z, speed: bv.speed, isPlayer: bv === this.playerCar });
@@ -7183,7 +7865,7 @@ export class GTAOpenWorldGame extends xb.Script {
       v.bodyPivot.rotation.z = v.roll;
       v.bodyPivot.rotation.x = v.pitch;
       if (v.npcRider) {
-        v.npcRider.visible = !v.isParked && !v.isPlayer && v.health > 0;
+        v.npcRider.visible = !v.isPlayer && v.health > 0 && (!v.isParked || Math.abs(v.speed) > 0.35);
       }
 
       if (v.headlightPools) {
@@ -7228,8 +7910,15 @@ export class GTAOpenWorldGame extends xb.Script {
           pulseMul = cyc < 0.2 || (cyc > 0.32 && cyc < 0.48) ? 1.4 : 0.15;
         }
         v.underglowPoolMat.color.setRGB(baseR * pulseMul, baseG * pulseMul, baseB * pulseMul);
-        v.underglowPoolMat.opacity = THREE.MathUtils.clamp(0.48 * pulseMul, 0.06, 0.72);
-        v.underglowTubeMat.color.setRGB(baseR * 1.85 * pulseMul, baseG * 1.85 * pulseMul, baseB * 1.85 * pulseMul);
+        v.underglowPoolMat.opacity = THREE.MathUtils.clamp(0.56 * pulseMul, 0.08, 0.82);
+        v.underglowTubeMat.color.setRGB(baseR * 1.95 * pulseMul, baseG * 1.95 * pulseMul, baseB * 1.95 * pulseMul);
+        if (v === this.playerCar && this.playerUnderglowLight) {
+          this.playerUnderglowLight.color.setRGB(baseR, baseG, baseB);
+          this.playerUnderglowLight.position.set(v.pos.x, v.pos.y + 0.36, v.pos.z);
+          this.playerUnderglowLight.intensity = THREE.MathUtils.clamp((this.hud?.isGarageDrawerOpen() ? 4.8 : 3.2) * pulseMul, 0.3, 6.2);
+        }
+      } else if (v === this.playerCar && this.playerUnderglowLight) {
+        this.playerUnderglowLight.intensity = 0;
       }
 
       const isAmbulance = v.config.kind === 'ambulance';
@@ -7628,7 +8317,7 @@ export class GTAOpenWorldGame extends xb.Script {
           const driverSide = isBusCar ? -0.78 : -0.35;
           const seatFwd = isBusCar ? c.config.length * 0.5 - 1.35 : isSportCar ? -0.06 : isSuvCar ? 0.04 : 0.0;
           // Player head sits at local y ~ 1.62; position so head & shoulders sit naturally inside the cabin greenhouse
-          const seatY = isBusCar ? 0.56 : isSportCar ? -0.26 : isSuvCar ? -0.06 : -0.16;
+          const seatY = isBusCar ? 0.68 : isSportCar ? -0.26 : isSuvCar ? -0.06 : -0.16;
           this.playerFoot.group.position.set(
             c.pos.x + sinY * seatFwd + cosY * driverSide,
             c.pos.y + seatY,
@@ -7795,7 +8484,13 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.carjackTimer > 0 && this.carjackCar) {
       this.carjackTimer = Math.max(0, this.carjackTimer - dt);
       const t = 1 - Math.min(1, this.carjackTimer / 0.50);
-      const accelerating = !!(this.keys['KeyW'] || this.keys['ArrowUp'] || this.keys['Space']);
+      const pad = this.padState;
+      const accelerating = !!(
+        this.keys['w'] ||
+        this.keys['arrowup'] ||
+        this.keys[' '] ||
+        (pad && (pad.rt > 0.25 || pad.moveY < -0.25))
+      );
       this.playerFoot.group.position.lerpVectors(this.carjackStartPos, this.carjackTargetPos, t);
       this.playerFoot.group.rotation.y = this.carjackCar.yaw + Math.sin(t * Math.PI) * 0.45;
       this.playerFoot.group.rotation.x = Math.sin(t * Math.PI) * 0.36;
@@ -8135,10 +8830,14 @@ export class GTAOpenWorldGame extends xb.Script {
       this.laserDot.position.copy(end);
     }
     const mouseDragDist = Math.hypot(this.lastMouseX - this.mouseDownPos.x, this.lastMouseY - this.mouseDownPos.y);
+    const padFireHeld =
+      !!this.padState &&
+      ((this.playerCar && this.padState.rbDown) || (!this.playerCar && !this.playerHeli && this.padState.rt > 0.35));
     if (
       this.mode === 'playing' &&
       WEAPON_PRESETS[this.currentWeapon].auto &&
-      ((this.playerCar && (this.keys['f'] || (this.mouseHeld && (this.aimHeld || this.pointerLocked || mouseDragDist < 10)))) ||
+      (padFireHeld ||
+        (this.playerCar && (this.keys['f'] || (this.mouseHeld && (this.aimHeld || this.pointerLocked || mouseDragDist < 10)))) ||
         (!this.playerCar && (this.mouseHeld || (this.keys['f'] && !this.playerHeli && !nearestSteal))))
     ) {
       this.tryFireWeapon();
@@ -8220,23 +8919,47 @@ export class GTAOpenWorldGame extends xb.Script {
               this.showBanner('START! GAZ DO DECHY!', '#5ee68a', 1.4);
             }
           },
-          onCheckpoint: (step, total, timeBonus) => {
+          onCheckpoint: (step, total, timeBonus, cashBonus, label) => {
             this.audio.playCheckpointPass(false);
             if (timeBonus > 0) {
               this.raceSplitFlash = timeBonus;
               this.raceSplitFlashTimer = 1.65;
             }
+            if (cashBonus && cashBonus > 0) {
+              this.cash += cashBonus;
+            }
             if (step === 2 && this.wantedLevel === 0) {
               this.raiseWantedLevel(1, 'NIELEGALNY WYŚCIG — POLICJA W DRODZE!');
             }
-            this.showBanner(
-              timeBonus > 0 ? `BRAMKA ${step}/${total}  +${timeBonus.toFixed(0)}s` : `PUNKT ${step}/${total}`,
-              '#26e6ff',
-              1.15,
-            );
+            const cpTitle = label ? `${label.toUpperCase()} (${step}/${total})` : `BRAMKA ${step}/${total}`;
+            const timePart = timeBonus > 0 ? `  +${timeBonus.toFixed(0)}s` : '';
+            const cashPart = cashBonus && cashBonus > 0 ? `  +$${cashBonus.toLocaleString('en-US')}` : '';
+            this.showBanner(`${cpTitle}${timePart}${cashPart}`, '#26e6ff', 1.65);
           },
-          onStageAdvance: (c: MissionContract, _stageIdx: number, stage: StoryStageDef) => {
+          onStageAdvance: (
+            c: MissionContract,
+            _stageIdx: number,
+            stage: StoryStageDef,
+            clearedCashBonus?: number,
+            clearedLabel?: string,
+          ) => {
             this.audio.playCheckpointPass(false);
+            const cpBonus = clearedCashBonus && clearedCashBonus > 0 ? clearedCashBonus : 0;
+            if (cpBonus > 0) {
+              this.cash += cpBonus;
+            }
+            // Spawn mid-mission dynamic entities for Gemini/multi-stage checkpoints
+            if (stage.kind === 'steal_car' && stage.target) {
+              this.spawnMafiaCarScenario(stage.target);
+            } else if (stage.kind === 'assassinate' && stage.target) {
+              this.spawnAssassinationScenario(
+                stage.target,
+                stage.targetName || c.targetName || 'CEL HVT',
+                stage.guardCount ?? c.guardCount ?? 3,
+              );
+            } else if (stage.kind === 'hold' && stage.target && (stage.guardCount ?? 0) > 0) {
+              this.spawnHeistGuardsScenario(stage.target, stage.guardCount ?? 2);
+            }
             const isLiveDispatch = !!c.dispatchCallsign || c.isGenerated;
             this.setStoryDialogue(
               c.npcName,
@@ -8251,8 +8974,9 @@ export class GTAOpenWorldGame extends xb.Script {
                   }
                 : undefined,
             );
+            const bonusSuffix = cpBonus > 0 ? `  •  +$${cpBonus.toLocaleString('en-US')}` : '';
             if (stage.wantedTrigger && this.wantedLevel < stage.wantedTrigger) {
-              this.raiseWantedLevel(stage.wantedTrigger, stage.label.toUpperCase());
+              this.raiseWantedLevel(stage.wantedTrigger, `${stage.label.toUpperCase()}${bonusSuffix}`);
             } else {
               const stCol =
                 c.kind === 'assassination'
@@ -8262,18 +8986,26 @@ export class GTAOpenWorldGame extends xb.Script {
                     : c.kind === 'heist'
                       ? '#ff42cb'
                       : '#ff9f1c';
-              this.showBanner(`NOWY ETAP: ${stage.label.toUpperCase()}`, stCol, 3.0);
+              const clearedPrefix =
+                cpBonus > 0 && clearedLabel ? `✓ ${clearedLabel.toUpperCase()} +$${cpBonus.toLocaleString('en-US')}  →  ` : '';
+              this.showBanner(`${clearedPrefix}${stage.label.toUpperCase()}`, stCol, 3.2);
             }
             if (isLiveDispatch && (stage.dispatchEvent === 'halfway_express' || stage.dispatchEvent === 'vault_breached' || stage.dispatchEvent === 'final_stretch')) {
               void this.triggerLiveGeminiDispatch(c, stage.dispatchEvent, 'LIVE-TAC');
             }
           },
-          onComplete: (c, bonusReward, raceMeta) => {
+          onComplete: (c, bonusReward, raceMeta, checkpointBonusTotal) => {
+            const cpBonusTotal = Math.max(0, Math.round(checkpointBonusTotal ?? 0));
             let lootMsg = '';
+            let lootExtraCash = 0;
+            let armorRefilled = false;
+            let nitroRefilled = false;
             if (c.bonusLoot) {
               if (c.bonusLoot === 'FULL ARMOR + NITRO') {
                 this.armor = 100;
                 this.nitro = 100;
+                armorRefilled = true;
+                nitroRefilled = true;
                 lootMsg = ' • FULL PANCERZ & N2O!';
               } else if (c.bonusLoot === 'HEAVY AMMO CRATE') {
                 this.weaponAmmo.pistol = Math.max(this.weaponAmmo.pistol, 120);
@@ -8284,9 +9016,11 @@ export class GTAOpenWorldGame extends xb.Script {
                 this.weaponAmmo.grenade = Math.max(this.weaponAmmo.grenade, 10);
                 lootMsg = ' • ZRZUT AMUNICJI!';
               } else if (c.bonusLoot === 'VIP CASH STASH') {
+                lootExtraCash += 950;
                 this.cash += 950;
                 lootMsg = ' • VIP SKRYTKA (+$950)!';
               } else if (c.bonusLoot === '2X STUNT BONUS') {
+                lootExtraCash += 700;
                 this.cash += 700;
                 this.score += 600;
                 lootMsg = ' • 2X PREMIA (+$700)!';
@@ -8296,10 +9030,22 @@ export class GTAOpenWorldGame extends xb.Script {
                 lootMsg = ' • +6 GRANATÓW & +4 RPG!';
               } else if (c.bonusLoot === 'SYNDICATE PAYOUT x1.5') {
                 const extra = Math.round(c.reward * 0.5);
+                lootExtraCash += extra;
                 this.cash += extra;
                 lootMsg = ` • SYNDYKAT x1.5 (+$${extra})!`;
               }
             }
+            if (c.rewardSummary) {
+              if (c.rewardSummary.armorRefill) {
+                this.armor = 100;
+                armorRefilled = true;
+              }
+              if (c.rewardSummary.nitroRefill) {
+                this.nitro = 100;
+                nitroRefilled = true;
+              }
+            }
+            let weaponDropLabel: string | undefined;
             if (c.rewardWeaponDrop && c.rewardWeaponDrop !== 'none') {
               const drop = c.rewardWeaponDrop;
               if (drop === 'grenade') this.weaponAmmo.grenade += 6;
@@ -8307,21 +9053,43 @@ export class GTAOpenWorldGame extends xb.Script {
               else if (drop === 'rifle') this.weaponAmmo.rifle += 120;
               else if (drop === 'smg') this.weaponAmmo.smg += 128;
               else if (drop === 'shotgun') this.weaponAmmo.shotgun += 24;
-              lootMsg += ` • BROŃ: ${WEAPON_PRESETS[drop].shortName}`;
+              weaponDropLabel = WEAPON_PRESETS[drop].shortName;
+              lootMsg += ` • BROŃ: ${weaponDropLabel}`;
             }
+            const repBonus = c.rewardSummary?.reputationBonus ?? (c.kind === 'story' ? 1400 : c.kind === 'assassination' ? 1150 : 900);
             if (c.kind === 'race') {
               const place = this.getRacePosition();
               const mult = place === 1 ? 1.0 : place === 2 ? 0.75 : place === 3 ? 0.55 : 0.35;
               const victoryBonus = place === 1 ? 800 : 0;
-              const totalCash = Math.round(c.reward * mult) + victoryBonus;
-              this.cash += totalCash;
-              this.score += place === 1 ? 1200 : 650;
+              const baseRaceCash = Math.round(c.reward * mult);
+              const finishCash = baseRaceCash + victoryBonus;
+              this.cash += finishCash;
+              const raceRep = c.rewardSummary?.reputationBonus ?? (place === 1 ? 1200 : 650);
+              this.score += raceRep;
               this.audio.playCheckpointPass(true);
               this.clearRaceRivals();
               const timeStr = raceMeta ? `${raceMeta.elapsed.toFixed(1)}s` : '';
               const recBadge = raceMeta?.isNewRecord ? ' • NOWY REKORD!' : '';
+              const displayTotal = finishCash + cpBonusTotal + lootExtraCash;
+              this.missionRewardPopup = {
+                title: c.title,
+                codename: c.rewardSummary?.codename || `${place}/4 MIEJSCE (${timeStr})`,
+                isGenerated: !!c.isGenerated,
+                baseCash: baseRaceCash,
+                checkpointCash: cpBonusTotal,
+                timeBonusCash: victoryBonus,
+                multiplierCash: lootExtraCash,
+                empireCash: 0,
+                totalCash: displayTotal,
+                reputationBonus: raceRep,
+                weaponDrop: weaponDropLabel,
+                bonusLoot: c.bonusLoot,
+                armorRefill: armorRefilled,
+                nitroRefill: nitroRefilled,
+                timeLeft: 7.5,
+              };
               this.showBanner(
-                `${place}/4 MIEJSCE (${timeStr})${recBadge} +$${totalCash}${lootMsg}`,
+                `${place}/4 MIEJSCE (${timeStr})${recBadge} +$${displayTotal.toLocaleString('en-US')}${lootMsg}`,
                 place === 1 ? '#ffcf48' : '#26e6ff',
                 4.2,
               );
@@ -8343,23 +9111,43 @@ export class GTAOpenWorldGame extends xb.Script {
                 lootMsg += ` • x${c.bonusCashMultiplier.toFixed(2)} (+$${modifierBonusCash})`;
               }
             }
-            const totalCash = c.reward + bonusReward + empireBonusCash + modifierBonusCash;
+            const finalPayoutCash = c.reward + bonusReward + empireBonusCash + modifierBonusCash;
+            const totalMissionValue = finalPayoutCash + cpBonusTotal + lootExtraCash;
             if (empireBonusCash > 0) {
               lootMsg += ` • IMPERIUM +$${empireBonusCash}`;
             }
-            this.cash += totalCash;
+            this.cash += finalPayoutCash;
             this.audio.playPickup('heist');
+            if (c.kind !== 'taxi' && c.kind !== 'ambulance') {
+              this.missionRewardPopup = {
+                title: c.title,
+                codename: c.rewardSummary?.codename || (c.isGenerated ? 'GEMINI DYNAMIC PAYOUT' : 'KONTRAKT WYKONANY'),
+                isGenerated: !!c.isGenerated,
+                baseCash: c.reward,
+                checkpointCash: cpBonusTotal,
+                timeBonusCash: bonusReward,
+                multiplierCash: modifierBonusCash + lootExtraCash,
+                empireCash: empireBonusCash,
+                totalCash: totalMissionValue,
+                reputationBonus: repBonus,
+                weaponDrop: weaponDropLabel,
+                bonusLoot: c.bonusLoot,
+                armorRefill: armorRefilled,
+                nitroRefill: nitroRefilled,
+                timeLeft: 7.5,
+              };
+            }
             if (c.kind === 'story') {
-              this.score += 1400;
+              this.score += repBonus;
               this.heistsDone += 1;
               this.cleanupStoryEntities(true);
               this.setStoryDialogue(
                 c.npcName,
                 c.npcRole,
-                `Świetna robota! Wypłata +$${totalCash.toLocaleString('en-US')} przelana na twoje konto.`,
+                `Świetna robota! Wypłata +$${totalMissionValue.toLocaleString('en-US')} przelana na twoje konto.`,
                 5.2,
               );
-              this.showBanner(`MISJA FABULARNA UKOŃCZONA! +$${totalCash.toLocaleString('en-US')}`, '#ff9f1c', 4.2);
+              this.showBanner(`MISJA FABULARNA UKOŃCZONA! +$${totalMissionValue.toLocaleString('en-US')}`, '#ff9f1c', 4.2);
               return;
             }
             if (c.kind === 'assassination' || c.kind === 'heist' || c.isGenerated) {
@@ -8368,7 +9156,7 @@ export class GTAOpenWorldGame extends xb.Script {
             if (c.dispatchCallsign || c.dispatchDialogues) {
               const doneLine =
                 c.dispatchDialogues?.complete ||
-                `Kontrakt zamknięty! Wypłata +$${totalCash.toLocaleString('en-US')} na koncie.`;
+                `Kontrakt zamknięty! Wypłata +$${totalMissionValue.toLocaleString('en-US')} na koncie.`;
               this.setStoryDialogue(c.npcName, c.npcRole, doneLine, 5.4, {
                 callsign: c.dispatchCallsign || c.npcName,
                 code: 'PAID-OK',
@@ -8376,28 +9164,28 @@ export class GTAOpenWorldGame extends xb.Script {
               });
             }
             if (c.kind === 'assassination') {
-              this.score += 1150;
+              this.score += repBonus;
               this.heistsDone += 1;
-              this.showBanner(`ZLECENIE WYKONANE! +$${totalCash.toLocaleString('en-US')}${lootMsg}`, '#ff3864', 4.0);
+              this.showBanner(`ZLECENIE WYKONANE! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#ff3864', 4.0);
             } else if (c.kind === 'delivery') {
-              this.score += 880;
-              this.showBanner(`DOSTAWA EKSPRESOWA! +$${totalCash.toLocaleString('en-US')}${lootMsg}`, '#10b981', 4.0);
+              this.score += repBonus;
+              this.showBanner(`DOSTAWA EKSPRESOWA! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#10b981', 4.0);
             } else if (c.kind === 'getaway') {
-              this.score += 1050;
+              this.score += repBonus;
               this.heistsDone += 1;
-              this.showBanner(`UCIECZKA UKOŃCZONA! +$${totalCash.toLocaleString('en-US')}${lootMsg}`, '#a855f7', 4.0);
+              this.showBanner(`UCIECZKA UKOŃCZONA! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#a855f7', 4.0);
             } else if (c.kind === 'taxi') {
               this.score += 420;
-              this.showBanner(`KURS TAXI UKOŃCZONY! +$${totalCash} • [G] NASTĘPNY`, '#ffca3a', 3.6);
+              this.showBanner(`KURS TAXI UKOŃCZONY! +$${finalPayoutCash} • [G] NASTĘPNY`, '#ffca3a', 3.6);
             } else if (c.kind === 'ambulance') {
               this.score += 560;
               this.health = Math.min(this.maxHealth, this.health + 40);
               this.armor = Math.min(100, this.armor + 25);
-              this.showBanner(`PACJENT URATOWANY! +$${totalCash} & +40 HP`, '#ff4d5a', 3.8);
+              this.showBanner(`PACJENT URATOWANY! +$${finalPayoutCash} & +40 HP`, '#ff4d5a', 3.8);
             } else {
-              this.score += c.kind === 'heist' ? 950 : 650;
+              this.score += repBonus;
               if (c.kind === 'heist') this.heistsDone += 1;
-              this.showBanner(`UKOŃCZONO: ${c.title}! +$${totalCash}${lootMsg}`, '#5ee68a', 3.6);
+              this.showBanner(`UKOŃCZONO: ${c.title}! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#5ee68a', 3.6);
             }
           },
           onFail: (c, reason) => {
@@ -8491,6 +9279,112 @@ export class GTAOpenWorldGame extends xb.Script {
       this.ammuNation.isNearShop(pPos.x, pPos.z, 9.5);
 
     const activeCfg = WEAPON_PRESETS[this.currentWeapon];
+    let wantedCruiserCount = 0;
+    this._hudPoliceBlipsBuf.length = 0;
+    this._hudCarBlipsBuf.length = 0;
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (v.isPolice && !v.isPlayer) {
+        wantedCruiserCount++;
+        this._hudPoliceBlipsBuf.push({
+          x: v.pos.x,
+          z: v.pos.z,
+          yaw: v.yaw,
+          tactic: v.policeTactic,
+          isSwat: v.isSwat,
+        });
+      }
+      if (v !== this.playerCar) {
+        this._hudCarBlipsBuf.push({
+          x: v.pos.x,
+          z: v.pos.z,
+          isPolice: v.isPolice,
+          yaw: v.yaw,
+          isParked: v.isParked,
+          isBus: v.config.kind === 'bus',
+          kind: v.config.kind,
+          braking: !!v.braking,
+          turnSignal: v.turnSignal ?? 0,
+          waitingAtSignal: !!v.waitingAtSignal,
+          honking: (v.headlightFlashTimer ?? 0) > 0,
+        });
+      }
+    }
+    const rbBlocks = this.roadblocks.getBlocks();
+    this._hudRoadblockBlipsBuf.length = 0;
+    for (let i = 0; i < rbBlocks.length; i++) {
+      const b = rbBlocks[i];
+      if (b.intact) {
+        this._hudRoadblockBlipsBuf.push({
+          x: b.pos.x,
+          z: b.pos.z,
+          axis: b.axis,
+          heavy: b.heavy,
+          hasSpikes: b.hasSpikes,
+          spikeOnly: b.spikeOnly,
+        });
+      }
+    }
+    this._hudPickupBlipsBuf.length = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const pk = this.pickups[i];
+      if (pk.active) {
+        this._hudPickupBlipsBuf.push({ x: pk.pos.x, z: pk.pos.z, kind: pk.kind, weaponId: pk.weaponId });
+      }
+    }
+    this._hudTargetBlipsBuf.length = 0;
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (t.active) {
+        this._hudTargetBlipsBuf.push({ x: t.pos.x, z: t.pos.z });
+      }
+    }
+    const sigNow = computeTrafficCycle(this.trafficCycleTimer);
+    this._hudTrafficSignalsBuf.ns = sigNow.ns;
+    this._hudTrafficSignalsBuf.ew = sigNow.ew;
+
+    this._hudNpcBlipsBuf.length = 0;
+    const rivalsList = this.gangs.getCombatTargets();
+    for (let i = 0; i < rivalsList.length && this._hudNpcBlipsBuf.length < 24; i++) {
+      const r = rivalsList[i];
+      const dx = r.pos.x - pPos.x;
+      const dz = r.pos.z - pPos.z;
+      if (dx * dx + dz * dz > 220 * 220) continue;
+      this._hudNpcBlipsBuf.push({ x: r.pos.x, z: r.pos.z, rival: true });
+    }
+    for (let i = 0; i < this.storyGuards.length; i++) {
+      const sg = this.storyGuards[i];
+      if (sg.alive) this._hudNpcBlipsBuf.push({ x: sg.pos.x, z: sg.pos.z, rival: true });
+    }
+    for (let i = 0; i < this.pedestrians.length && this._hudNpcBlipsBuf.length < 56; i++) {
+      const p = this.pedestrians[i];
+      if (p.knockedDown) continue;
+      const dx = p.pos.x - pPos.x;
+      const dz = p.pos.z - pPos.z;
+      if (dx * dx + dz * dz > 190 * 190) continue;
+      this._hudNpcBlipsBuf.push({ x: p.pos.x, z: p.pos.z, fleeing: p.fleeing || p.cowerTimer > 0 });
+    }
+
+    this._hudWeaponAmmosBuf.unarmed = this.weaponAmmo.unarmed;
+    this._hudWeaponAmmosBuf.bat = this.weaponAmmo.bat;
+    this._hudWeaponAmmosBuf.katana = this.weaponAmmo.katana;
+    this._hudWeaponAmmosBuf.pistol = this.weaponAmmo.pistol;
+    this._hudWeaponAmmosBuf.smg = this.weaponAmmo.smg;
+    this._hudWeaponAmmosBuf.shotgun = this.weaponAmmo.shotgun;
+    this._hudWeaponAmmosBuf.rifle = this.weaponAmmo.rifle;
+    this._hudWeaponAmmosBuf.rpg = this.weaponAmmo.rpg;
+    this._hudWeaponAmmosBuf.grenade = this.weaponAmmo.grenade;
+
+    this._hudWeaponMaxAmmosBuf.unarmed = 0;
+    this._hudWeaponMaxAmmosBuf.bat = 0;
+    this._hudWeaponMaxAmmosBuf.katana = 0;
+    this._hudWeaponMaxAmmosBuf.pistol = this.getEffectiveMagSize('pistol');
+    this._hudWeaponMaxAmmosBuf.smg = this.getEffectiveMagSize('smg');
+    this._hudWeaponMaxAmmosBuf.shotgun = this.getEffectiveMagSize('shotgun');
+    this._hudWeaponMaxAmmosBuf.rifle = this.getEffectiveMagSize('rifle');
+    this._hudWeaponMaxAmmosBuf.rpg = this.getEffectiveMagSize('rpg');
+    this._hudWeaponMaxAmmosBuf.grenade = this.getEffectiveMagSize('grenade');
+
     this.hud.update({
       mode: this.mode,
       cash: this.cash,
@@ -8518,8 +9412,8 @@ export class GTAOpenWorldGame extends xb.Script {
                     ? 'PRZECHWYT & BLOKADY DROGOWE'
                     : 'PATROL POŚCIGOWY',
       wantedSpotted: this.wantedSpottedNow,
-      wantedCruiserCount: this.vehicles.filter((v) => v.isPolice && !v.isPlayer).length,
-      wantedRoadblockCount: this.roadblocks.getBlocks().filter((b) => b.intact).length,
+      wantedCruiserCount: wantedCruiserCount,
+      wantedRoadblockCount: this._hudRoadblockBlipsBuf.length,
       wantedHeliCount: this.helicopters.getActiveCount(),
       searchZone:
         this.wantedLevel > 0 && this.hasLastSpotted && this.evadeTimer > 0.4
@@ -8555,11 +9449,53 @@ export class GTAOpenWorldGame extends xb.Script {
             ? this.playerCar.config.name
             : '',
       vehicleHealth: this.playerCar ? this.playerCar.health : 100,
-      prompt: activeTransitSnap
-        ? `[E] WYSIĄDŹ  •  [C] WNĘTRZE / KAMERA  •  [W/S] PRĘDKOŚĆ  •  [H] SYGNAŁ`
-        : nearTransit
-          ? nearTransit.label
-          : nearAmmu
+      prompt: (() => {
+        const mpHeist = this.mp?.getHeist();
+        if (mpHeist && mpHeist.phase !== 'lobby' && mpHeist.phase !== 'completed') {
+          const selfId = this.mp.getSelfId();
+          const me = mpHeist.members.find((m) => m.id === selfId);
+          if (me) {
+            const dSec = Math.hypot(pPos.x - mpHeist.securityPos.x, pPos.z - mpHeist.securityPos.z);
+            const dVault = Math.hypot(pPos.x - mpHeist.targetPos.x, pPos.z - mpHeist.targetPos.z);
+            const dGetaway = Math.hypot(pPos.x - mpHeist.getawayPos.x, pPos.z - mpHeist.getawayPos.z);
+            if (mpHeist.phase === 'drill_vault' && mpHeist.drillJammed && dVault < 15.0) {
+              return '⚠️ WIERTŁO ZACIĘTE — NACIŚNIJ [E] ABY ODBLOKOWAĆ';
+            }
+            if (mpHeist.phase === 'hack_security' && dSec < 13.0) {
+              return `💻 HAKOWANIE ZABEZPIECZEŃ (${Math.round(mpHeist.securityHackProgress)}%)`;
+            }
+            if ((mpHeist.phase === 'drill_vault' || mpHeist.phase === 'breach') && dVault < 15.0) {
+              return `🔥 WIERCENIE SKARBCA (${Math.round(mpHeist.drillProgress)}%) • CIEPŁO ${Math.round(mpHeist.drillHeat)}%`;
+            }
+            if (mpHeist.phase === 'loot' && dVault < 12.0) {
+              return `💰 PAKOWANIE ŁUPU (${mpHeist.lootBagsCollected}/${mpHeist.lootBagsTotal})`;
+            }
+            if (!mpHeist.getawayCarReady && this.playerCar && dGetaway < 16.0 && (mpHeist.phase === 'hack_security' || mpHeist.phase === 'drill_vault' || mpHeist.phase === 'loot')) {
+              return '🚗 WJEŻDŻASZ DO STREFY WOZU UCIECZKOWEGO (+20% BONUS)';
+            }
+            const hx = mpHeist.heliExtraction;
+            if ((mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') && hx && hx.active) {
+              const dLz = Math.hypot(pPos.x - hx.x, pPos.z - hx.z);
+              if (me.escaped) {
+                return `🚁 NA POKŁADZIE ŚMIGŁOWCA (${hx.boardedMemberIds.length}/${mpHeist.members.length}) — CZEKAMY NA EKIPĘ`;
+              }
+              if (hx.status === 'inbound' && dLz < hx.radius + 8) {
+                return hx.flareLit
+                  ? `🚁 ŚMIGŁOWIEC DOLATUJE NA ${hx.lzName} (${hx.etaSec}s) — TRZYMAJ LZ!`
+                  : `🟢 [E] ODPAL FLARĘ NA ${hx.lzName} (+10% BONUS & SZYBSZY PRZYLOT)`;
+              }
+              if (hx.status === 'hovering' && dLz < hx.radius + 5) {
+                return `🚁 [E] WEJDŹ NA POKŁAD ŚMIGŁOWCA (${hx.lzName} • OKNO ${hx.windowSec}s)`;
+              }
+            }
+          }
+        }
+        return activeTransitSnap
+          ? `[E] WYSIĄDŹ  •  [C] WNĘTRZE / KAMERA  •  [W/S] PRĘDKOŚĆ  •  [H] SYGNAŁ`
+          : nearTransit
+            ? nearTransit.label
+            : null;
+      })() || (nearAmmu
             ? '[E] AMMU-NATION — DODATKI DO BRONI I PANCERZ'
             : nearHeistStart
               ? '[E] ROZPOCZNIJ SKOK NA DIAMOND BANK & CASINO ($15,000)'
@@ -8595,7 +9531,7 @@ export class GTAOpenWorldGame extends xb.Script {
                                   : isTwoWheelerKind(nearestSteal.config.kind)
                                     ? `[E] JEDŹ ${nearestSteal.config.name}`
                                     : `[E / F] UKRADNIJ ${nearestSteal.config.name}`
-                                : '',
+                                : ''),
       bannerText: this.bannerText,
       bannerColor: this.bannerColor,
       cameraMode: this.cameraMode,
@@ -8606,18 +9542,8 @@ export class GTAOpenWorldGame extends xb.Script {
       previousWeapon: this.previousWeapon,
       ammo: this.weaponAmmo[this.currentWeapon],
       magSize: this.getEffectiveMagSize(this.currentWeapon),
-      weaponAmmos: { ...this.weaponAmmo },
-      weaponMaxAmmos: {
-        unarmed: 0,
-        bat: 0,
-        katana: 0,
-        pistol: this.getEffectiveMagSize('pistol'),
-        smg: this.getEffectiveMagSize('smg'),
-        shotgun: this.getEffectiveMagSize('shotgun'),
-        rifle: this.getEffectiveMagSize('rifle'),
-        rpg: this.getEffectiveMagSize('rpg'),
-        grenade: this.getEffectiveMagSize('grenade'),
-      },
+      weaponAmmos: this._hudWeaponAmmosBuf,
+      weaponMaxAmmos: this._hudWeaponMaxAmmosBuf,
       reloading: this.reloading,
       reloadProgress: this.reloading && activeCfg.reloadTime > 0 ? 1 - this.reloadTimer / activeCfg.reloadTime : 0,
       hitMarkerActive: this.hitMarkerTimer > 0,
@@ -8638,62 +9564,14 @@ export class GTAOpenWorldGame extends xb.Script {
             ? activeTransitSnap.yaw
             : this.playerFootYaw,
       waypoint: this.waypoint,
-      policeBlips: this.vehicles
-        .filter((v) => v.isPolice && !v.isPlayer)
-        .map((v) => ({
-          x: v.pos.x,
-          z: v.pos.z,
-          yaw: v.yaw,
-          tactic: v.policeTactic,
-          isSwat: v.isSwat,
-        })),
+      policeBlips: this._hudPoliceBlipsBuf,
       helicopterBlips: this.helicopters.getBlips(),
-      roadblockBlips: this.roadblocks
-        .getBlocks()
-        .filter((b) => b.intact)
-        .map((b) => ({ x: b.pos.x, z: b.pos.z, axis: b.axis, heavy: b.heavy, hasSpikes: b.hasSpikes, spikeOnly: b.spikeOnly })),
-      pickupBlips: this.pickups
-        .filter((p) => p.active)
-        .map((p) => ({ x: p.pos.x, z: p.pos.z, kind: p.kind, weaponId: p.weaponId })),
-      carBlips: this.vehicles
-        .filter((v) => v !== this.playerCar)
-        .map((v) => ({
-          x: v.pos.x,
-          z: v.pos.z,
-          isPolice: v.isPolice,
-          yaw: v.yaw,
-          isParked: Math.abs(v.speed) < 0.8,
-          isBus: v.config.kind === 'bus',
-        })),
-      npcBlips: (() => {
-        const list: Array<{ x: number; z: number; fleeing?: boolean; rival?: boolean }> = [];
-        // Nearby armed rival gang NPCs (always prioritized so threats stay visible on radar)
-        const rivals = this.gangs.getCombatTargets();
-        for (let i = 0; i < rivals.length && list.length < 24; i++) {
-          const r = rivals[i];
-          const dx = r.pos.x - pPos.x;
-          const dz = r.pos.z - pPos.z;
-          if (dx * dx + dz * dz > 220 * 220) continue;
-          list.push({ x: r.pos.x, z: r.pos.z, rival: true });
-        }
-        for (const sg of this.storyGuards) {
-          if (!sg.alive) continue;
-          list.push({ x: sg.pos.x, z: sg.pos.z, rival: true });
-        }
-        // Nearby civilian pedestrians
-        for (let i = 0; i < this.pedestrians.length && list.length < 56; i++) {
-          const p = this.pedestrians[i];
-          if (p.knockedDown) continue;
-          const dx = p.pos.x - pPos.x;
-          const dz = p.pos.z - pPos.z;
-          if (dx * dx + dz * dz > 190 * 190) continue;
-          list.push({ x: p.pos.x, z: p.pos.z, fleeing: p.fleeing || p.cowerTimer > 0 });
-        }
-        return list;
-      })(),
-      targetBlips: this.targets
-        .filter((t) => t.active)
-        .map((t) => ({ x: t.pos.x, z: t.pos.z })),
+      roadblockBlips: this._hudRoadblockBlipsBuf,
+      pickupBlips: this._hudPickupBlipsBuf,
+      carBlips: this._hudCarBlipsBuf,
+      trafficSignals: this._hudTrafficSignalsBuf,
+      npcBlips: this._hudNpcBlipsBuf,
+      targetBlips: this._hudTargetBlipsBuf,
       ...(() => {
         const rs = this.radio.getState();
         return {
@@ -8740,6 +9618,8 @@ export class GTAOpenWorldGame extends xb.Script {
       timeLabel: envState.timeLabel,
       weatherLabel: envState.weatherLabel,
       perfMode: this.perfMode,
+      gamepadActive: !!(this.padState?.connected && this.padState.anyInputActive),
+      gamepadName: this.padState?.name || '',
       missionActiveId: ms.activeId,
       missionTitle: ms.activeTitle,
       missionKind: ms.activeKind,
@@ -8752,6 +9632,12 @@ export class GTAOpenWorldGame extends xb.Script {
       missionComplication: ms.activeComplication,
       missionBonusLoot: ms.activeBonusLoot,
       missionWeaponDrop: ms.activeWeaponDrop,
+      missionIsGenerated: ms.activeIsGenerated,
+      missionCheckpointBonusesEarned: ms.activeCheckpointBonusesEarned,
+      missionCheckpoints: ms.activeCheckpoints,
+      missionRewardSummary: ms.activeRewardSummary,
+      aiMissionBusy: this.aiMissionBusy,
+      missionRewardPopup: this.missionRewardPopup ? { ...this.missionRewardPopup } : null,
       unreadPhoneCount: ms.unreadPhoneCount,
       incomingCall: this.incomingCall ? { ...this.incomingCall } : null,
       storyChapter: ms.storyChapter,
@@ -8801,6 +9687,7 @@ export class GTAOpenWorldGame extends xb.Script {
       garageSpoilerStyle: this.playerCar?.spoilerStyle ?? 'none',
       garageNeonColor: this.playerCar?.neonColor ?? null,
       garageNeonMode: this.playerCar?.neonMode ?? 'steady',
+      garageNeonLayout: this.playerCar?.neonLayout ?? 'full',
       garageNitroFlameColor: this.playerCar?.nitroFlameColor ?? 0x38d8ff,
       nearGarageBayName: nearGar?.name ?? null,
       garageStats: this.getCarGarageStats(this.playerCar),
@@ -8815,19 +9702,27 @@ export class GTAOpenWorldGame extends xb.Script {
         spoilerStyle: sv.spoilerStyle,
         neonColor: sv.neonColor,
         neonMode: sv.neonMode,
+        neonLayout: sv.neonLayout ?? 'full',
         nitroFlameColor: sv.nitroFlameColor,
         engineLevel: sv.engineLevel,
         turboLevel: sv.turboLevel,
         nitroLevel: sv.nitroLevel ?? 0,
       })),
-      propertyBlips: propsList.map((p) => ({
-        x: p.x,
-        z: p.z,
-        category: p.category,
-        owned: p.owned,
-        hasIncome: p.pendingIncome > 0,
-        name: p.name,
-      })),
+      propertyBlips: (() => {
+        this._hudPropertyBlipsBuf.length = 0;
+        for (let i = 0; i < propsList.length; i++) {
+          const p = propsList[i];
+          this._hudPropertyBlipsBuf.push({
+            x: p.x,
+            z: p.z,
+            category: p.category,
+            owned: p.owned,
+            hasIncome: p.pendingIncome > 0,
+            name: p.name,
+          });
+        }
+        return this._hudPropertyBlipsBuf;
+      })(),
       propertiesOwnedCount: this.properties.getOwnedCount(),
       propertiesPendingIncome: this.properties.getTotalPending(),
       hasGameSave: !!savedState,
@@ -8836,6 +9731,9 @@ export class GTAOpenWorldGame extends xb.Script {
       propertiesList: propsList,
       cinematicBars: this.mode === 'playing' && (this.cameraMode === 'cinematic' || this.slowMoActive || this.killCamTimer > 0),
       cinematicLabel: this.cinemaLabel,
+      cinematicModeActive: this.cameraMode === 'cinematic',
+      actionReplayReady: this.mode === 'playing' && this.actionReplayPromptTimer > 0 && !!this.replay?.hasFrames(),
+      actionReplayPrompt: this.actionReplayPromptText,
       slowMoActive: this.slowMoActive,
       timeScale: this.timeScale,
       stuntPopup: (() => {
@@ -9049,15 +9947,102 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     }
 
-    // Synced Multiplayer Crew Heist progression
+    // Safehouse Domination Regen Buff inside own uncontested online gang turf zone
+    const myGangId = this.mp.getMyGangId();
+    if (this.mode === 'playing' && myGangId) {
+      const activeTurf = this.mp.getActiveTurfZoneAt(pPos.x, pPos.z);
+      if (activeTurf && activeTurf.ownerGangId === myGangId && !activeTurf.contested) {
+        if (this.health < 100) this.health = Math.min(100, this.health + dt * 4.0);
+        if (this.armor < 100) this.armor = Math.min(100, this.armor + dt * 3.0);
+      }
+    }
+
+    if (this.mpGetawayPingCooldown > 0) {
+      this.mpGetawayPingCooldown = Math.max(0, this.mpGetawayPingCooldown - dt);
+    }
+
+    // Synced Multiplayer Cooperative Bank Heist progression (Approach -> Hack -> Drill -> Loot -> Getaway)
     if (this.mode === 'playing' && mpHeist && inHeist) {
       const me = mpHeist.members.find((m) => m.id === selfId);
+      const distSec = Math.hypot(pPos.x - mpHeist.securityPos.x, pPos.z - mpHeist.securityPos.z);
       const distVault = Math.hypot(pPos.x - mpHeist.targetPos.x, pPos.z - mpHeist.targetPos.z);
+      const distGetaway = Math.hypot(pPos.x - mpHeist.getawayPos.x, pPos.z - mpHeist.getawayPos.z);
       const distEsc = Math.hypot(pPos.x - mpHeist.escapePos.x, pPos.z - mpHeist.escapePos.z);
 
-      if (mpHeist.phase === 'approach' && me && !me.arrived && distVault < 15.0) {
+      // Automatic GPS & tactical banner updates on phase transition
+      if (mpHeist.phase !== this.mpHeistLastPhase) {
+        this.mpHeistLastPhase = mpHeist.phase;
+        if (mpHeist.phase === 'hack_security') {
+          const tgt = me?.role === 'KIEROWCA' && !mpHeist.getawayCarReady ? mpHeist.getawayPos : mpHeist.securityPos;
+          this.waypoint = { x: tgt.x, z: tgt.z };
+          this.waypointBeacon.position.set(tgt.x, 0, tgt.z);
+          this.waypointBeacon.visible = true;
+          this.showBanner('💻 ETAP 1: ZHAKUJ TERMINAL ZABEZPIECZEŃ (KIEROWCA: PODSTAW WÓZ!)', '#38bdf8', 3.6);
+        } else if (mpHeist.phase === 'drill_vault' || mpHeist.phase === 'breach') {
+          const tgt = me?.role === 'KIEROWCA' && !mpHeist.getawayCarReady ? mpHeist.getawayPos : mpHeist.targetPos;
+          this.waypoint = { x: tgt.x, z: tgt.z };
+          this.waypointBeacon.position.set(tgt.x, 0, tgt.z);
+          this.waypointBeacon.visible = true;
+          this.audio.playCheckpointPass(false);
+          this.showBanner('🔥 ETAP 2: ZABEZPIECZENIA ZŁAMANE — PRZEWIERĆ SKARBIEC!', '#fbbf24', 3.8);
+        } else if (mpHeist.phase === 'loot') {
+          this.waypoint = { x: mpHeist.targetPos.x, z: mpHeist.targetPos.z };
+          this.waypointBeacon.position.set(mpHeist.targetPos.x, 0, mpHeist.targetPos.z);
+          this.waypointBeacon.visible = true;
+          this.audio.playCheckpointPass(true);
+          this.showBanner('💰 ETAP 3: SKARBIEC OTWARTY — ZBIERZ WORKI ZE ZŁOTEM!', '#fde047', 3.6);
+        } else if (mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') {
+          this.waypoint = { x: mpHeist.escapePos.x, z: mpHeist.escapePos.z };
+          this.waypointBeacon.position.set(mpHeist.escapePos.x, 0, mpHeist.escapePos.z);
+          this.waypointBeacon.visible = true;
+          this.audio.playPoliceHorn();
+          this.showBanner('🚨 ETAP 4: UCIECZKA! DOSTARCZ ŁUP DO KRYJÓWKI!', '#4ade80', 4.0);
+        }
+      }
+
+      // Coordinated Getaway Staging: any member driving a vehicle into getawayPos stages the getaway car (+20% bonus)
+      if (
+        !mpHeist.getawayCarReady &&
+        this.playerCar &&
+        distGetaway < 13.0 &&
+        this.mpGetawayPingCooldown <= 0 &&
+        (mpHeist.phase === 'approach' || mpHeist.phase === 'hack_security' || mpHeist.phase === 'drill_vault' || mpHeist.phase === 'breach' || mpHeist.phase === 'loot')
+      ) {
+        this.mpGetawayPingCooldown = 1.6;
+        this.mp.sendHeistAction(mpHeist.heistId, 'getaway_ready');
+        this.audio.playCheckpointPass(false);
+        this.showBanner('🚗 WÓZ UCIECZKOWY PODSTAWIONY! (+20% BONUS KOORDYNACJI)', '#4ade80', 3.6);
+      }
+
+      if (mpHeist.phase === 'approach' && me && !me.arrived && (distSec < 18.0 || distVault < 18.0 || (me.role === 'KIEROWCA' && distGetaway < 16.0))) {
         this.mp.sendHeistAction(mpHeist.heistId, 'arrive');
         this.raiseWantedLevel(mpHeist.wantedStars, `NAPAD EKIPY: ${mpHeist.title}`);
+      } else if (mpHeist.phase === 'hack_security' && distSec < 12.5) {
+        this.mpBreachTickTimer -= dt;
+        if (this.mpBreachTickTimer <= 0) {
+          this.mpBreachTickTimer = 0.72;
+          this.mp.sendHeistAction(mpHeist.heistId, 'hack_tick');
+          this.spawnSparks(mpHeist.securityPos.x, 1.4, mpHeist.securityPos.z, 4);
+          this.audio.playWheelTick();
+        }
+      } else if (mpHeist.phase === 'drill_vault' && distVault < 14.5) {
+        if (mpHeist.drillJammed) {
+          this.mpUnjamHoldTimer += dt;
+          if (this.mpUnjamHoldTimer >= 1.8) {
+            this.mpUnjamHoldTimer = 0;
+            this.mp.sendHeistAction(mpHeist.heistId, 'unjam_drill');
+            this.spawnSparks(mpHeist.targetPos.x, 1.35, mpHeist.targetPos.z, 8);
+            this.audio.playWheelTick();
+          }
+        } else {
+          this.mpUnjamHoldTimer = 0;
+          this.mpBreachTickTimer -= dt;
+          if (this.mpBreachTickTimer <= 0) {
+            this.mpBreachTickTimer = 0.82;
+            this.mp.sendHeistAction(mpHeist.heistId, 'drill_tick');
+            this.spawnSparks(mpHeist.targetPos.x, 1.3, mpHeist.targetPos.z, 7);
+          }
+        }
       } else if (mpHeist.phase === 'breach' && distVault < 16.0) {
         this.mpBreachTickTimer -= dt;
         if (this.mpBreachTickTimer <= 0) {
@@ -9065,10 +10050,10 @@ export class GTAOpenWorldGame extends xb.Script {
           this.mp.sendHeistAction(mpHeist.heistId, 'breach_tick');
           this.spawnSparks(mpHeist.targetPos.x, 1.2, mpHeist.targetPos.z, 5);
         }
-      } else if (mpHeist.phase === 'loot' && distVault < 10.5 && mpHeist.lootBagsCollected < mpHeist.lootBagsTotal) {
+      } else if (mpHeist.phase === 'loot' && distVault < 11.5 && mpHeist.lootBagsCollected < mpHeist.lootBagsTotal) {
         this.mpLootTickTimer -= dt;
         if (this.mpLootTickTimer <= 0) {
-          this.mpLootTickTimer = 0.85;
+          this.mpLootTickTimer = 0.75;
           this.mp.sendHeistAction(mpHeist.heistId, 'collect_bag');
           this.audio.playPickup('cash');
           if (mpHeist.lootBagsCollected + 1 >= mpHeist.lootBagsTotal) {
@@ -9077,19 +10062,46 @@ export class GTAOpenWorldGame extends xb.Script {
             this.waypointBeacon.visible = true;
           }
         }
-      } else if (mpHeist.phase === 'escape' && me && !me.escaped && distEsc < 15.5) {
-        this.mp.sendHeistAction(mpHeist.heistId, 'escaped');
+      } else if ((mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') && me && !me.escaped) {
+        const hx = mpHeist.heliExtraction;
+        if (hx && hx.active) {
+          if (hx.lzId !== this.mpHeliLastLzId) {
+            this.mpHeliLastLzId = hx.lzId;
+            this.waypoint = { x: hx.x, z: hx.z };
+            this.waypointBeacon.position.set(hx.x, 0, hx.z);
+            this.waypointBeacon.visible = true;
+          }
+          const distLz = Math.hypot(pPos.x - hx.x, pPos.z - hx.z);
+          if (hx.status === 'hovering' && distLz < hx.radius) {
+            this.mpHeliBoardTimer += dt;
+            if (this.mpHeliBoardTimer >= 1.2) {
+              this.mpHeliBoardTimer = 0;
+              this.mp.sendHeistAction(mpHeist.heistId, 'board_heli');
+            }
+          } else {
+            this.mpHeliBoardTimer = 0;
+          }
+        } else if (distEsc < 16.5) {
+          this.mp.sendHeistAction(mpHeist.heistId, 'escaped');
+        }
       }
     }
   }
 
   private updatePlayerCar(car: VehicleEntity, dt: number): { driftAmount: number; nitroActive: boolean } {
-    const accelIn = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0);
-    const brakeIn = (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
-    const steerLeft = (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0);
-    const steerRight = (this.keys['d'] || this.keys['arrowright'] ? 1 : 0);
-    const handbrake = !!this.keys[' '];
-    const nitroPressed = !!this.keys['shift'];
+    const pad = this.padState;
+    const accelIn = Math.max(
+      this.keys['w'] || this.keys['arrowup'] ? 1 : 0,
+      pad ? Math.max(pad.rt, pad.moveY < -0.25 ? -pad.moveY : 0) : 0,
+    );
+    const brakeIn = Math.max(
+      this.keys['s'] || this.keys['arrowdown'] ? 1 : 0,
+      pad ? Math.max(pad.lt, pad.moveY > 0.25 ? pad.moveY : 0) : 0,
+    );
+    const kbSteer = (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0) - (this.keys['d'] || this.keys['arrowright'] ? 1 : 0);
+    const steerIn = THREE.MathUtils.clamp(kbSteer - (pad ? pad.moveX : 0), -1, 1);
+    const handbrake = !!this.keys[' '] || !!pad?.aDown;
+    const nitroPressed = !!this.keys['shift'] || !!pad?.bDown;
 
     const fx = Math.sin(car.yaw);
     const fz = Math.cos(car.yaw);
@@ -9163,9 +10175,10 @@ export class GTAOpenWorldGame extends xb.Script {
         forwardVel -= car.config.accel * 0.65 * dt;
       }
     } else {
-      // Natural rolling + quadratic aero drag for realistic arcade coasting
+      // Natural rolling + quadratic aero drag for realistic arcade coasting (and clean full stop at crawl speed)
       const dragRate = 0.96 + (Math.abs(forwardVel) / Math.max(1, maxSpd)) * 0.52;
       forwardVel *= Math.exp(-dragRate * dt);
+      if (Math.abs(forwardVel) < 0.32) forwardVel = 0;
     }
 
     if (handbrake) {
@@ -9187,7 +10200,7 @@ export class GTAOpenWorldGame extends xb.Script {
     // Velocity-sensitive steering + snappy counter-steer assist for tight arcade drifting
     const speedNorm = Math.min(1, Math.abs(forwardVel) / Math.max(1, car.config.maxSpeed));
     const maxSteer = THREE.MathUtils.lerp(0.68, driftingNow ? 0.50 : 0.38, speedNorm * 0.74);
-    const targetSteer = (steerLeft - steerRight) * maxSteer;
+    const targetSteer = steerIn * maxSteer;
     car.steerAngle = THREE.MathUtils.damp(car.steerAngle, targetSteer, 17.5, dt);
 
     const speedFactor = Math.min(1, Math.abs(forwardVel) / 5.4);
@@ -9216,7 +10229,7 @@ export class GTAOpenWorldGame extends xb.Script {
 
     // Tangential drift drive: carries brisk corner speed through tight arcade powerslides
     if (driftingNow && accelIn > 0) {
-      forwardVel = Math.min(maxSpd, forwardVel + Math.min(10.5, absLat * 0.56) * driftFactor * dt);
+      forwardVel = Math.min(maxSpd, forwardVel + Math.min(10.5, absLat * 0.56) * driftFactor * accelIn * dt);
     }
 
     car.vx = nfx * forwardVel + nrx * lateralVel;
@@ -9607,6 +10620,9 @@ export class GTAOpenWorldGame extends xb.Script {
             camAngleLabel: '',
           };
           this.stuntLandedTimer = 3.8;
+          this.actionReplayPromptTimer = 7.0;
+          this.actionReplayPromptText = `${tier} SKOK ${Math.round(jumpDist)}m • POWTÓRKA SLOW-MO [I]`;
+          this.replay?.markHighlight('stunt');
         }
         car.activeRampId = null;
         car.pitch = 0;
@@ -9800,9 +10816,17 @@ export class GTAOpenWorldGame extends xb.Script {
   }
 
   private updatePlayerHeli(h: MaverickEntity, dt: number) {
-    const fwdIn = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0) - (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
-    const turnIn = (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0) - (this.keys['d'] || this.keys['arrowright'] ? 1 : 0);
-    const upIn = (this.keys[' '] ? 1 : 0) - (this.keys['shift'] || this.keys['c'] ? 1 : 0);
+    const pad = this.padState;
+    const kbFwd = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0) - (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
+    const kbTurn = (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0) - (this.keys['d'] || this.keys['arrowright'] ? 1 : 0);
+    const kbUp = (this.keys[' '] ? 1 : 0) - (this.keys['shift'] || this.keys['c'] ? 1 : 0);
+    const fwdIn = THREE.MathUtils.clamp(kbFwd - (pad ? pad.moveY : 0), -1, 1);
+    const turnIn = THREE.MathUtils.clamp(
+      kbTurn - (pad ? pad.moveX : 0) + (pad?.lbDown ? 0.85 : 0) - (pad?.rbDown ? 0.85 : 0),
+      -1,
+      1,
+    );
+    const upIn = THREE.MathUtils.clamp(kbUp + (pad ? pad.rt - pad.lt + (pad.aDown ? 1 : 0) - (pad.bDown ? 1 : 0) : 0), -1, 1);
 
     // Smooth yaw turn & banking tilt
     h.yaw += turnIn * 1.65 * dt;
@@ -10011,13 +11035,17 @@ export class GTAOpenWorldGame extends xb.Script {
   }
 
   private updatePlayerOnFoot(dt: number) {
-    const fIn = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0) - (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
-    const sIn = (this.keys['d'] || this.keys['arrowright'] ? 1 : 0) - (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0);
-    const running = !!this.keys['shift'];
+    const pad = this.padState;
+    const kbF = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0) - (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
+    const kbS = (this.keys['d'] || this.keys['arrowright'] ? 1 : 0) - (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0);
+    const fIn = THREE.MathUtils.clamp(kbF - (pad ? pad.moveY : 0), -1, 1);
+    const sIn = THREE.MathUtils.clamp(kbS + (pad ? pad.moveX : 0), -1, 1);
+    const running = !!this.keys['shift'] || !!pad?.aDown || !!pad?.l3Down;
 
     let mx = 0;
     let mz = 0;
-    if (fIn !== 0 || sIn !== 0) {
+    const moveAnalogMag = Math.min(1, Math.hypot(fIn, sIn));
+    if (moveAnalogMag > 0.01) {
       // Decoupled 360° camera-relative movement (prevents A/D camera spin feedback loop!)
       const moveRefYaw = this.cameraMode === 'fps' ? this.playerFootYaw : this.camOnFootYaw + this.camOrbitYaw;
       const camFwdX = Math.sin(moveRefYaw);
@@ -10083,9 +11111,9 @@ export class GTAOpenWorldGame extends xb.Script {
       return;
     }
 
-    if (fIn !== 0 || sIn !== 0) {
-      // Crisp, energetic running & sprinting speed scaled for the sprawling Vice City map
-      const moveSpd = running ? 15.8 : 8.6;
+    if (moveAnalogMag > 0.01) {
+      // Crisp, energetic running & sprinting speed scaled by analog stick deflection
+      const moveSpd = (running ? 15.8 : 8.6) * (0.35 + 0.65 * moveAnalogMag);
       if (padY !== null) {
         // Walking freely on elevated sky-high rooftop helipad deck
         this.playerFootPos.x += mx * moveSpd * dt;
@@ -10213,11 +11241,11 @@ export class GTAOpenWorldGame extends xb.Script {
     const pPos = this.getPlayerPos();
     const isPlaying = this.mode === 'playing';
 
-    // Keep street patrol density at 3 cruisers in peaceful mode and surge chase reinforcements when wanted
+    // Scale police cruiser dispatch rate dramatically across 1★..5★
     if (isPlaying) {
       this.policeSpawnTimer -= dt;
       if (this.policeSpawnTimer <= 0) {
-        this.policeSpawnTimer = this.wantedLevel === 0 ? 4.5 : Math.max(1.6, 4.0 - this.wantedLevel * 0.45);
+        this.policeSpawnTimer = this.wantedLevel === 0 ? 4.5 : Math.max(0.7, 3.85 - this.wantedLevel * 0.65);
         this.spawnPoliceIfNeeded();
       }
     }
@@ -10255,6 +11283,50 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     }
 
+    // Populate shared civilian traffic update context once per frame (zero per-vehicle object churn)
+    this._trafficRemoteBuf.length = 0;
+    const remotes = this.mp?.getRemotePlayers();
+    if (remotes && remotes.length > 0) {
+      for (let ri = 0; ri < remotes.length; ri++) {
+        const rp = remotes[ri];
+        this._trafficRemoteBuf.push({
+          x: rp.x,
+          z: rp.z,
+          inVehicle: rp.mode === 'car',
+        });
+      }
+    }
+    const listenerYaw = this.playerCar
+      ? this.playerCar.yaw
+      : this.playerHeli
+        ? this.playerHeli.yaw
+        : this.playerFootYaw;
+    const trafficCtx = {
+      dt,
+      isPlaying,
+      wantedLevel: this.wantedLevel,
+      nsSignal,
+      ewSignal,
+      playerPos: pPos,
+      playerYaw: listenerYaw,
+      playerCar: this.playerCar,
+      playerOnFoot: isPlaying && !this.playerCar && !this.playerHeli && !this.transit?.getActiveVehicle(),
+      vehicles: this.vehicles,
+      pedestrians: this.pedestrians,
+      activePedIndices: this.activePedIndices,
+      busStops: this.transit ? this.transit.getBusStops() : [],
+      trams: this.transit ? this.transit.getStreetTramColliders() : null,
+      remotePlayers: this._trafficRemoteBuf,
+      resolveVehicleBuildingCollision: (x: number, z: number, yaw: number, hw: number, hl: number) =>
+        this.resolveVehicleBuildingCollision(x, z, yaw, hw, hl),
+      playTrafficHorn: (kind: string, pattern: 'tap' | 'short' | 'double' | 'long', dist: number, pan: number) =>
+        this.audio.playTrafficHorn(kind, pattern, dist, pan),
+      onCivilianHornTriggered: (hx: number, hz: number) => {
+        this._hornOriginVec.set(hx, 0, hz);
+        this.scareNearbyPedestrians(this._hornOriginVec, 11.5);
+      },
+    };
+
     for (const v of this.vehicles) {
       if (v.isPlayer) continue;
       if (v.isParked) {
@@ -10288,7 +11360,13 @@ export class GTAOpenWorldGame extends xb.Script {
           v.vz = 0;
           v.speed = 0;
         }
-        v.roll = THREE.MathUtils.damp(v.roll, 0, 8, dt);
+        const parkedRoll =
+          spd <= 0.15 && (v.config.kind === 'motorcycle' || v.config.kind === 'scooter')
+            ? 0.11
+            : spd <= 0.15 && v.config.kind === 'escooter'
+              ? 0.04
+              : 0;
+        v.roll = THREE.MathUtils.damp(v.roll, parkedRoll, 8, dt);
         v.pitch = THREE.MathUtils.damp(v.pitch, 0, 8, dt);
         continue;
       }
@@ -10298,17 +11376,18 @@ export class GTAOpenWorldGame extends xb.Script {
         //  0 = PIT Rear-Quarter Unit, 1 = Road-Grid Cutoff Interceptor, 2 = Box-In Flanker, 3 = Tactical SWAT Gunner
         const copIdx = parseInt(v.id.split('_')[1] || '0', 10);
         const roleCount = this.wantedLevel >= 3 ? 4 : 3;
-        const role = v.isSwat ? 3 : copIdx % roleCount;
+        const role = v.isSwat && this.wantedLevel >= 4 && copIdx % 2 === 1 ? 3 : copIdx % roleCount;
         const searchingLkp = !this.wantedSpottedNow && this.hasLastSpotted;
         const focusX = searchingLkp ? this.lastSpottedX : pPos.x;
         const focusZ = searchingLkp ? this.lastSpottedZ : pPos.z;
         const distToPlayer = Math.hypot(pPos.x - v.pos.x, pPos.z - v.pos.z);
         const dist = Math.hypot(focusX - v.pos.x, focusZ - v.pos.z);
 
-        // Tactical forward redeployment if a cruiser lags >185m behind a fast fleeing suspect
-        if (distToPlayer > 185) {
+        // Tactical forward redeployment when a cruiser lags behind a fast fleeing suspect
+        const redeployDist = this.wantedLevel >= 4 ? 138 : 168;
+        if (distToPlayer > redeployDist) {
           const nearbyRoads = ROAD_CENTERS.filter(
-            (rc) => Math.abs(rc - focusX) < 140 || Math.abs(rc - focusZ) < 140,
+            (rc) => Math.abs(rc - focusX) < 135 || Math.abs(rc - focusZ) < 135,
           );
           const roadPool = nearbyRoads.length > 0 ? nearbyRoads : ROAD_CENTERS;
           const pVx = this.playerCar ? this.playerCar.vx : Math.sin(this.playerFootYaw) * 8;
@@ -10317,13 +11396,15 @@ export class GTAOpenWorldGame extends xb.Script {
           const road = roadPool[Math.floor(Math.random() * roadPool.length)];
           const aheadSign = (axis === 'z' ? pVz : pVx) >= 0 ? 1 : -1;
           const baseAlong = axis === 'z' ? focusZ : focusX;
-          const along = THREE.MathUtils.clamp(baseAlong + aheadSign * (68 + Math.random() * 52), -1110, 1110);
+          const along = THREE.MathUtils.clamp(baseAlong + aheadSign * (64 + Math.random() * 48), -1110, 1110);
           const rx = axis === 'z' ? road + 3.4 : along;
           const rz = axis === 'z' ? along : road + 3.4;
-          if (Math.hypot(rx - pPos.x, rz - pPos.z) > 52) {
-            v.pos.set(rx, 0, rz);
-            v.yaw = Math.atan2(focusX - rx, focusZ - rz);
-            v.speed = 18;
+          if (Math.hypot(rx - pPos.x, rz - pPos.z) > 48) {
+            const rYaw = Math.atan2(focusX - rx, focusZ - rz);
+            const rCol = this.resolveVehicleBuildingCollision(rx, rz, rYaw, v.config.width * 0.5, v.config.length * 0.5);
+            v.pos.set(rCol.x, 0, rCol.z);
+            v.yaw = rYaw;
+            v.speed = 20 + this.wantedLevel * 2;
             v.vx = Math.sin(v.yaw) * v.speed;
             v.vz = Math.cos(v.yaw) * v.speed;
             v.stuckTimer = 0;
@@ -10343,35 +11424,35 @@ export class GTAOpenWorldGame extends xb.Script {
           aimZ = focusZ + Math.sin(sweepAng) * sweepR;
         } else if (role === 3) {
           v.policeTactic = 'gunner';
-          // Tactical standoff: position 24-30m out for disciplined LSPD/SWAT cover fire
+          // Tactical standoff: position 20-26m out for disciplined LSPD/SWAT cover fire
           const standoffAng = Math.atan2(v.pos.x - pPos.x, v.pos.z - pPos.z);
-          aimX = pPos.x + Math.sin(standoffAng) * 23;
-          aimZ = pPos.z + Math.cos(standoffAng) * 23;
-        } else if (this.playerCar && dist > 6) {
+          aimX = pPos.x + Math.sin(standoffAng) * 21;
+          aimZ = pPos.z + Math.cos(standoffAng) * 21;
+        } else if (this.playerCar && dist > 5) {
           const pSpeed = Math.abs(this.playerCar.speed);
           if (role === 0) {
             v.policeTactic = 'pit';
-            if (dist < 22 && pSpeed > 6.5) {
-              // Classic PIT maneuver: strike left or right rear quarter panel to spin suspect out
+            if (dist < 32 && pSpeed > 5.0) {
+              // Aggressive PIT maneuver: target rear quarter panel to spin fleeing suspect out
               const pYaw = this.playerCar.yaw;
               const side = copIdx % 2 === 0 ? 1 : -1;
               const fx = Math.sin(pYaw);
               const fz = Math.cos(pYaw);
               const rx = Math.cos(pYaw) * side;
               const rz = -Math.sin(pYaw) * side;
-              aimX = pPos.x - fx * 1.55 + rx * 1.85 + this.playerCar.vx * 0.25;
-              aimZ = pPos.z - fz * 1.55 + rz * 1.85 + this.playerCar.vz * 0.25;
+              aimX = pPos.x - fx * 1.65 + rx * 1.7 + this.playerCar.vx * 0.28;
+              aimZ = pPos.z - fz * 1.65 + rz * 1.7 + this.playerCar.vz * 0.28;
             }
           } else if (role === 1) {
             v.policeTactic = 'intercept';
-            // Snap predictive intercept to nearest upcoming road intersection ahead of fleeing player
-            const lead = THREE.MathUtils.clamp(dist / 36, 0.55, 1.45);
+            // Predictive road-grid cutoff ahead of fleeing player
+            const lead = THREE.MathUtils.clamp(dist / 34, 0.55, 1.55);
             const rawX = pPos.x + this.playerCar.vx * lead;
             const rawZ = pPos.z + this.playerCar.vz * lead;
             const snapX = Math.round(rawX / 52) * 52;
             const snapZ = Math.round(rawZ / 52) * 52;
-            aimX = THREE.MathUtils.lerp(rawX, snapX, 0.45);
-            aimZ = THREE.MathUtils.lerp(rawZ, snapZ, 0.45);
+            aimX = THREE.MathUtils.lerp(rawX, snapX, 0.42);
+            aimZ = THREE.MathUtils.lerp(rawZ, snapZ, 0.42);
           } else {
             v.policeTactic = 'flank';
             if (pSpeed > 2.5) {
@@ -10379,8 +11460,10 @@ export class GTAOpenWorldGame extends xb.Script {
               const side = copIdx % 2 === 0 ? 1 : -1;
               const perpX = Math.cos(pYaw) * side;
               const perpZ = -Math.sin(pYaw) * side;
-              aimX = pPos.x + perpX * 4.4 + this.playerCar.vx * 0.35;
-              aimZ = pPos.z + perpZ * 4.4 + this.playerCar.vz * 0.35;
+              // At 4-5 stars, flankers actively box-in & pinch inward instead of leaving wide gap
+              const pinchDist = this.wantedLevel >= 4 ? 2.8 : 4.0;
+              aimX = pPos.x + perpX * pinchDist + this.playerCar.vx * 0.36;
+              aimZ = pPos.z + perpZ * pinchDist + this.playerCar.vz * 0.36;
             }
           }
         } else {
@@ -10400,11 +11483,11 @@ export class GTAOpenWorldGame extends xb.Script {
 
         let desiredYaw = Math.atan2(dx, dz);
         let reversing = false;
-        if (v.stuckTimer > 0.85) {
+        if (v.stuckTimer > 0.78) {
           reversing = true;
-          v.avoidTimer = 0.65;
+          v.avoidTimer = 0.62;
           v.avoidDir = copIdx % 2 === 0 ? 1 : -1;
-          if (v.stuckTimer > 1.55) v.stuckTimer = 0;
+          if (v.stuckTimer > 1.45) v.stuckTimer = 0;
         }
 
         // Dual-whisker building obstacle probes so police navigate blocks smoothly
@@ -10434,39 +11517,41 @@ export class GTAOpenWorldGame extends xb.Script {
           const odx = v.pos.x - other.pos.x;
           const odz = v.pos.z - other.pos.z;
           const od = Math.hypot(odx, odz);
-          if (od < 7.5 && od > 0.01) {
+          if (od < 7.0 && od > 0.01) {
             const awayYaw = Math.atan2(odx, odz);
             const sepDiff = this.wrapAngle(awayYaw - desiredYaw);
-            desiredYaw += sepDiff * (1 - od / 7.5) * 0.45;
+            desiredYaw += sepDiff * (1 - od / 7.0) * 0.42;
           }
         }
 
         // Shortest-angle turn (O(1) finite-safe wrap prevents any Infinity hang)
         const angleDiff = this.wrapAngle(desiredYaw - v.yaw);
 
-        const maxTurn = (2.55 + this.wantedLevel * 0.25) * dt;
+        const maxTurn = (2.75 + this.wantedLevel * 0.34) * dt;
         if (reversing) {
-          v.yaw += v.avoidDir * maxTurn * 1.1;
-          v.speed = THREE.MathUtils.damp(v.speed, -8.5, 4.5, dt);
+          v.yaw += v.avoidDir * maxTurn * 1.12;
+          v.speed = THREE.MathUtils.damp(v.speed, -9.2, 4.8, dt);
         } else {
           v.yaw += THREE.MathUtils.clamp(angleDiff, -maxTurn, maxTurn);
-          const roleBoost = role === 1 ? 1.09 : role === 0 ? 1.04 : role === 3 ? 0.98 : 1.0;
+          const roleBoost = role === 1 ? 1.14 : role === 0 ? 1.10 : role === 3 ? 1.0 : 1.06;
+          // Rubberband catchup at 2-5 stars so high-speed supercars still feel real police pressure
+          const catchup = distToPlayer > 32 ? 1 + Math.min(0.32, (distToPlayer - 32) * 0.0042 + this.wantedLevel * 0.024) : 1.0;
           const targetSpeed = searchingLkp
-            ? Math.min(v.config.maxSpeed * 0.65, 19.5)
-            : role === 3 && distToPlayer < 26
-              ? Math.max(4.5, (this.playerCar ? Math.abs(this.playerCar.speed) : 0) * 0.75)
-              : dist > 9
-                ? Math.min(v.config.maxSpeed * roleBoost, 22 + this.wantedLevel * 3.5)
-                : dist > 4.5
-                  ? 12.2
-                  : 4.5;
-          v.speed = THREE.MathUtils.damp(v.speed, targetSpeed, 3.2, dt);
+            ? Math.min(v.config.maxSpeed * 0.68, 20.5)
+            : role === 3 && distToPlayer < 24
+              ? Math.max(5.5, (this.playerCar ? Math.abs(this.playerCar.speed) : 0) * 0.8)
+              : dist > 8.5
+                ? Math.min(v.config.maxSpeed * roleBoost * catchup, 24 + this.wantedLevel * 4.2)
+                : dist > 4.2
+                  ? 14.5 + this.wantedLevel * 0.8
+                  : 5.5;
+          v.speed = THREE.MathUtils.damp(v.speed, targetSpeed, 3.6 + this.wantedLevel * 0.25, dt);
         }
 
         // Occasional LSPD airhorn chirp when closing in fast
-        if (!reversing && !searchingLkp && distToPlayer < 24 && distToPlayer > 9 && this.policeHornCooldown <= 0 && Math.random() < dt * 0.22) {
+        if (!reversing && !searchingLkp && distToPlayer < 24 && distToPlayer > 9 && this.policeHornCooldown <= 0 && Math.random() < dt * 0.24) {
           this.audio.playPoliceHorn();
-          this.policeHornCooldown = 5.5 + Math.random() * 3.5;
+          this.policeHornCooldown = 5.0 + Math.random() * 3.0;
         }
 
         v.vx = Math.sin(v.yaw) * v.speed;
@@ -10496,361 +11581,33 @@ export class GTAOpenWorldGame extends xb.Script {
         if (
           this.wantedLevel >= 3 &&
           !searchingLkp &&
-          distToPlayer < (v.isSwat ? 52 : 42) &&
-          distToPlayer > 6 &&
+          distToPlayer < (v.isSwat ? 58 : 46) &&
+          distToPlayer > 5.5 &&
           this.policeFireCooldown <= 0 &&
           this.hasLineOfSight(v.pos.x, v.pos.z, pPos.x, pPos.z)
         ) {
-          this.policeFireCooldown = Math.max(v.isSwat ? 0.5 : 0.65, 1.75 - (this.wantedLevel - 3) * 0.42);
+          this.policeFireCooldown = Math.max(v.isSwat ? 0.38 : 0.48, 1.55 - (this.wantedLevel - 3) * 0.46);
           this._shotStartVec.set(v.pos.x + Math.sin(v.yaw) * 0.9, 1.58, v.pos.z + Math.cos(v.yaw) * 0.9);
           this._shotEndVec.set(
-            pPos.x + (Math.random() - 0.5) * 2.5,
+            pPos.x + (Math.random() - 0.5) * 2.2,
             pPos.y + 0.9 + Math.random() * 0.8,
-            pPos.z + (Math.random() - 0.5) * 2.5,
+            pPos.z + (Math.random() - 0.5) * 2.2,
           );
           this.spawnTracer(this._shotStartVec, this._shotEndVec, 0.026, 0xff9b38, 0.11, 0.94);
           this.spawnFlash(this._shotStartVec, 0.24, 0xffe099, 0.065, 0.95);
           this.spawnSparks(this._shotStartVec.x, this._shotStartVec.y, this._shotStartVec.z, 3);
           this.audio.playGunshot(v.isSwat ? 'rifle' : 'pistol');
-          if (Math.random() < (this.wantedLevel >= 5 ? 0.54 : 0.36)) {
+          if (Math.random() < (this.wantedLevel >= 5 ? 0.62 : 0.40)) {
             if (this.playerCar) {
-              this.playerCar.health = Math.max(10, this.playerCar.health - (v.isSwat ? 4.8 : 3.5));
+              this.playerCar.health = Math.max(10, this.playerCar.health - (v.isSwat ? 5.2 : 3.8));
               this.spawnSparks(pPos.x, 1.1, pPos.z, 4);
             } else {
-              this.applyDamage((v.isSwat ? 7 : 5) + this.wantedLevel);
+              this.applyDamage((v.isSwat ? 8 : 5) + this.wantedLevel);
             }
           }
         }
       } else {
-        if (v.isPolice) v.policeTactic = 'patrol';
-        // Ambient proximity streaming: keep lively civilian & patrolling LSPD traffic cruising around the player's current blocks!
-        const distFromPlayer = Math.hypot(v.pos.x - pPos.x, v.pos.z - pPos.z);
-        const streamDist = v.isPolice ? 195 : 178;
-        if ((v.panicTimer ?? 0) <= 0 && distFromPlayer > streamDist) {
-          const nextAxis: 'x' | 'z' = Math.random() > 0.5 ? 'z' : 'x';
-          const refCoord = nextAxis === 'z' ? pPos.x : pPos.z;
-          const roadRadius = v.isPolice ? 155 : 128;
-          const nearbyRoads = ROAD_CENTERS.filter((rc) => Math.abs(rc - refCoord) < roadRadius);
-          const pickRoad =
-            nearbyRoads.length > 0
-              ? nearbyRoads[Math.floor(Math.random() * nearbyRoads.length)]
-              : ROAD_CENTERS.reduce((best, rc) =>
-                  Math.abs(rc - refCoord) < Math.abs(best - refCoord) ? rc : best,
-                ROAD_CENTERS[0]);
-          const nextDir: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
-          const laneOff = nextAxis === 'z' ? (nextDir === 1 ? -3.4 : 3.4) : (nextDir === 1 ? 3.4 : -3.4);
-          const baseAlong = nextAxis === 'z' ? pPos.z : pPos.x;
-          const spawnSign = Math.random() > 0.5 ? 1 : -1;
-          const along = THREE.MathUtils.clamp(baseAlong + spawnSign * (56 + Math.random() * 58), -1110, 1110);
-          const sx = nextAxis === 'z' ? pickRoad + laneOff : along;
-          const sz = nextAxis === 'z' ? along : pickRoad + laneOff;
-          let spotClear = Math.hypot(sx - pPos.x, sz - pPos.z) > 54;
-          if (spotClear) {
-            for (let oi = 0; oi < this.vehicles.length; oi++) {
-              const o = this.vehicles[oi];
-              if (o === v) continue;
-              const odx = o.pos.x - sx;
-              const odz = o.pos.z - sz;
-              if (odx * odx + odz * odz < 9.5 * 9.5) {
-                spotClear = false;
-                break;
-              }
-            }
-          }
-          if (spotClear) {
-            v.laneAxis = nextAxis;
-            v.laneDir = nextDir;
-            v.laneCoord = pickRoad + laneOff;
-            v.pos.set(sx, 0, sz);
-            v.yaw = nextAxis === 'z' ? (nextDir === 1 ? 0 : Math.PI) : nextDir === 1 ? Math.PI / 2 : -Math.PI / 2;
-            v.speed = v.cruiseSpeed * 0.85;
-            v.lastTurnKey = '';
-            v.stuckTimer = 0;
-            v.avoidTimer = 0;
-          }
-        }
-
-        // Smart civilian & patrol traffic AI: boundary-aware turning, cornering slowdown, traffic signals & overtaking!
-        const along = v.laneAxis === 'z' ? v.pos.z : v.pos.x;
-        let approachingTurn = false;
-        const maxRoadCoord = 1090;
-        for (const rc of ROAD_CENTERS) {
-          const dToRc = (rc - along) * v.laneDir;
-          if (dToRc > 2.2 && dToRc < 13.0 && Math.abs(rc) > maxRoadCoord - 20) {
-            approachingTurn = true;
-          }
-          if (Math.abs(along - rc) < 2.1) {
-            const turnKey = `${v.laneAxis}_${rc}`;
-            if (v.lastTurnKey !== turnKey) {
-              v.lastTurnKey = turnKey;
-              const mustTurn = Math.abs(along) > maxRoadCoord;
-              const turnChance = mustTurn ? 1.0 : v.laneAxis === 'z' && Math.abs(v.laneCoord - ROAD_CENTERS[ROAD_CENTERS.length - 1]) < 8 ? 0.24 : 0.36;
-              if (Math.random() < turnChance) {
-                const nextAxis: 'x' | 'z' = v.laneAxis === 'z' ? 'x' : 'z';
-                const perpPos = nextAxis === 'z' ? v.pos.z : v.pos.x;
-                // Avoid turning straight into the eastern ocean or outer world boundary!
-                let nextDir: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
-                if (perpPos > maxRoadCoord - 20) nextDir = -1;
-                else if (perpPos < -(maxRoadCoord - 20)) nextDir = 1;
-                const nextLaneOff = nextAxis === 'z' ? (nextDir === 1 ? -3.4 : 3.4) : (nextDir === 1 ? 3.4 : -3.4);
-                v.laneAxis = nextAxis;
-                v.laneDir = nextDir;
-                v.laneCoord = rc + nextLaneOff;
-                v.lastTurnKey = `${nextAxis}_${rc}`;
-                approachingTurn = true;
-              }
-            }
-            break;
-          }
-        }
-
-        if (this.npcHornCooldown > 0) this.npcHornCooldown = Math.max(0, this.npcHornCooldown - dt * 0.25);
-
-        // Civilian traffic reactions: panic-flee gunshots/explosions & pull aside for high-speed chases!
-        let lanePullOff = 0;
-        const isPanicked = (v.panicTimer ?? 0) > 0;
-        if (isPanicked) {
-          v.panicTimer = Math.max(0, (v.panicTimer ?? 0) - dt);
-        }
-        if ((v.pullOverTimer ?? 0) > 0) {
-          v.pullOverTimer = Math.max(0, (v.pullOverTimer ?? 0) - dt);
-        }
-        if (v.avoidTimer > 0) {
-          v.avoidTimer = Math.max(0, v.avoidTimer - dt);
-        }
-
-        if (isPlaying && !v.isPolice && this.playerCar) {
-          const pSpeed = Math.abs(this.playerCar.speed);
-          const pdx = v.pos.x - this.playerCar.pos.x;
-          const pdz = v.pos.z - this.playerCar.pos.z;
-          const pDist = Math.hypot(pdx, pdz);
-          if (pDist < 34 && (pSpeed > 13 || this.wantedLevel >= 1)) {
-            const pfx = Math.sin(this.playerCar.yaw);
-            const pfz = Math.cos(this.playerCar.yaw);
-            const ahead = pdx * pfx + pdz * pfz;
-            const lat = pdx * pfz - pdz * pfx;
-            if (ahead > -2 && ahead < 30 && Math.abs(lat) < 7.5) {
-              v.pullOverTimer = 1.6;
-              v.pullOverSide = lat >= 0 ? 1 : -1;
-              if (pDist < 15 && pSpeed > 16) this.tryNpcHorn();
-            }
-          }
-        }
-        if (!v.isPolice && (v.pullOverTimer ?? 0) > 0) {
-          lanePullOff = (v.pullOverSide ?? 1) * 2.15;
-        } else if (v.avoidTimer > 0) {
-          lanePullOff = v.avoidDir * 3.1;
-        }
-
-        // Aim slightly ahead onto target laneCoord (+ temporary pull-over / overtake offset)
-        const lookAhead = 9.5;
-        const aimX = v.laneAxis === 'z' ? v.laneCoord + lanePullOff : v.pos.x + v.laneDir * lookAhead;
-        const aimZ = v.laneAxis === 'z' ? v.pos.z + v.laneDir * lookAhead : v.laneCoord + lanePullOff;
-        const targetYaw = Math.atan2(aimX - v.pos.x, aimZ - v.pos.z);
-
-        let diff = targetYaw - v.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        v.yaw += THREE.MathUtils.clamp(diff, -(isPanicked ? 3.1 : 2.3) * dt, (isPanicked ? 3.1 : 2.3) * dt);
-
-        // Forward radar check for traffic signals, slower/stopped vehicles & crossing pedestrians
-        const fx = Math.sin(v.yaw);
-        const fz = Math.cos(v.yaw);
-        let desiredSpeed = isPanicked ? Math.min(v.config.maxSpeed, v.cruiseSpeed * (v.panicSpeedMul ?? 1.75)) : v.cruiseSpeed;
-        if (!isPanicked && (approachingTurn || Math.abs(diff) > 0.28)) {
-          desiredSpeed = Math.min(desiredSpeed, Math.max(6.2, v.cruiseSpeed * 0.58));
-        }
-        if ((v.pullOverTimer ?? 0) > 0 && !isPanicked) {
-          desiredSpeed = Math.min(desiredSpeed, 5.2);
-        }
-        // AI city buses gently decelerate and hold at illuminated bus stops so commuters can board
-        if (v.config.kind === 'bus' && !isPanicked) {
-          const bStops = this.transit.getBusStops();
-          for (let bs = 0; bs < bStops.length; bs++) {
-            const st = bStops[bs];
-            const distBs = Math.hypot(st.x - v.pos.x, st.z - v.pos.z);
-            if (distBs < 14.5) {
-              const bPhase = (Math.floor(performance.now() * 0.001 + bs * 3.1) % 9);
-              if (bPhase < 3) {
-                desiredSpeed = distBs < 9.5 ? 0 : Math.min(desiredSpeed, 4.2);
-              }
-              break;
-            }
-          }
-        }
-
-        // Obey synchronized downtown/midtown N-S and E-W intersection traffic signals
-        let stoppedAtSignal = false;
-        if (!isPanicked) {
-          const axisSig = v.laneAxis === 'z' ? nsSignal : ewSignal;
-          if (axisSig !== 'green') {
-            for (const rc of ROAD_CENTERS) {
-              // Obey signalized core & midtown avenues ([-420..420]) before entering stop bar
-              if (Math.abs(rc) > 420) continue;
-              const stopPos = rc - v.laneDir * 9.8;
-              const distToStop = (stopPos - along) * v.laneDir;
-              if (distToStop > -0.6 && distToStop < 18.0) {
-                const sigSpd = distToStop < 2.2 ? 0 : Math.max(0, ((distToStop - 2.2) / 15.8) * v.cruiseSpeed);
-                if (sigSpd < desiredSpeed) desiredSpeed = sigSpd;
-                if (distToStop < 4.5) stoppedAtSignal = true;
-                break;
-              }
-            }
-          }
-        }
-
-        const distSqToP = (v.pos.x - pPos.x) * (v.pos.x - pPos.x) + (v.pos.z - pPos.z) * (v.pos.z - pPos.z);
-        const nearForAi = distSqToP < 155 * 155;
-        let blockedByStationary = false;
-        if (nearForAi) {
-          const myHalfL = v.config.length * 0.5;
-          const myHalfW = v.config.width * 0.5;
-          for (const other of this.vehicles) {
-            if (other === v) continue;
-            const odx = other.pos.x - v.pos.x;
-            if (odx > 18 || odx < -18) continue;
-            const odz = other.pos.z - v.pos.z;
-            if (odz > 18 || odz < -18) continue;
-            const fwd = odx * fx + odz * fz;
-            const minGap = myHalfL + other.config.length * 0.5 + 1.8;
-            if (fwd > 0 && fwd < minGap + 11.5) {
-              const lat = Math.abs(-odx * fz + odz * fx);
-              const latBound = myHalfW + other.config.width * 0.5 + (isPanicked ? 0.35 : 0.72);
-              if (lat < latBound) {
-                const gapSpeed = fwd < minGap ? 0 : Math.max(0, desiredSpeed * ((fwd - minGap) / 11.5));
-                if (gapSpeed < desiredSpeed) desiredSpeed = gapSpeed;
-                if (fwd < minGap + 4.2 && (other.isParked || Math.abs(other.speed) < 0.8)) {
-                  blockedByStationary = true;
-                }
-              }
-            }
-          }
-          // Yield cleanly to street trams crossing intersections ahead!
-          const trams = this.transit?.getStreetTramColliders();
-          if (trams) {
-            for (let ti = 0; ti < trams.length; ti++) {
-              const tr = trams[ti];
-              const tdx = tr.x - v.pos.x;
-              if (tdx > 20 || tdx < -20) continue;
-              const tdz = tr.z - v.pos.z;
-              if (tdz > 20 || tdz < -20) continue;
-              const fwd = tdx * fx + tdz * fz;
-              const lat = Math.abs(-tdx * fz + tdz * fx);
-              const minTramGap = myHalfL + tr.halfL + 1.6;
-              if (fwd > 0 && fwd < minTramGap + 10 && lat < myHalfW + tr.halfL + 0.8) {
-                const gapSpeed = fwd < minTramGap ? 0 : Math.max(0, desiredSpeed * ((fwd - minTramGap) / 10));
-                if (gapSpeed < desiredSpeed) desiredSpeed = gapSpeed;
-              }
-            }
-          }
-        }
-
-        // Smart overtake around parked cars / stalled wrecks only when adjacent lane is clear!
-        if (blockedByStationary && !stoppedAtSignal && !isPanicked) {
-          v.stuckTimer += dt;
-          if (v.stuckTimer > 0.72 && v.avoidTimer <= 0) {
-            const tryDir = (v.laneCoord % 52) >= 0 ? -1 : 1;
-            let sideClear = true;
-            const sideVecX = v.laneAxis === 'z' ? tryDir * 3.1 : 0;
-            const sideVecZ = v.laneAxis === 'x' ? tryDir * 3.1 : 0;
-            for (const other of this.vehicles) {
-              if (other === v) continue;
-              const ox = other.pos.x - (v.pos.x + sideVecX);
-              const oz = other.pos.z - (v.pos.z + sideVecZ);
-              if (ox * ox + oz * oz < 4.8 * 4.8) {
-                sideClear = false;
-                break;
-              }
-            }
-            if (sideClear) {
-              v.avoidTimer = 2.6;
-              v.avoidDir = tryDir;
-              v.stuckTimer = 0;
-            }
-            if (distSqToP < 28 * 28) this.tryNpcHorn();
-          }
-        } else {
-          v.stuckTimer = Math.max(0, v.stuckTimer - dt * 2);
-        }
-
-        if (distSqToP < 110 * 110) {
-          const activeIdx = this.activePedIndices;
-          for (let api = 0; api < activeIdx.length; api++) {
-            const ped = this.pedestrians[activeIdx[api]];
-            if (ped.knockedDown || ped.aiState === 'dive') continue;
-            const pdx = ped.pos.x - v.pos.x;
-            if (pdx > 11 || pdx < -11) continue;
-            const pdz = ped.pos.z - v.pos.z;
-            if (pdz > 11 || pdz < -11) continue;
-            const fwd = pdx * fx + pdz * fz;
-            const checkRange = ped.aiState === 'jaywalk' || ped.aiState === 'cross' ? 10.5 : 7.8;
-            if (fwd > 0 && fwd < checkRange) {
-              const lat = Math.abs(-pdx * fz + pdz * fx);
-              if (lat < 2.25) {
-                desiredSpeed = Math.min(desiredSpeed, isPanicked ? 7.5 : fwd < 5.0 ? 0 : 2.8);
-                if (!isPanicked && ped.aiState === 'jaywalk' && fwd < 8.5 && distSqToP < 38 * 38) {
-                  this.tryNpcHorn();
-                }
-              }
-            }
-          }
-        }
-
-        v.braking = desiredSpeed < v.speed - 0.9 || desiredSpeed < 0.6;
-        const accelDamp = v.braking ? 5.2 : isPanicked ? 3.8 : 2.1;
-        v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, accelDamp, dt);
-        v.vx = Math.sin(v.yaw) * v.speed;
-        v.vz = Math.cos(v.yaw) * v.speed;
-
-        const next = this.resolveVehicleBuildingCollision(
-          v.pos.x + v.vx * dt,
-          v.pos.z + v.vz * dt,
-          v.yaw,
-          v.config.width * 0.5,
-          v.config.length * 0.5,
-        );
-        v.pos.x = next.x;
-        v.pos.z = next.z;
-        if (next.hit) {
-          v.laneDir = v.laneDir === 1 ? -1 : 1;
-          v.speed *= -0.2;
-          v.vx = Math.sin(v.yaw) * v.speed;
-          v.vz = Math.cos(v.yaw) * v.speed;
-        }
-
-        // Turn around smoothly at full 60x60 metropolis road limits
-        if (v.laneAxis === 'z' && Math.abs(v.pos.z) > 1554) {
-          v.laneDir = v.pos.z > 0 ? -1 : 1;
-          v.pos.z = Math.sign(v.pos.z) * 1552;
-          v.lastTurnKey = '';
-        } else if (v.laneAxis === 'x' && Math.abs(v.pos.x) > 1554) {
-          v.laneDir = v.pos.x > 0 ? -1 : 1;
-          v.pos.x = Math.sign(v.pos.x) * 1552;
-          v.lastTurnKey = '';
-        }
-
-        if (v.mesh.visible) {
-          const npcTwoWheel = isTwoWheelerKind(v.config.kind);
-          const rollTarget = npcTwoWheel
-            ? THREE.MathUtils.clamp(-diff * 0.45, -0.36, 0.36)
-            : THREE.MathUtils.clamp(-diff * 0.08, -0.07, 0.07);
-          v.roll = THREE.MathUtils.damp(v.roll, rollTarget, npcTwoWheel ? 9 : 7, dt);
-          for (const fp of v.frontPivots) fp.rotation.y = THREE.MathUtils.clamp(diff * 1.25, -0.42, 0.42);
-          for (const w of v.wheels) w.rotation.x += (v.speed / 0.38) * dt;
-          for (const bl of v.brakeLights) {
-            (bl.material as THREE.MeshStandardMaterial).emissiveIntensity = v.braking ? 4.4 : 1.65;
-          }
-          if (v.brakeGlowSprites) {
-            for (const gs of v.brakeGlowSprites) {
-              (gs.material as THREE.SpriteMaterial).opacity = v.braking ? 0.85 : 0.38;
-            }
-          }
-          if (v.brakeGlowPools) {
-            for (const bp of v.brakeGlowPools) {
-              (bp.material as THREE.MeshBasicMaterial).opacity = v.braking ? 0.5 : 0.16;
-            }
-          }
-        }
+        this.traffic.updateCivilianVehicle(v, trafficCtx);
       }
     }
   }
@@ -10860,8 +11617,9 @@ export class GTAOpenWorldGame extends xb.Script {
     const activeDistSq = 185 * 185;
     const trams = this.transit ? this.transit.getStreetTramColliders() : [];
 
-    // Collect active vehicle indices once to avoid scanning distant parked/background traffic
-    const activeIndices: number[] = [];
+    // Collect active vehicle indices once in pooled array to eliminate per-frame GC churn
+    const activeIndices = this._activeVehIndicesBuf;
+    activeIndices.length = 0;
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       const dx = v.pos.x - pPos.x;
@@ -10950,14 +11708,34 @@ export class GTAOpenWorldGame extends xb.Script {
                   this.raiseWantedLevel(other.isPolice ? 2 : 1, other.isPolice ? 'TARANOWANIE RADIOWOZU!' : 'WYPADEK DROGOWY!');
                 }
                 if (other.isPolice && this.wantedLevel > 0) {
-                  this.applyDamage(impact * 8);
+                  this.applyDamage(impact * (7 + this.wantedLevel * 1.2));
                   const pCar = a.isPlayer ? a : b;
+                  const pFwdDot =
+                    (other.pos.x - pCar.pos.x) * Math.sin(pCar.yaw) +
+                    (other.pos.z - pCar.pos.z) * Math.cos(pCar.yaw);
+                  const isRearQuarterHit = pFwdDot < 0.4;
+                  const pitMult = (isRearQuarterHit ? 0.34 : 0.22) + this.wantedLevel * 0.04;
                   const pitTorque = ((other.pos.x - pCar.pos.x) * Math.cos(pCar.yaw) - (other.pos.z - pCar.pos.z) * Math.sin(pCar.yaw)) >= 0 ? -1 : 1;
-                  pCar.yaw += pitTorque * impact * 0.24;
+                  pCar.yaw += pitTorque * impact * pitMult;
+                  if (isRearQuarterHit && impact > 0.26) {
+                    const kick = impact * (2.6 + this.wantedLevel * 0.45) * pitTorque;
+                    pCar.vx += Math.cos(pCar.yaw) * kick;
+                    pCar.vz -= Math.sin(pCar.yaw) * kick;
+                    this.audio.playTirePop();
+                  }
                   if (this.policeHornCooldown <= 0) {
                     this.audio.playPoliceHorn();
-                    this.policeHornCooldown = 3.8;
+                    this.policeHornCooldown = 3.2;
                   }
+                } else if (!other.isPolice && !other.isParked) {
+                  // Civilian driver blasts an angry horn & flashes headlights on bumper hit!
+                  const pCar = a.isPlayer ? a : b;
+                  this.traffic?.onVehicleBump(
+                    other,
+                    pCar.pos,
+                    pCar.yaw,
+                    (kind, pattern, dist, pan) => this.audio.playTrafficHorn(kind, pattern, dist, pan),
+                  );
                 }
               }
             }
@@ -12239,6 +13017,18 @@ export class GTAOpenWorldGame extends xb.Script {
       this.lastSpottedX = pPos.x;
       this.lastSpottedZ = pPos.z;
       this.hasLastSpotted = true;
+
+      // Active GTA-style pursuit escalation: sustained fleeing while in police sight ramps heat -> next star
+      if (this.wantedLevel < 5 && !inOwnedSafehouse) {
+        const speedBonus = pSpd > 22 ? 4.5 : pSpd > 10 ? 2.2 : 0.6;
+        const closePressure = closestCop < 32 ? 4.0 : closestCop < 60 ? 2.0 : 0.8;
+        const heliPressure = spottedByHeli ? 3.2 : 0;
+        const tierDamp = 1 / (1 + (this.wantedLevel - 1) * 0.28);
+        this.crimeHeat += (5.2 + speedBonus + closePressure + heliPressure) * tierDamp * dt;
+        if (this.crimeHeat >= 100) {
+          this.raiseWantedLevel(1, 'ESKALACJA POŚCIGU LSPD!', 0);
+        }
+      }
     }
 
     // Evasion check: hide inside an owned safehouse (3x faster) or break line of sight to evade!
@@ -12347,30 +13137,62 @@ export class GTAOpenWorldGame extends xb.Script {
       this.cameraMode !== 'fps' &&
       this.cameraMode !== 'cockpit'
     ) {
-      // LS Customs 360° studio showcase orbit camera (offset right of the left-hand drawer)
-      const idleSpin = this.isDraggingCam || this.pointerLocked ? 0 : performance.now() * 0.00028;
-      const showYaw = baseYaw + Math.PI * 0.78 + this.camOrbitYaw + idleSpin;
-      const dist = 5.45 * this.camZoomScale;
-      const pitchOff = THREE.MathUtils.clamp(this.camOrbitPitch, 0.04, 0.85);
-      const camH = 1.48 + Math.sin(pitchOff) * 2.3;
+      // Context-aware LS Customs 360° studio showcase orbit camera (adapts to Paint / Neon / Aero / Perf tab!)
+      const activeGarageTab = this.hud.getGarageTab?.() ?? 'paint';
+      const idleSpin = this.isDraggingCam || this.pointerLocked ? 0 : performance.now() * 0.00032;
+      let tabYawOff = Math.PI * 0.78;
+      let tabDist = 5.45;
+      let tabCamH = 1.48;
+      let tabLookY = 0.78;
+      let tabFov = 48;
+      let tabLabel = 'MOD SHOP • LAKIER 360°';
+      if (activeGarageTab === 'neon') {
+        // Dramatic low asphalt-level camera showcasing neon underglow tubes & glowing ground pool
+        tabYawOff = Math.PI * 0.62;
+        tabDist = 4.9;
+        tabCamH = 0.62;
+        tabLookY = 0.36;
+        tabFov = 50;
+        tabLabel = 'MOD SHOP • PODGLĄD NEONÓW';
+      } else if (activeGarageTab === 'body') {
+        // Rear 3/4 rim & spoiler spotlight
+        tabYawOff = Math.PI * 1.24;
+        tabDist = 5.15;
+        tabCamH = 1.28;
+        tabLookY = 0.74;
+        tabFov = 46;
+        tabLabel = 'MOD SHOP • FELGI I AERO';
+      } else if (activeGarageTab === 'perf') {
+        // Dynamic exhaust / dyno rev angle
+        tabYawOff = this.dynoRevTimer > 0 ? Math.PI * 1.12 : Math.PI * 0.35;
+        tabDist = 4.95;
+        tabCamH = 1.18;
+        tabLookY = 0.72;
+        tabFov = 46;
+        tabLabel = this.dynoRevTimer > 0 ? 'MOD SHOP • DYNO TEST!' : 'MOD SHOP • SILNIK & TURBO';
+      }
+      const showYaw = baseYaw + tabYawOff + this.camOrbitYaw + idleSpin;
+      const dist = tabDist * this.camZoomScale;
+      const pitchOff = THREE.MathUtils.clamp(this.camOrbitPitch, 0.02, 0.85);
+      const camH = activeGarageTab === 'neon' ? tabCamH + Math.sin(pitchOff) * 0.8 : tabCamH + Math.sin(pitchOff) * 1.9;
       _camPos.set(
         pPos.x + Math.sin(showYaw) * dist,
-        Math.max(0.85, pPos.y + camH),
+        Math.max(0.46, pPos.y + camH),
         pPos.z + Math.cos(showYaw) * dist,
       );
       // Shift look target slightly left in camera space so the car sits cleanly in the right 2/3 of the viewport
       const camRightX = Math.cos(showYaw);
       const camRightZ = -Math.sin(showYaw);
       _vecB.set(
-        pPos.x - camRightX * 0.75,
-        pPos.y + 0.78,
-        pPos.z + camRightZ * 0.75,
+        pPos.x - camRightX * 0.78,
+        pPos.y + tabLookY,
+        pPos.z + camRightZ * 0.78,
       );
       cam.position.lerp(_camPos, 1 - Math.exp(-7.5 * dt));
       cam.lookAt(_vecB);
-      targetFov = 48;
+      targetFov = tabFov;
       targetRoll = 0;
-      this.cinemaLabel = 'LS CUSTOMS • PODGLĄD 360°';
+      this.cinemaLabel = tabLabel;
     } else if (activeTransit) {
       const isInteriorView = this.cameraMode === 'cockpit' || this.cameraMode === 'fps';
       if (isInteriorView) {
@@ -12512,72 +13334,155 @@ export class GTAOpenWorldGame extends xb.Script {
       cam.lookAt(_vecB);
       this.cinemaLabel = `SLOW-MO • ${this.stuntCamAngleLabel}`;
     } else if (this.cameraMode === 'cinematic') {
-      // 2. Dynamic Shootout Action-Cam (over-the-shoulder on foot, dynamic pursuit tracking in car!)
-      if (this.shootoutTimer > 0) {
-        let threatX = pPos.x + Math.sin(baseYaw) * 20;
-        let threatZ = pPos.z + Math.cos(baseYaw) * 20;
-        let bestCopD = 999;
+      const tNow = performance.now() * 0.001;
+      const isPolicePursuit = this.wantedLevel >= 1 && !!this.playerCar;
+      let nearestCop: VehicleEntity | null = null;
+      let bestCopD = 95;
+      if (isPolicePursuit || this.shootoutTimer > 0) {
         for (const v of this.vehicles) {
           if (!v.isPolice || v.isPlayer) continue;
           const d = Math.hypot(v.pos.x - pPos.x, v.pos.z - pPos.z);
           if (d < bestCopD) {
             bestCopD = d;
-            threatX = v.pos.x;
-            threatZ = v.pos.z;
+            nearestCop = v;
           }
         }
-        if (!this.playerCar) {
-          // Tactical right-shoulder action cam
-          const shoulderRight = baseYaw - Math.PI * 0.5;
-          _camPos.set(
-            pPos.x - Math.sin(yaw) * 3.7 + Math.sin(shoulderRight) * 0.85,
-            pPos.y + 1.72,
-            pPos.z - Math.cos(yaw) * 3.7 + Math.cos(shoulderRight) * 0.85,
-          );
-          _vecB.set(
-            pPos.x + Math.sin(baseYaw) * 14,
-            pPos.y + 1.38,
-            pPos.z + Math.cos(baseYaw) * 14,
-          );
-          targetFov = 50;
-          this.cinemaLabel = 'AKCJA TAKTYCZNA • STRZELANINA';
-        } else {
-          // Dynamic low rear-quarter pursuit action cam angled toward nearby cruiser
-          const threatAng = Math.atan2(threatX - pPos.x, threatZ - pPos.z);
-          const rearAng = baseYaw + Math.PI * 0.82;
-          _camPos.set(
-            pPos.x + Math.sin(rearAng) * 7.8,
-            pPos.y + 2.15,
-            pPos.z + Math.cos(rearAng) * 7.8,
-          );
-          _vecB.set(
-            THREE.MathUtils.lerp(pPos.x + Math.sin(baseYaw) * 4, pPos.x + Math.sin(threatAng) * 6, bestCopD < 55 ? 0.35 : 0),
-            pPos.y + 1.35,
-            THREE.MathUtils.lerp(pPos.z + Math.cos(baseYaw) * 4, pPos.z + Math.cos(threatAng) * 6, bestCopD < 55 ? 0.35 : 0),
-          );
-          targetFov = 62 + speedRatio * 10;
-          targetRoll = -this.playerCar.steerAngle * 0.08;
-          this.cinemaLabel = 'POŚCIG • KAMERA AKCJI';
-        }
+      }
+
+      if (this.shootoutTimer > 0 && !this.playerCar) {
+        // Tactical over-the-shoulder action cam on foot
+        const shoulderRight = baseYaw - Math.PI * 0.5;
+        _camPos.set(
+          pPos.x - Math.sin(yaw) * 3.7 + Math.sin(shoulderRight) * 0.85,
+          pPos.y + 1.72,
+          pPos.z - Math.cos(yaw) * 3.7 + Math.cos(shoulderRight) * 0.85,
+        );
+        _vecB.set(
+          pPos.x + Math.sin(baseYaw) * 14,
+          pPos.y + 1.38,
+          pPos.z + Math.cos(baseYaw) * 14,
+        );
+        targetFov = 50;
+        this.cinemaLabel = 'AKCJA TAKTYCZNA • STRZELANINA';
         cam.position.lerp(_camPos, 1 - Math.exp(-8.5 * dt));
         cam.lookAt(_vecB);
-      } else {
-        // 3. Vehicle / On-Foot Cinematic Orbit Auto-Director (cycles smoothly every 5.5s!)
+      } else if (isPolicePursuit && this.playerCar) {
+        // Hollywood High-Speed Police Chase Action Director (6 dynamic action-replay angles!)
+        const cutInterval = Math.abs(this.playerCar.speed) > 26 ? 3.2 : 4.2;
         this.cinemaShotTimer += dt;
-        if (this.cinemaShotTimer >= 5.5) {
+        if (this.cinemaShotTimer >= cutInterval) {
+          this.cinemaShotTimer = 0;
+          this.cinemaShotIdx = (this.cinemaShotIdx + 1) % 6;
+          this.cinemaFlybyValid = false;
+        }
+        const shot = this.cinemaShotIdx % 6;
+        let camLerpSpeed = 7.6;
+
+        if (shot === 0 && nearestCop && bestCopD > 4.0) {
+          // 1. Police Cruiser Bumper Cam looking past flashing siren lightbar onto player car!
+          const chaseYaw = Math.atan2(pPos.x - nearestCop.pos.x, pPos.z - nearestCop.pos.z);
+          const rightX = Math.cos(chaseYaw);
+          const rightZ = -Math.sin(chaseYaw);
+          _camPos.set(
+            nearestCop.pos.x - Math.sin(chaseYaw) * 4.4 + rightX * 1.45,
+            Math.max(1.25, nearestCop.pos.y + 1.85),
+            nearestCop.pos.z - Math.cos(chaseYaw) * 4.4 + rightZ * 1.45,
+          );
+          _vecB.set(
+            THREE.MathUtils.lerp(nearestCop.pos.x, pPos.x, 0.8),
+            pPos.y + 1.05,
+            THREE.MathUtils.lerp(nearestCop.pos.z, pPos.z, 0.8),
+          );
+          targetFov = 50 + speedRatio * 10;
+          targetRoll = -this.playerCar.steerAngle * 0.09;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • ZDERZAK RADIOWOZU [F8]`;
+        } else if (shot === 1) {
+          // 2. Roadside Telephoto Action Flyby (stationary track-by anchored ahead of the speeding chase!)
+          const anchorDist = Math.hypot(this.cinemaFlybyAnchor.x - pPos.x, this.cinemaFlybyAnchor.z - pPos.z);
+          if (!this.cinemaFlybyValid || anchorDist > 48) {
+            const side = Math.sin(tNow * 1.7) >= 0 ? 1 : -1;
+            const ahead = Math.max(16, Math.abs(this.playerCar.speed) * 0.95);
+            this.cinemaFlybyAnchor.set(
+              pPos.x + Math.sin(baseYaw) * ahead + Math.cos(baseYaw) * side * 8.5,
+              Math.max(1.15, pPos.y + 1.65),
+              pPos.z + Math.cos(baseYaw) * ahead - Math.sin(baseYaw) * side * 8.5,
+            );
+            this.cinemaFlybyValid = true;
+          }
+          _camPos.copy(this.cinemaFlybyAnchor);
+          _vecB.set(pPos.x, pPos.y + 1.0, pPos.z);
+          targetFov = THREE.MathUtils.clamp(60 - anchorDist * 0.42, 34, 62);
+          targetRoll = 0.045;
+          camLerpSpeed = 14.0;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • PRZELOT ZDERZAKA [F8]`;
+        } else if (shot === 2) {
+          // 3. Asphalt-Scraping Low Wheel Cam
+          const lowAng = baseYaw + Math.PI - 0.56 + Math.sin(tNow * 0.9) * 0.14;
+          _camPos.set(
+            pPos.x + Math.sin(lowAng) * 5.2,
+            Math.max(0.55, pPos.y + 0.78),
+            pPos.z + Math.cos(lowAng) * 5.2,
+          );
+          _vecB.set(pPos.x + Math.sin(baseYaw) * 2.8, pPos.y + 0.88, pPos.z + Math.cos(baseYaw) * 2.8);
+          targetFov = 64 + speedRatio * 12;
+          targetRoll = -this.playerCar.steerAngle * 0.15;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • NISKIE KOŁO [F8]`;
+        } else if (shot === 3) {
+          // 4. Front-Quarter Hero Shot framing player car & pursuing flashing cruisers behind!
+          const frontAng = baseYaw + 0.34 + Math.sin(tNow * 0.65) * 0.14;
+          _camPos.set(
+            pPos.x + Math.sin(frontAng) * 8.8,
+            pPos.y + 1.55,
+            pPos.z + Math.cos(frontAng) * 8.8,
+          );
+          _vecB.set(pPos.x - Math.sin(baseYaw) * 2.5, pPos.y + 1.05, pPos.z - Math.cos(baseYaw) * 2.5);
+          targetFov = 54 + speedRatio * 8;
+          targetRoll = this.playerCar.steerAngle * 0.07;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • MASKA I RADIOWOZY [F8]`;
+        } else if (shot === 4) {
+          // 5. News-Chopper Telephoto Pursuit Tracking Shot
+          const aerialAng = baseYaw + Math.PI * 0.74 + Math.sin(tNow * 0.35) * 0.25;
+          _camPos.set(
+            pPos.x + Math.sin(aerialAng) * 20.5,
+            pPos.y + 15.5 + speedRatio * 4.5,
+            pPos.z + Math.cos(aerialAng) * 20.5,
+          );
+          _vecB.set(pPos.x + Math.sin(baseYaw) * 4.0, pPos.y + 0.9, pPos.z + Math.cos(baseYaw) * 4.0);
+          targetFov = 46 + Math.sin(tNow * 0.8) * 4;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • HELIKOPTER TV [F8]`;
+        } else {
+          // 6. Sweeping Action Crane Orbit framing player & closest cop
+          const orbitAng = baseYaw + tNow * 0.62;
+          _camPos.set(
+            pPos.x + Math.sin(orbitAng) * 9.8,
+            pPos.y + 3.2 + Math.sin(tNow * 0.9) * 0.9,
+            pPos.z + Math.cos(orbitAng) * 9.8,
+          );
+          _vecB.set(pPos.x, pPos.y + 1.15, pPos.z);
+          targetFov = 54 + speedRatio * 8;
+          targetRoll = -this.playerCar.steerAngle * 0.06;
+          this.cinemaLabel = `POŚCIG ★${this.wantedLevel} • AKCJA ORBITALNA [F8]`;
+        }
+        cam.position.lerp(_camPos, 1 - Math.exp(-camLerpSpeed * dt));
+        cam.lookAt(_vecB);
+      } else {
+        // Vehicle / On-Foot Cinematic Orbit Auto-Director (cycles smoothly every 5.0s or on [F8])
+        this.cinemaShotTimer += dt;
+        if (this.cinemaShotTimer >= 5.0) {
           this.cinemaShotTimer = 0;
           this.cinemaShotIdx = (this.cinemaShotIdx + 1) % 4;
+          this.cinemaFlybyValid = false;
         }
-        const tNow = performance.now() * 0.001;
-        if (this.cinemaShotIdx === 0) {
+        const shot = this.cinemaShotIdx % 4;
+        if (shot === 0) {
           // Low Wheel-Hug Hero Tracking
           const ang = baseYaw + Math.PI - 0.52 + Math.sin(tNow * 0.45) * 0.25;
           _camPos.set(pPos.x + Math.sin(ang) * 6.4, pPos.y + 1.18, pPos.z + Math.cos(ang) * 6.4);
           _vecB.set(pPos.x + Math.sin(baseYaw) * 2.2, pPos.y + 1.05, pPos.z + Math.cos(baseYaw) * 2.2);
           targetFov = 54 + speedRatio * 8;
           targetRoll = this.playerCar ? -this.playerCar.steerAngle * 0.075 : 0;
-          this.cinemaLabel = 'KINOWA • NISKI PROFIL';
-        } else if (this.cinemaShotIdx === 1) {
+          this.cinemaLabel = 'KINOWA • NISKI PROFIL [F8]';
+        } else if (shot === 1) {
           // Sweeping Crane Orbit
           const orbitAng = baseYaw + tNow * 0.42;
           _camPos.set(
@@ -12587,21 +13492,21 @@ export class GTAOpenWorldGame extends xb.Script {
           );
           _vecB.set(pPos.x, pPos.y + 1.25, pPos.z);
           targetFov = 52;
-          this.cinemaLabel = 'KINOWA • ORBITA POJAZDU';
-        } else if (this.cinemaShotIdx === 2) {
+          this.cinemaLabel = 'KINOWA • ORBITA POJAZDU [F8]';
+        } else if (shot === 2) {
           // Dramatic Front-Quarter Chase looking back at grille & skyline
           const frontAng = baseYaw + 0.34 + Math.sin(tNow * 0.5) * 0.14;
           _camPos.set(pPos.x + Math.sin(frontAng) * 9.0, pPos.y + 1.65, pPos.z + Math.cos(frontAng) * 9.0);
           _vecB.set(pPos.x, pPos.y + 1.1, pPos.z);
           targetFov = 56;
-          this.cinemaLabel = 'KINOWA • NAJAZD Z PRZODU';
+          this.cinemaLabel = 'KINOWA • NAJAZD Z PRZODU [F8]';
         } else {
           // Aerial Chopper Tracking Shot
           const aerialAng = baseYaw + Math.PI * 0.72 + Math.sin(tNow * 0.3) * 0.25;
           _camPos.set(pPos.x + Math.sin(aerialAng) * 18.5, pPos.y + 14.5, pPos.z + Math.cos(aerialAng) * 18.5);
           _vecB.set(pPos.x + Math.sin(baseYaw) * 3.0, pPos.y + 1.0, pPos.z + Math.cos(baseYaw) * 3.0);
           targetFov = 50;
-          this.cinemaLabel = 'KINOWA • UJĘCIE Z LOTU PTAKA';
+          this.cinemaLabel = 'KINOWA • UJĘCIE Z LOTU PTAKA [F8]';
         }
         cam.position.lerp(_camPos, 1 - Math.exp(-5.0 * dt));
         cam.lookAt(_vecB);
@@ -12742,7 +13647,7 @@ export class GTAOpenWorldGame extends xb.Script {
 
       const activeYaw = car ? this.camTrackYaw + this.camOrbitYaw : this.camOnFootYaw;
       const onFootAds = !car && (this.aimHeld || (this.lockOnManual && this.hasLockedTarget)) && this.mode === 'playing';
-      const brakingNow = car && (this.keys['s'] || this.keys['arrowdown']) && car.speed > 3 ? 1 : 0;
+      const brakingNow = car && (this.keys['s'] || this.keys['arrowdown'] || (this.padState?.lt ?? 0) > 0.25) && car.speed > 3 ? 1 : 0;
       const baseDist =
         this.cameraMode === 'far'
           ? 14.0 + speedRatio * 3.8 + this.smoothedNitro * 1.4
@@ -13049,9 +13954,19 @@ export class GTAOpenWorldGame extends xb.Script {
     this.hud?.setDirectorHidden(true);
   }
 
+  private onWindowBlurBound = () => {
+    for (const k of Object.keys(this.keys)) this.keys[k] = false;
+    this.mouseHeld = false;
+    this.mouseAimHeld = false;
+    this.padAimHeld = false;
+    this.aimHeld = false;
+  };
+
   dispose() {
     window.removeEventListener('keydown', this.onKeyDownBound, true);
     window.removeEventListener('keyup', this.onKeyUpBound, true);
+    window.removeEventListener('blur', this.onWindowBlurBound);
+    document.removeEventListener('visibilitychange', this.onWindowBlurBound);
     window.removeEventListener('contextmenu', this.onContextMenuBound);
     window.removeEventListener('mousedown', this.onMouseDownBound);
     window.removeEventListener('mousemove', this.onMouseMoveBound);
@@ -13148,6 +14063,7 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     this.clearRaceRivals();
     this.cleanupStoryEntities(false);
+    this.traffic?.dispose();
     this.transit?.dispose();
     this.volumetrics?.dispose();
     this.audio.dispose();

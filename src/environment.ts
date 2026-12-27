@@ -105,7 +105,7 @@ const KEYFRAMES: SkyKeyframe[] = [
     rimIntensity: 0.34,
     fogColor: new THREE.Color(0x9ebcd4),
     fogDensity: 0.00072,
-    exposure: 0.84,
+    exposure: 0.94,
     night: 0.0,
   },
   {
@@ -115,70 +115,70 @@ const KEYFRAMES: SkyKeyframe[] = [
     low: new THREE.Color(0x92d2f8),
     horizon: new THREE.Color(0xddf2ff),
     sunColor: new THREE.Color(0xfff6e8),
-    sunIntensity: 2.1,
+    sunIntensity: 2.25,
     hemiSky: new THREE.Color(0x9ec8f2),
-    hemiGround: new THREE.Color(0x3e3b38),
-    hemiIntensity: 0.6,
+    hemiGround: new THREE.Color(0x423e3a),
+    hemiIntensity: 0.64,
     rimColor: new THREE.Color(0x6cc4f4),
-    rimIntensity: 0.32,
+    rimIntensity: 0.38,
     fogColor: new THREE.Color(0xa0bed6),
     fogDensity: 0.00062,
-    exposure: 0.82,
+    exposure: 0.98,
     night: 0.0,
   },
   {
     hour: 15.5,
-    top: new THREE.Color(0x194da8),
-    mid: new THREE.Color(0x477ec9),
-    low: new THREE.Color(0xc59f96),
-    horizon: new THREE.Color(0xedc094),
-    sunColor: new THREE.Color(0xffd6a4),
-    sunIntensity: 2.22,
-    hemiSky: new THREE.Color(0x8cb4ea),
-    hemiGround: new THREE.Color(0x3a2e32),
-    hemiIntensity: 0.56,
-    rimColor: new THREE.Color(0x52c2ec),
+    top: new THREE.Color(0x1652b8),
+    mid: new THREE.Color(0x4688d6),
+    low: new THREE.Color(0xb8c6d8),
+    horizon: new THREE.Color(0xf0d8be),
+    sunColor: new THREE.Color(0xffe6c2),
+    sunIntensity: 2.45,
+    hemiSky: new THREE.Color(0x94c2f4),
+    hemiGround: new THREE.Color(0x3e3537),
+    hemiIntensity: 0.60,
+    rimColor: new THREE.Color(0x52c8f4),
     rimIntensity: 0.44,
-    fogColor: new THREE.Color(0xb49690),
-    fogDensity: 0.00066,
-    exposure: 0.86,
-    night: 0.04,
+    fogColor: new THREE.Color(0xa6b9cc),
+    fogDensity: 0.00054,
+    exposure: 0.97,
+    night: 0.0,
   },
   {
     hour: 17.5,
-    top: new THREE.Color(0x1a1e62),
-    mid: new THREE.Color(0x823674),
-    low: new THREE.Color(0xe36252),
-    horizon: new THREE.Color(0xf8a65a),
-    sunColor: new THREE.Color(0xffc27e),
-    sunIntensity: 2.15,
-    hemiSky: new THREE.Color(0x8f74ca),
-    hemiGround: new THREE.Color(0x3d2430),
-    hemiIntensity: 0.56,
-    rimColor: new THREE.Color(0x42c4f0),
-    rimIntensity: 0.52,
-    fogColor: new THREE.Color(0xa16678),
-    fogDensity: 0.00066,
-    exposure: 0.89,
-    night: 0.18,
+    top: new THREE.Color(0x172b72),
+    mid: new THREE.Color(0x634b92),
+    low: new THREE.Color(0xde7262),
+    horizon: new THREE.Color(0xfcb668),
+    sunColor: new THREE.Color(0xffcfa0),
+    sunIntensity: 2.42,
+    hemiSky: new THREE.Color(0x88a8e6),
+    hemiGround: new THREE.Color(0x35262e),
+    hemiIntensity: 0.54,
+    rimColor: new THREE.Color(0x48c6f2),
+    rimIntensity: 0.48,
+    fogColor: new THREE.Color(0x8c7084),
+    fogDensity: 0.00052,
+    exposure: 0.95,
+    night: 0.14,
   },
   {
     hour: 18.35,
-    top: new THREE.Color(0x13154d),
-    mid: new THREE.Color(0x6b2868),
-    low: new THREE.Color(0xc94664),
-    horizon: new THREE.Color(0xe28150),
-    sunColor: new THREE.Color(0xffa168),
-    sunIntensity: 1.78,
-    hemiSky: new THREE.Color(0x7056b8),
-    hemiGround: new THREE.Color(0x321c2c),
-    hemiIntensity: 0.50,
-    rimColor: new THREE.Color(0x3eb0ec),
-    rimIntensity: 0.50,
-    fogColor: new THREE.Color(0x7a4560),
-    fogDensity: 0.00074,
-    exposure: 0.91,
-    night: 0.38,
+    top: new THREE.Color(0x111a54),
+    mid: new THREE.Color(0x562b6c),
+    low: new THREE.Color(0xc84b68),
+    horizon: new THREE.Color(0xe88856),
+    sunColor: new THREE.Color(0xffaa70),
+    sunIntensity: 1.92,
+    hemiSky: new THREE.Color(0x6c66be),
+    hemiGround: new THREE.Color(0x2e1e2c),
+    hemiIntensity: 0.48,
+    rimColor: new THREE.Color(0x40b4ec),
+    rimIntensity: 0.48,
+    fogColor: new THREE.Color(0x6a445c),
+    fogDensity: 0.00062,
+    exposure: 0.95,
+    night: 0.36,
   },
   {
     hour: 19.3,
@@ -819,7 +819,7 @@ export class EnvironmentController {
       this.sunLight.color.lerp(_tmpCol, Math.min(0.88, this.lightningFlash * 0.95));
     }
     this.sunLight.intensity =
-      THREE.MathUtils.lerp(k0.sunIntensity, k1.sunIntensity, t) * 0.82 * sunDim + this.lightningFlash * 2.8;
+      THREE.MathUtils.lerp(k0.sunIntensity, k1.sunIntensity, t) * 0.94 * sunDim + this.lightningFlash * 2.8;
 
     this.hemiLight.color.copy(k0.hemiSky).lerp(k1.hemiSky, t);
     if (this.lightningFlash > 0.04) {
@@ -828,7 +828,7 @@ export class EnvironmentController {
     }
     this.hemiLight.groundColor.copy(k0.hemiGround).lerp(k1.hemiGround, t);
     this.hemiLight.intensity =
-      THREE.MathUtils.lerp(k0.hemiIntensity, k1.hemiIntensity, t) * 0.88 * (1 - this.stormDark * 0.28) +
+      THREE.MathUtils.lerp(k0.hemiIntensity, k1.hemiIntensity, t) * 0.95 * (1 - this.stormDark * 0.28) +
       this.lightningFlash * 1.05;
 
     this.rimLight.color.copy(k0.rimColor).lerp(k1.rimColor, t);
@@ -863,7 +863,7 @@ export class EnvironmentController {
         (1 - THREE.MathUtils.smoothstep(this.timeOfDay, 18.8, 20.4));
       const baseDens = THREE.MathUtils.lerp(k0.fogDensity, k1.fogDensity, t);
       fog.density =
-        baseDens * (0.31 + goldenHazeWindow * 0.12) +
+        baseDens * (0.20 + goldenHazeWindow * 0.06) +
         this.fogIntensity * 0.0052 +
         this.rainIntensity * 0.0012;
       if (this.scene.background instanceof THREE.Color) {
@@ -873,58 +873,58 @@ export class EnvironmentController {
 
     if (this.renderer) {
       this.renderer.toneMappingExposure =
-        THREE.MathUtils.lerp(k0.exposure, k1.exposure, t) * (0.94 - this.stormDark * 0.05) +
+        THREE.MathUtils.lerp(k0.exposure, k1.exposure, t) * (0.97 - this.stormDark * 0.06) +
         this.lightningFlash * 0.13;
     }
 
-    // Coastal humid damp sheen at golden hour + deep mirror-like wet roads during tropical rain & thunderstorms (no whiteout glare)
+    // Crisp dry/satin asphalt during clear weather + deep mirror-like wet roads during tropical rain & thunderstorms
     const sunsetDampBoost =
-      THREE.MathUtils.smoothstep(this.timeOfDay, 15.6, 17.1) *
+      THREE.MathUtils.smoothstep(this.timeOfDay, 15.8, 17.3) *
       (1 - THREE.MathUtils.smoothstep(this.timeOfDay, 20.8, 22.8));
-    const effectiveWet = Math.max(this.rainIntensity, sunsetDampBoost * 0.46);
-    this.city.asphaltMat.color.copy(DRY_ASPHALT_COLOR).lerp(WET_ASPHALT_COLOR, 0.34 + effectiveWet * 0.66);
-    this.city.asphaltMat.roughness = THREE.MathUtils.lerp(0.64, 0.14, effectiveWet);
-    this.city.asphaltMat.metalness = THREE.MathUtils.lerp(0.10, 0.40, effectiveWet);
-    this.city.asphaltMat.clearcoat = THREE.MathUtils.lerp(0.12, 0.85, effectiveWet);
-    this.city.asphaltMat.clearcoatRoughness = THREE.MathUtils.lerp(0.38, 0.05, effectiveWet);
-    this.city.asphaltMat.normalScale.setScalar(THREE.MathUtils.lerp(0.58, 0.24, effectiveWet));
+    const effectiveWet = Math.max(this.rainIntensity, sunsetDampBoost * 0.12);
+    this.city.asphaltMat.color.copy(DRY_ASPHALT_COLOR).lerp(WET_ASPHALT_COLOR, 0.22 + effectiveWet * 0.78);
+    this.city.asphaltMat.roughness = THREE.MathUtils.lerp(0.78, 0.14, effectiveWet);
+    this.city.asphaltMat.metalness = THREE.MathUtils.lerp(0.06, 0.40, effectiveWet);
+    this.city.asphaltMat.clearcoat = THREE.MathUtils.lerp(0.04, 0.85, effectiveWet);
+    this.city.asphaltMat.clearcoatRoughness = THREE.MathUtils.lerp(0.55, 0.05, effectiveWet);
+    this.city.asphaltMat.normalScale.setScalar(THREE.MathUtils.lerp(0.62, 0.24, effectiveWet));
     this.city.asphaltMat.envMapIntensity =
-      THREE.MathUtils.lerp(0.56, 1.24, effectiveWet) + this.lightningFlash * 0.36;
-    this.city.asphaltMat.bumpScale = THREE.MathUtils.lerp(0.22, 0.08, effectiveWet);
+      THREE.MathUtils.lerp(0.42, 1.18, effectiveWet) + this.lightningFlash * 0.36;
+    this.city.asphaltMat.bumpScale = THREE.MathUtils.lerp(0.24, 0.08, effectiveWet);
 
-    this.city.puddleMat.opacity = THREE.MathUtils.lerp(0.62, 0.94, effectiveWet);
-    this.city.puddleMat.roughness = THREE.MathUtils.lerp(0.04, 0.012, effectiveWet);
-    this.city.puddleMat.metalness = THREE.MathUtils.lerp(0.62, 0.90, effectiveWet);
-    this.city.puddleMat.clearcoat = THREE.MathUtils.lerp(0.75, 1.0, effectiveWet);
-    this.city.puddleMat.clearcoatRoughness = THREE.MathUtils.lerp(0.05, 0.012, effectiveWet);
+    this.city.puddleMat.opacity = THREE.MathUtils.lerp(0.18, 0.94, effectiveWet);
+    this.city.puddleMat.roughness = THREE.MathUtils.lerp(0.06, 0.012, effectiveWet);
+    this.city.puddleMat.metalness = THREE.MathUtils.lerp(0.52, 0.90, effectiveWet);
+    this.city.puddleMat.clearcoat = THREE.MathUtils.lerp(0.65, 1.0, effectiveWet);
+    this.city.puddleMat.clearcoatRoughness = THREE.MathUtils.lerp(0.06, 0.012, effectiveWet);
     this.city.puddleMat.envMapIntensity =
-      THREE.MathUtils.lerp(1.05, 1.72, effectiveWet) + this.lightningFlash * 0.50;
-    this.city.puddleMat.bumpScale = THREE.MathUtils.lerp(0.045, 0.165, this.rainIntensity);
-    this.city.puddleRimMat.opacity = THREE.MathUtils.lerp(0.28, 0.54, effectiveWet);
+      THREE.MathUtils.lerp(0.85, 1.72, effectiveWet) + this.lightningFlash * 0.50;
+    this.city.puddleMat.bumpScale = THREE.MathUtils.lerp(0.04, 0.165, this.rainIntensity);
+    this.city.puddleRimMat.opacity = THREE.MathUtils.lerp(0.08, 0.52, effectiveWet);
 
     // Smooth early golden-hour / dusk / night / storm ignition for warm street lamps, layered halos, volumetric cones, windows, and neon signs
     const sunsetHaloWindow =
-      THREE.MathUtils.smoothstep(this.timeOfDay, 15.8, 17.3) *
+      THREE.MathUtils.smoothstep(this.timeOfDay, 16.2, 17.6) *
       (1 - THREE.MathUtils.smoothstep(this.timeOfDay, 20.6, 22.2));
-    this.lampLevel = THREE.MathUtils.smoothstep(Math.max(this.nightFactor, this.stormDark * 0.78), 0.10, 0.44);
-    const haloGlow = Math.max(this.lampLevel, sunsetHaloWindow * 0.56);
+    this.lampLevel = THREE.MathUtils.smoothstep(Math.max(this.nightFactor, this.stormDark * 0.78), 0.12, 0.46);
+    const haloGlow = Math.max(this.lampLevel, sunsetHaloWindow * 0.48);
     const mistBoost = 1.0 + this.rainIntensity * 0.48 + this.stormDark * 0.28;
 
-    this.city.lampHaloMat.opacity = Math.min(0.74, haloGlow * 0.68);
-    this.city.lampOuterHaloMat.opacity = Math.min(0.44, haloGlow * 0.30 * mistBoost);
-    this.city.lampPoolMat.opacity = THREE.MathUtils.lerp(0.06, 0.68, Math.max(this.lampLevel, sunsetHaloWindow * 0.48));
+    this.city.lampHaloMat.opacity = Math.min(0.68, haloGlow * 0.62);
+    this.city.lampOuterHaloMat.opacity = Math.min(0.38, haloGlow * 0.25 * mistBoost);
+    this.city.lampPoolMat.opacity = THREE.MathUtils.lerp(0.04, 0.66, Math.max(this.lampLevel, sunsetHaloWindow * 0.42));
 
-    // Volumetric downward light shafts (gentle golden mist at dusk, unmistakable beams at night & rainstorms)
-    this.city.lampConeUniforms.uOpacity.value = Math.min(0.30, haloGlow * 0.18 * mistBoost);
+    // Volumetric downward light shafts (crisp dusk glow, dramatic beams at night & rainstorms)
+    this.city.lampConeUniforms.uOpacity.value = Math.min(0.24, haloGlow * 0.14 * mistBoost);
     this.city.lampConeUniforms.uTime.value = this.elapsed;
     this.city.lampConeUniforms.uRain.value = this.rainIntensity;
     this.city.lampConeUniforms.uNight.value = this.nightFactor;
 
     // Live wet boulevard asphalt & puddle reflection uniforms
-    this.city.wetRoadUniforms.uWetness.value = Math.max(effectiveWet, sunsetHaloWindow * 0.38);
-    this.city.wetRoadUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.68);
-    this.city.puddleUniforms.uEffectiveWet.value = Math.max(effectiveWet, sunsetHaloWindow * 0.42);
-    this.city.puddleUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.72);
+    this.city.wetRoadUniforms.uWetness.value = Math.max(effectiveWet * 0.92, sunsetHaloWindow * 0.10);
+    this.city.wetRoadUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.52);
+    this.city.puddleUniforms.uEffectiveWet.value = Math.max(effectiveWet * 0.92, sunsetHaloWindow * 0.14);
+    this.city.puddleUniforms.uLampGlow.value = Math.max(haloGlow, sunsetHaloWindow * 0.56);
 
     for (const entry of this.city.lampEmissiveMats) {
       entry.mat.emissiveIntensity = THREE.MathUtils.lerp(0.32, entry.base * 1.15, haloGlow);

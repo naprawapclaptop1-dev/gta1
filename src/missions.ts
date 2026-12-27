@@ -1,12 +1,25 @@
 import * as THREE from 'three';
 import { buildCharacterModel, type BuiltCharacter } from './models';
 import { ROAD_CENTERS } from './city';
+import { getLocationInfo } from './streets';
 import type { WeaponId } from './types';
 
 export type ContractKind = 'story' | 'heist' | 'assassination' | 'delivery' | 'race' | 'getaway' | 'taxi' | 'ambulance';
 export type MissionChannel = 'phone' | 'street';
 export type HeistObjectiveType = 'vault_breach' | 'armored_convoy' | 'cyber_extract' | 'vip_takedown' | 'hot_courier';
 export type ComplicationModifier = 'swat_response' | 'tight_timer' | 'stealth_escape' | 'heavy_escort' | 'clean_car_bonus';
+export type LosSantosDistrictHint =
+  | 'downtown'
+  | 'vinewood'
+  | 'coastal'
+  | 'marina'
+  | 'industrial'
+  | 'chinatown'
+  | 'cyber_strip'
+  | 'arts_district'
+  | 'midtown'
+  | 'suburbs'
+  | 'skyport';
 
 export type StoryStageKind = 'goto' | 'hold' | 'steal_car' | 'evade_wanted' | 'deliver_car' | 'assassinate';
 
@@ -18,14 +31,36 @@ export interface DispatchDialogues {
   complete: string;
 }
 
+export interface AiCheckpointDef {
+  name: string;
+  districtHint: LosSantosDistrictHint;
+  action: StoryStageKind;
+  objective: string;
+  dialogue: string;
+  timeBonusSec: number;
+  cashBonus: number;
+  holdSeconds?: number;
+  wantedTrigger?: number;
+}
+
+export interface RewardSummaryDef {
+  codename: string;
+  reputationBonus: number;
+  armorRefill: boolean;
+  nitroRefill: boolean;
+  bonusCondition: string;
+}
+
 export interface StoryStageDef {
   kind: StoryStageKind;
   label: string;
   objective: string;
   dialogue: string;
   target?: { x: number; z: number };
+  districtHint?: string;
   wantedTrigger?: number;
   timeBonus?: number;
+  cashBonus?: number;
   setStageTimer?: number;
   holdSeconds?: number;
   guardCount?: number;
@@ -45,16 +80,18 @@ export interface GeneratedMissionPayload {
   npcRole: string;
   npcBrief: string;
   description: string;
-  routeStyle: 'downtown' | 'coastal' | 'industrial' | 'cross_city';
+  routeStyle: 'downtown' | 'vinewood' | 'coastal' | 'industrial' | 'cross_city';
   heistObjectiveType?: HeistObjectiveType;
   complicationModifier?: ComplicationModifier;
   randomizedObjectives?: string[];
+  checkpoints?: AiCheckpointDef[];
   wantedStars: number;
   timeLimitSec: number;
   baseReward: number;
   bonusCashMultiplier?: number;
   rewardWeaponDrop?: WeaponId | 'none';
   bonusLoot: string;
+  rewardSummary?: RewardSummaryDef;
   targetName?: string;
   targetRole?: string;
   guardCount?: number;
@@ -82,9 +119,12 @@ export interface MissionContract {
   reward: number;
   bonusCashMultiplier?: number;
   rewardWeaponDrop?: WeaponId | 'none';
+  rewardSummary?: RewardSummaryDef;
   heistObjectiveType?: HeistObjectiveType;
   complicationModifier?: ComplicationModifier;
   randomizedObjectives?: string[];
+  checkpointLabels?: string[];
+  checkpointCashBonuses?: number[];
   timeLimit: number; // seconds (0 = no timer)
   timeBonusPerCp?: number; // seconds added on passing each race checkpoint
   wantedOnPickup?: number;
@@ -97,6 +137,7 @@ export interface MissionContract {
   isGenerated?: boolean;
   phoneUnread?: boolean;
   createdAt?: number;
+  streetAddress?: string;
   startPos: { x: number; z: number };
   waypoints: Array<{ x: number; z: number }>;
   storyStages?: StoryStageDef[];
@@ -112,6 +153,7 @@ export interface MissionSnapshot {
   activeId: string | null;
   activeTitle: string;
   activeKind: ContractKind | null;
+  activeIsGenerated?: boolean;
   activeObjective: string;
   activeStep: number;
   activeTotal: number;
@@ -121,15 +163,18 @@ export interface MissionSnapshot {
   activeBestTimeSec: number | null;
   activeProgress: number; // 0..1 (vault/hold/evade progress)
   activeReward: number;
+  activeCheckpointBonusesEarned?: number;
   activeDistMeters: number;
   activeHeistObjectiveType?: HeistObjectiveType;
   activeComplication?: ComplicationModifier;
   activeBonusLoot?: string;
   activeWeaponDrop?: WeaponId | 'none';
   activeBonusMultiplier?: number;
+  activeRewardSummary?: RewardSummaryDef;
   unreadPhoneCount: number;
   storyChapter: number;
-  storyStages: Array<{ label: string; done: boolean; active: boolean }>;
+  storyStages: Array<{ label: string; done: boolean; active: boolean; cashBonus?: number }>;
+  activeCheckpoints: Array<{ x: number; z: number; label: string; done: boolean; active: boolean; cashBonus: number }>;
   storyCompletedCount: number;
   storyTotalCount: number;
   activeTarget: { x: number; z: number } | null;
@@ -147,6 +192,7 @@ export interface MissionSnapshot {
     reward: number;
     bonusCashMultiplier?: number;
     rewardWeaponDrop?: WeaponId | 'none';
+    rewardSummary?: RewardSummaryDef;
     heistObjectiveType?: HeistObjectiveType;
     complicationModifier?: ComplicationModifier;
     randomizedObjectives?: string[];
@@ -164,6 +210,7 @@ export interface MissionSnapshot {
     isGenerated?: boolean;
     phoneUnread?: boolean;
     createdAt?: number;
+    streetAddress?: string;
   }>;
 }
 
@@ -627,36 +674,44 @@ function saveGeneratedContracts(list: MissionContract[]) {
 }
 
 function pickRoadIntersection(
-  routeStyle: GeneratedMissionPayload['routeStyle'],
+  routeStyle: GeneratedMissionPayload['routeStyle'] | AiCheckpointDef['districtHint'],
   avoid?: Array<{ x: number; z: number }>,
   minDistFromLast = 75,
 ): { x: number; z: number } {
-  const downtownPool = [-104, -52, 0, 52, 104];
-  const coastalX = [156, 208, 260];
-  const industrialPool = [-208, -156, 156, 208];
+  // Real Los Santos district pools aligned with ROAD_CENTERS (52m stride) & streets.ts
+  const districtPools: Record<string, { xs: number[]; zs: number[] }> = {
+    downtown: { xs: [-104, -52, 0, 52, 104], zs: [-104, -52, 0, 52, 104] },
+    cyber_strip: { xs: [-104, -52, 0], zs: [-104, -52, 0, 52] },
+    midtown: { xs: [-208, -156, -104, 104, 156], zs: [52, 104, 156] },
+    chinatown: { xs: [104, 156, 208, 260, 312], zs: [-156, -104, -52, 0] },
+    arts_district: { xs: [312, 364, 416, 468, 520], zs: [52, 104, 156, 208, 260] },
+    industrial: { xs: [208, 260, 312, 364, 416], zs: [-416, -364, -312, -260, -208] },
+    vinewood: { xs: [-624, -572, -520, -468], zs: [-468, -416, -364, -312, -260] },
+    coastal: { xs: [1144, 1196, 1248, 1300], zs: [-260, -156, -52, 52, 156, 260] },
+    marina: { xs: [884, 936, 988, 1040], zs: [468, 520, 572, 624] },
+    suburbs: { xs: [-364, -312, -260, -208], zs: [208, 260, 312, 364] },
+    skyport: { xs: [624, 676, 728, 780], zs: [-676, -624, -572, -520] },
+  };
+  const crossCityCoords = [-520, -416, -312, -208, -156, -104, -52, 0, 52, 104, 156, 208, 312, 416, 520, 676, 884, 1144];
+  const pool = districtPools[routeStyle];
   const last = avoid && avoid.length > 0 ? avoid[avoid.length - 1] : null;
   let best = { x: 52, z: -52 };
   let bestScore = -1e9;
-  for (let i = 0; i < 45; i++) {
-    let x: number;
-    let z: number;
-    if (routeStyle === 'downtown') {
-      x = downtownPool[Math.floor(Math.random() * downtownPool.length)];
-      z = downtownPool[Math.floor(Math.random() * downtownPool.length)];
-    } else if (routeStyle === 'coastal') {
-      x = coastalX[Math.floor(Math.random() * coastalX.length)];
-      z = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
-    } else if (routeStyle === 'industrial') {
-      x = industrialPool[Math.floor(Math.random() * industrialPool.length)];
-      z = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
-    } else {
-      x = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
-      z = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
-    }
+  for (let i = 0; i < 64; i++) {
+    const x = pool
+      ? pool.xs[Math.floor(Math.random() * pool.xs.length)]
+      : crossCityCoords[Math.floor(Math.random() * crossCityCoords.length)];
+    const z = pool
+      ? pool.zs[Math.floor(Math.random() * pool.zs.length)]
+      : crossCityCoords[Math.floor(Math.random() * crossCityCoords.length)];
     const tooClose = (avoid ?? []).some((pt) => Math.hypot(pt.x - x, pt.z - z) < 42);
     if (tooClose) continue;
-    const dLast = last ? Math.hypot(x - last.x, z - last.z) : 120;
-    const score = dLast >= minDistFromLast ? 100 - Math.abs(dLast - 155) * 0.25 : dLast - minDistFromLast;
+    const dLast = last ? Math.hypot(x - last.x, z - last.z) : 140;
+    const idealLeg = routeStyle === 'coastal' || routeStyle === 'vinewood' ? 220 : 175;
+    const score =
+      dLast >= minDistFromLast
+        ? 120 - Math.abs(dLast - idealLeg) * 0.22 - (dLast > 720 ? (dLast - 720) * 0.35 : 0)
+        : dLast - minDistFromLast;
     if (score > bestScore) {
       bestScore = score;
       best = { x, z };
@@ -715,6 +770,7 @@ export class MissionManager {
   private taxiStreak = 0;
   private ambulanceStreak = 0;
   private lastEvadeProgress = 0;
+  private earnedCheckpointCash = 0;
   private makeBeaconBeamMat!: (hex: number, opacity: number) => THREE.ShaderMaterial;
 
   constructor(scene: THREE.Scene) {
@@ -992,14 +1048,91 @@ export class MissionManager {
             ? ' (CZYSTA UCIECZKA!)'
             : '';
 
+    const aiCheckpoints = Array.isArray(payload.checkpoints) && payload.checkpoints.length >= 2 ? payload.checkpoints : null;
+    let checkpointLabels: string[] | undefined;
+    let checkpointCashBonuses: number[] | undefined;
+
     if (payload.kind === 'race') {
-      const cpCount = 5 + Math.floor(Math.random() * 2);
-      waypoints.push(startNear);
-      for (let i = 1; i < cpCount; i++) {
-        waypoints.push(pickRoadIntersection(payload.routeStyle, waypoints, 92));
+      if (aiCheckpoints) {
+        // Keep startPos at startNear (starting grid) and place Gate 1 at least 104m ahead so Gate 1 never auto-clears at t=0
+        const used: Array<{ x: number; z: number }> = [startNear];
+        checkpointLabels = [];
+        checkpointCashBonuses = [];
+        for (let i = 0; i < aiCheckpoints.length; i++) {
+          const cp = aiCheckpoints[i];
+          const pt = pickRoadIntersection(cp.districtHint, used, i === 0 ? 104 : 96);
+          used.push(pt);
+          waypoints.push(pt);
+          checkpointLabels.push(cp.name);
+          checkpointCashBonuses.push(cp.cashBonus);
+        }
+        timeLimit = Math.max(26, aiCheckpoints[0].timeBonusSec + 14);
+        timeBonusPerCp = Math.max(9, Math.min(20, aiCheckpoints[1]?.timeBonusSec ?? 12));
+      } else {
+        const cpCount = 5 + Math.floor(Math.random() * 2);
+        const used: Array<{ x: number; z: number }> = [startNear];
+        for (let i = 0; i < cpCount; i++) {
+          const pt = pickRoadIntersection(payload.routeStyle, used, 100);
+          used.push(pt);
+          waypoints.push(pt);
+        }
+        timeLimit = 28;
+        timeBonusPerCp = 10;
       }
-      timeLimit = 26;
-      timeBonusPerCp = 10;
+    } else if (aiCheckpoints) {
+      // Directly execute Gemini's authored multi-stage checkpoint sequence across city districts
+      const used: Array<{ x: number; z: number }> = [{ x: playerX, z: playerZ }];
+      storyStages = [];
+      let spawnedGuardStage = false;
+      for (let i = 0; i < aiCheckpoints.length; i++) {
+        const cp = aiCheckpoints[i];
+        const isEvade = cp.action === 'evade_wanted';
+        const pt = isEvade
+          ? undefined
+          : i === 0
+            ? startNear
+            : pickRoadIntersection(cp.districtHint, used, 102);
+        if (pt) {
+          used.push(pt);
+          waypoints.push(pt);
+        } else if (waypoints.length > 0) {
+          waypoints.push(waypoints[waypoints.length - 1]);
+        } else {
+          waypoints.push(startNear);
+        }
+
+        const needsStageGuards =
+          (cp.action === 'assassinate' || cp.action === 'steal_car' || (cp.action === 'hold' && guardCount > 0 && !spawnedGuardStage));
+        if (needsStageGuards) spawnedGuardStage = true;
+
+        const dispatchEvent =
+          i === 0
+            ? 'stage_start'
+            : isEvade
+              ? 'heat_spike'
+              : i === aiCheckpoints.length - 1
+                ? 'extraction'
+                : 'halfway_express';
+
+        storyStages.push({
+          kind: cp.action,
+          label: cp.name,
+          objective: i === aiCheckpoints.length - 1 && compBonusNote ? `${cp.objective}${compBonusNote}` : cp.objective,
+          dialogue: cp.dialogue || (i === 0 ? dd.intro : i === aiCheckpoints.length - 1 ? dd.extraction : dd.midpoint),
+          target: pt,
+          districtHint: cp.districtHint,
+          wantedTrigger: cp.wantedTrigger,
+          timeBonus: i > 0 ? cp.timeBonusSec : undefined,
+          cashBonus: cp.cashBonus,
+          setStageTimer: i === 0 ? Math.max(55, payload.timeLimitSec) : isEvade ? 95 : undefined,
+          holdSeconds: cp.action === 'hold' ? cp.holdSeconds ?? 1.7 : undefined,
+          guardCount: needsStageGuards ? Math.max(1, guardCount || 2) : undefined,
+          targetName: cp.action === 'assassinate' || cp.action === 'steal_car' || cp.action === 'hold' ? targetName : undefined,
+          targetRole: cp.action === 'assassinate' ? targetRole : undefined,
+          dispatchEvent,
+        });
+      }
+      timeLimit = storyStages[0]?.setStageTimer ?? Math.max(60, payload.timeLimitSec);
     } else if (objectiveType === 'armored_convoy' && payload.kind !== 'delivery') {
       const convoySpot = pickRoadIntersection(payload.routeStyle, [startNear], 105);
       const dropoff = pickRoadIntersection(payload.routeStyle, [startNear, convoySpot], 140);
@@ -1007,30 +1140,33 @@ export class MissionManager {
       storyStages = [
         {
           kind: 'steal_car',
-          label: objLines[0] || `Przejmij konwój: ${targetName}`,
-          objective: `Rozbij eskortę (${guardCount} ochr.) i wsiądź [E] do wozu konwoju!`,
+          label: objLines[0] || `Hijack convoy: ${targetName}`,
+          objective: `Clear escort (${guardCount}) and board [E] the armored convoy!`,
           dialogue: dd.intro,
           target: convoySpot,
           guardCount,
           targetName,
+          cashBonus: 350,
           dispatchEvent: 'convoy_ambush',
           setStageTimer: Math.max(85, payload.timeLimitSec),
         },
         {
           kind: 'evade_wanted',
-          label: objLines[1] || `Zgub obławę (${'★'.repeat(payload.wantedStars)})`,
-          objective: 'Syrena wyje! Zgub radiowozy w zaułkach (0 ★)!',
+          label: objLines[1] || `Shake pursuit (${'★'.repeat(payload.wantedStars)})`,
+          objective: 'Lose the police pursuit (0 ★)!',
           dialogue: dd.escalation,
           wantedTrigger: payload.wantedStars,
+          cashBonus: 300,
           dispatchEvent: 'convoy_pursuit',
           setStageTimer: 95,
         },
         {
           kind: 'deliver_car',
-          label: objLines[2] || `Dostarcz konwój do kryjówki${compBonusNote}`,
-          objective: `Wstaw przechwycony pojazd do strefy zrzutu!${compBonusNote}`,
+          label: objLines[2] || `Deliver convoy to dropoff${compBonusNote}`,
+          objective: `Park the hijacked vehicle in the extraction zone!${compBonusNote}`,
           dialogue: dd.extraction,
           target: dropoff,
+          cashBonus: 400,
           dispatchEvent: 'extraction',
           setStageTimer: 75,
         },
@@ -1043,31 +1179,34 @@ export class MissionManager {
       storyStages = [
         {
           kind: 'assassinate',
-          label: objLines[0] || `Zlikwiduj cel: ${targetName}`,
-          objective: `Namierz i wyeliminuj ${targetName} (${targetRole}, ${guardCount} ochr.)`,
+          label: objLines[0] || `Eliminate HVT: ${targetName}`,
+          objective: `Track and eliminate ${targetName} (${targetRole}, ${guardCount} guards)`,
           dialogue: dd.intro,
           target: hitSpot,
           guardCount,
           targetName,
           targetRole,
+          cashBonus: 400,
           dispatchEvent: 'target_spotted',
           setStageTimer: Math.max(90, payload.timeLimitSec),
         },
         {
           kind: 'evade_wanted',
-          label: objLines[1] || `Zgub obławę (${'★'.repeat(payload.wantedStars)})`,
-          objective: 'Cel zlikwidowany! Zgub pościg policyjny (0 ★)!',
+          label: objLines[1] || `Shake pursuit (${'★'.repeat(payload.wantedStars)})`,
+          objective: 'Target down! Lose police pursuit (0 ★)!',
           dialogue: dd.escalation,
           wantedTrigger: payload.wantedStars,
+          cashBonus: 300,
           dispatchEvent: 'hvt_eliminated',
           setStageTimer: 85,
         },
         {
           kind: 'goto',
-          label: objLines[2] || 'Punkt ewakuacji i przelewu',
-          objective: `Dotrzyj do punktu zbiórki po wypłatę!${compBonusNote}`,
+          label: objLines[2] || 'Extraction wire drop',
+          objective: `Reach the extraction point to collect payout!${compBonusNote}`,
           dialogue: dd.extraction,
           target: extractSpot,
+          cashBonus: 350,
           dispatchEvent: 'extraction',
           setStageTimer: 65,
         },
@@ -1083,29 +1222,32 @@ export class MissionManager {
         {
           kind: 'hold',
           holdSeconds: 1.2,
-          label: objLines[0] || `Odbierz: ${targetName}`,
-          objective: 'Podjedź pod znacznik i załaduj przesyłkę (1.2s)',
+          label: objLines[0] || `Pick up: ${targetName}`,
+          objective: 'Pull up to the beacon and load the package (1.2s)',
           dialogue: dd.intro,
           target: pickup,
+          cashBonus: 250,
           dispatchEvent: 'pickup',
         },
         {
           kind: 'goto',
-          label: objLines[1] || 'Ekspresowy punkt przelotowy',
-          objective: 'Gaz do dechy! Przeleć przez punkt kontrolny przed czasem!',
+          label: objLines[1] || 'Express relay checkpoint',
+          objective: 'Hit the express checkpoint before the timer runs out!',
           dialogue: dd.midpoint,
           target: checkpoint,
           wantedTrigger: Math.min(2, payload.wantedStars),
+          cashBonus: 300,
           dispatchEvent: 'halfway_express',
           setStageTimer: leg1Timer,
         },
         {
           kind: 'goto',
-          label: objLines[2] || 'Finałowa strefa dostawy',
-          objective: `Dowieź ${targetName} na miejsce zrzutu (+22s bonus)!${compBonusNote}`,
+          label: objLines[2] || 'Final delivery drop',
+          objective: `Deliver ${targetName} to the drop zone (+22s bonus)!${compBonusNote}`,
           dialogue: dd.extraction,
           target: dropoff,
           timeBonus: 22,
+          cashBonus: 350,
           wantedTrigger: payload.wantedStars > 2 ? payload.wantedStars : undefined,
           dispatchEvent: 'final_stretch',
         },
@@ -1119,27 +1261,30 @@ export class MissionManager {
         {
           kind: 'hold',
           holdSeconds: 1.4,
-          label: objLines[0] || `Przechwyć: ${targetName}`,
-          objective: 'Podjedź pod znacznik i zabierz gorący ładunek (1.4s)',
+          label: objLines[0] || `Intercept: ${targetName}`,
+          objective: 'Pull up to the drop and grab the hot cargo (1.4s)',
           dialogue: dd.intro,
           target: pickup,
+          cashBonus: 250,
           dispatchEvent: 'pickup',
         },
         {
           kind: 'evade_wanted',
-          label: objLines[1] || `Zgub obławę policyjną (${'★'.repeat(payload.wantedStars)})`,
-          objective: 'Ucieknij policji i wyzeruj poziom pościgu (0 ★)!',
+          label: objLines[1] || `Shake police pursuit (${'★'.repeat(payload.wantedStars)})`,
+          objective: 'Escape the police and clear your wanted level (0 ★)!',
           dialogue: dd.escalation,
           wantedTrigger: payload.wantedStars,
+          cashBonus: 350,
           dispatchEvent: 'heat_spike',
           setStageTimer: Math.max(90, payload.timeLimitSec),
         },
         {
           kind: 'goto',
-          label: objLines[2] || 'Dotrzyj do strefy ewakuacji',
-          objective: `Dowieź łup do kryjówki przed upływem czasu!${compBonusNote}`,
+          label: objLines[2] || 'Reach safehouse extraction',
+          objective: `Deliver the haul to the safehouse before expiry!${compBonusNote}`,
           dialogue: dd.extraction,
           target: dropoff,
+          cashBonus: 350,
           dispatchEvent: 'extraction',
           setStageTimer: 75,
         },
@@ -1155,22 +1300,24 @@ export class MissionManager {
         {
           kind: 'hold',
           holdSeconds: holdSecs,
-          label: objLines[0] || `${objectiveType === 'cyber_extract' ? 'Deszyfruj' : 'Przełam'}: ${targetName}`,
-          objective: `Przebij się przez ochronę (${guardCount}) i ${objectiveType === 'cyber_extract' ? 'pobierz dane' : 'otwórz skarbiec'} (${holdSecs.toFixed(1)}s)`,
+          label: objLines[0] || `${objectiveType === 'cyber_extract' ? 'Decrypt' : 'Breach'}: ${targetName}`,
+          objective: `Clear guards (${guardCount}) and ${objectiveType === 'cyber_extract' ? 'extract data' : 'breach vault'} (${holdSecs.toFixed(1)}s)`,
           dialogue: dd.intro,
           target: vault,
           guardCount,
           targetName,
+          cashBonus: 400,
           dispatchEvent: 'vault_approach',
         },
         ...(payload.wantedStars >= 2
           ? [
               {
                 kind: 'evade_wanted' as const,
-                label: objLines[1] || `Zgub obławę (${'★'.repeat(payload.wantedStars)})`,
-                objective: 'Alarm wyje! Zgub radiowozy po skoku (0 ★)!',
+                label: objLines[1] || `Shake pursuit (${'★'.repeat(payload.wantedStars)})`,
+                objective: 'Alarms tripped! Lose police cruisers (0 ★)!',
                 dialogue: dd.escalation,
                 wantedTrigger: payload.wantedStars,
+                cashBonus: 300,
                 dispatchEvent: 'vault_breached',
                 setStageTimer: Math.max(90, payload.timeLimitSec),
               },
@@ -1178,10 +1325,11 @@ export class MissionManager {
           : []),
         {
           kind: 'goto',
-          label: objLines[2] || 'Strefa zrzutu łupu',
-          objective: `Dostarcz skradziony łup do kryjówki!${compBonusNote}`,
+          label: objLines[2] || 'Loot dropoff zone',
+          objective: `Deliver the haul to the safehouse!${compBonusNote}`,
           dialogue: dd.extraction,
           target: dropoff,
+          cashBonus: 350,
           wantedTrigger: payload.wantedStars < 2 ? payload.wantedStars : undefined,
           dispatchEvent: 'extraction',
           setStageTimer: 75,
@@ -1200,7 +1348,7 @@ export class MissionManager {
       smsPreview: payload.smsPreview ?? payload.npcBrief,
       title: payload.title,
       npcName: payload.npcName.toUpperCase(),
-      npcRole: `${payload.npcRole.toUpperCase()} • ${channel === 'phone' ? 'TELEFON AI' : 'ULICA AI'}`,
+      npcRole: `${payload.npcRole.toUpperCase()} • ${channel === 'phone' ? 'GEMINI AI' : 'STREET AI'}`,
       npcBrief: payload.npcBrief,
       npcShirt: shirt,
       npcPants: 0x161a24,
@@ -1209,9 +1357,12 @@ export class MissionManager {
       reward: payload.baseReward,
       bonusCashMultiplier: payload.bonusCashMultiplier ?? 1.2,
       rewardWeaponDrop: payload.rewardWeaponDrop ?? 'none',
+      rewardSummary: payload.rewardSummary,
       heistObjectiveType: objectiveType,
       complicationModifier: complication,
       randomizedObjectives: objLines,
+      checkpointLabels,
+      checkpointCashBonuses,
       timeLimit,
       timeBonusPerCp,
       wantedOnPickup: payload.wantedStars,
@@ -1224,6 +1375,10 @@ export class MissionManager {
       isGenerated: true,
       phoneUnread: channel === 'phone',
       createdAt: Date.now(),
+      streetAddress: (() => {
+        const loc = getLocationInfo(startNear.x, startNear.z);
+        return `${loc.streetName} • ${loc.districtName}`;
+      })(),
       startPos: startNear,
       waypoints,
       storyStages,
@@ -1469,6 +1624,7 @@ export class MissionManager {
     this.raceGoFlashTimer = 0;
     this.vaultProgress = 0;
     this.lastEvadeProgress = 0;
+    this.earnedCheckpointCash = 0;
     this.syncMarkers();
     return c;
   }
@@ -1559,6 +1715,7 @@ export class MissionManager {
     this.raceGoFlashTimer = 0;
     this.vaultProgress = 0;
     this.lastEvadeProgress = 0;
+    this.earnedCheckpointCash = 0;
     this.syncMarkers();
   }
 
@@ -1637,10 +1794,13 @@ export class MissionManager {
       }
       this.taxiPassengerNpc.group.visible = this.activeContract.kind === 'taxi' && this.step === 0;
       this.ambulancePatientNpc.group.visible = this.activeContract.kind === 'ambulance' && this.step === 0;
+      const isDeliveryDrop =
+        this.activeContract.kind === 'delivery' &&
+        !!this.activeContract.storyStages &&
+        this.step === this.activeContract.storyStages.length - 1;
       this.storyCrateGroup.visible =
         !!this.activeContract.storyStages &&
-        this.step === 0 &&
-        stage?.kind === 'hold';
+        (stage?.kind === 'hold' || isDeliveryDrop);
 
       if (isRace) {
         this.raceGateGroup.visible = true;
@@ -1686,13 +1846,13 @@ export class MissionManager {
     playerX: number,
     playerZ: number,
     callbacks: {
-      onComplete: (c: MissionContract, bonusReward: number, raceMeta?: RaceCompletionMeta) => void;
+      onComplete: (c: MissionContract, bonusReward: number, raceMeta?: RaceCompletionMeta, checkpointBonusTotal?: number) => void;
       onFail: (c: MissionContract, reason: string) => void;
       onHeistVaultOpened: (c: MissionContract) => void;
       onSidePickup: (c: MissionContract) => void;
-      onCheckpoint: (step: number, total: number, timeBonus: number) => void;
+      onCheckpoint: (step: number, total: number, timeBonus: number, cashBonus?: number, label?: string) => void;
       onRaceCountdownTick?: (label: string, isGo: boolean) => void;
-      onStageAdvance?: (c: MissionContract, stageIdx: number, stage: StoryStageDef) => void;
+      onStageAdvance?: (c: MissionContract, stageIdx: number, stage: StoryStageDef, clearedCashBonus: number, clearedLabel: string) => void;
     },
     context?: {
       wantedLevel: number;
@@ -1819,17 +1979,23 @@ export class MissionManager {
       }
 
       if (stageCleared) {
+        const clearedCashBonus = storyStage.cashBonus ?? 0;
+        const clearedLabel = storyStage.label;
+        if (clearedCashBonus > 0) {
+          this.earnedCheckpointCash += clearedCashBonus;
+        }
         this.step += 1;
         this.vaultProgress = 0;
         if (this.step >= c.storyStages.length) {
           const done = c;
           const timeBonus = this.timerActive ? Math.round(Math.max(0, this.timer) * 20) : 0;
+          const totalCpBonus = this.earnedCheckpointCash;
           if (c.kind === 'story') {
             this.storyDone[c.id] = true;
             saveStoryCompleted(this.storyDone);
           }
           this.cancelContract(false);
-          callbacks.onComplete(done, timeBonus);
+          callbacks.onComplete(done, timeBonus, undefined, totalCpBonus);
           return;
         }
         const nextStage = c.storyStages[this.step];
@@ -1841,7 +2007,7 @@ export class MissionManager {
           this.timerActive = true;
         }
         this.syncMarkers();
-        callbacks.onStageAdvance?.(c, this.step, nextStage);
+        callbacks.onStageAdvance?.(c, this.step, nextStage, clearedCashBonus, clearedLabel);
       }
       return;
     }
@@ -1861,6 +2027,9 @@ export class MissionManager {
         this.vaultProgress = Math.max(0, this.vaultProgress - dt * 0.45);
       }
     } else if (dist < triggerRadius) {
+      const cpCash = c.checkpointCashBonuses?.[this.step] ?? 0;
+      const cpLabel = c.checkpointLabels?.[this.step];
+      if (cpCash > 0) this.earnedCheckpointCash += cpCash;
       this.step += 1;
       if ((c.kind === 'taxi' || c.kind === 'ambulance') && this.step === 1) {
         this.timer += c.kind === 'taxi' ? 22 : 24;
@@ -1871,6 +2040,7 @@ export class MissionManager {
       if (this.step >= c.waypoints.length) {
         const done = c;
         const speedBonus = (c.kind === 'taxi' || c.kind === 'ambulance') ? Math.round(Math.max(0, this.timer) * 12) : 0;
+        const totalCpBonus = this.earnedCheckpointCash;
         let raceMeta: RaceCompletionMeta | undefined;
         if (c.kind === 'race') {
           const elapsed = this.raceElapsed;
@@ -1889,12 +2059,12 @@ export class MissionManager {
         if (c.kind === 'taxi') this.taxiStreak += 1;
         if (c.kind === 'ambulance') this.ambulanceStreak += 1;
         this.cancelContract(false);
-        callbacks.onComplete(done, speedBonus, raceMeta);
+        callbacks.onComplete(done, speedBonus, raceMeta, totalCpBonus);
       } else {
         const timeBonus = c.kind === 'race' ? (c.timeBonusPerCp ?? 9) : 0;
         if (timeBonus > 0) this.timer += timeBonus;
         this.syncMarkers();
-        callbacks.onCheckpoint(this.step, c.waypoints.length, timeBonus);
+        callbacks.onCheckpoint(this.step, c.waypoints.length, timeBonus, cpCash, cpLabel);
       }
     }
   }
@@ -1946,10 +2116,45 @@ export class MissionManager {
         ? this.lastEvadeProgress
         : this.vaultProgress;
 
+    const activeCheckpoints: MissionSnapshot['activeCheckpoints'] = [];
+    if (c?.storyStages && c.storyStages.length > 0) {
+      for (let idx = 0; idx < c.storyStages.length; idx++) {
+        const st = c.storyStages[idx];
+        const pt =
+          st.kind === 'steal_car'
+            ? targetCarPos ?? st.target
+            : st.kind === 'assassinate'
+              ? hvtPos ?? st.target
+              : st.target;
+        if (!pt) continue;
+        activeCheckpoints.push({
+          x: pt.x,
+          z: pt.z,
+          label: st.label,
+          done: idx < this.step,
+          active: idx === this.step,
+          cashBonus: st.cashBonus ?? 0,
+        });
+      }
+    } else if (c && c.waypoints.length > 0) {
+      for (let idx = 0; idx < c.waypoints.length; idx++) {
+        const pt = c.waypoints[idx];
+        activeCheckpoints.push({
+          x: pt.x,
+          z: pt.z,
+          label: c.checkpointLabels?.[idx] ?? `CP ${idx + 1}`,
+          done: idx < this.step,
+          active: idx === this.step,
+          cashBonus: c.checkpointCashBonuses?.[idx] ?? 0,
+        });
+      }
+    }
+
     return {
       activeId: c?.id ?? null,
       activeTitle: c?.title ?? '',
       activeKind: c?.kind ?? null,
+      activeIsGenerated: !!c?.isGenerated,
       activeObjective: obj,
       activeStep: this.step,
       activeTotal: c?.storyStages?.length ?? c?.waypoints.length ?? 0,
@@ -1959,12 +2164,14 @@ export class MissionManager {
       activeBestTimeSec: c && c.kind === 'race' ? this.getBestTime(c.id) : null,
       activeProgress: progress,
       activeReward: c?.reward ?? 0,
+      activeCheckpointBonusesEarned: this.earnedCheckpointCash,
       activeDistMeters: distMeters,
       activeHeistObjectiveType: c?.heistObjectiveType,
       activeComplication: c?.complicationModifier,
       activeBonusLoot: c?.bonusLoot,
       activeWeaponDrop: c?.rewardWeaponDrop,
       activeBonusMultiplier: c?.bonusCashMultiplier,
+      activeRewardSummary: c?.rewardSummary,
       unreadPhoneCount: this.generatedContracts.filter((m) => !!m.phoneUnread).length,
       storyChapter: c?.chapterNum ?? 0,
       storyStages:
@@ -1972,7 +2179,15 @@ export class MissionManager {
           label: st.label,
           done: idx < this.step,
           active: idx === this.step,
-        })) ?? [],
+          cashBonus: st.cashBonus,
+        })) ??
+        (c?.checkpointLabels?.map((lbl, idx) => ({
+          label: lbl,
+          done: idx < this.step,
+          active: idx === this.step,
+          cashBonus: c.checkpointCashBonuses?.[idx],
+        })) ?? []),
+      activeCheckpoints,
       storyCompletedCount: storyStats.completed,
       storyTotalCount: storyStats.total,
       activeTarget: wp ? { x: wp.x, z: wp.z } : null,
@@ -1990,6 +2205,7 @@ export class MissionManager {
         reward: m.reward,
         bonusCashMultiplier: m.bonusCashMultiplier,
         rewardWeaponDrop: m.rewardWeaponDrop,
+        rewardSummary: m.rewardSummary,
         heistObjectiveType: m.heistObjectiveType,
         complicationModifier: m.complicationModifier,
         randomizedObjectives: m.randomizedObjectives,
@@ -2000,13 +2216,14 @@ export class MissionManager {
         bestTimeSec: m.kind === 'race' ? this.getBestTime(m.id) : null,
         completed: m.kind === 'story' ? !!this.storyDone[m.id] : false,
         chapterNum: m.chapterNum,
-        stageCount: m.storyStages?.length,
+        stageCount: m.storyStages?.length ?? m.waypoints.length,
         bonusLoot: m.bonusLoot,
         targetName: m.targetName,
         dispatchCallsign: m.dispatchCallsign,
         isGenerated: !!m.isGenerated,
         phoneUnread: !!m.phoneUnread,
         createdAt: m.createdAt,
+        streetAddress: m.streetAddress,
       })),
     };
   }

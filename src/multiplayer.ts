@@ -18,17 +18,21 @@ import {
   type SpoilerStyle,
   type VehicleKind,
 } from './types';
-import type {
-  ClientToServerMsg,
-  MpAvatarMode,
-  MpCharacterAppearance,
-  MpChatMessage,
-  MpCrewRole,
-  MpHeistState,
-  MpRaceState,
-  MpSharedWaypoint,
-  RemotePlayerState,
-  ServerToClientMsg,
+import {
+  MP_GLOBAL_ROOM_ID,
+  MP_TURF_ZONES,
+  type ClientToServerMsg,
+  type MpAvatarMode,
+  type MpCharacterAppearance,
+  type MpChatMessage,
+  type MpCrewRole,
+  type MpGangState,
+  type MpHeistState,
+  type MpRaceState,
+  type MpSharedWaypoint,
+  type MpTurfZoneState,
+  type RemotePlayerState,
+  type ServerToClientMsg,
 } from './multiplayerProtocol';
 
 const LS_NAME_KEY = 'gtxr_mp_name';
@@ -36,7 +40,7 @@ const LS_ROOM_KEY = 'gtxr_mp_room';
 
 function sanitizeRoom(raw: string): string {
   const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 28);
-  return cleaned || 'los-santos-1';
+  return cleaned || MP_GLOBAL_ROOM_ID;
 }
 
 function sanitizeName(raw: string): string {
@@ -100,8 +104,30 @@ export interface MultiplayerCallbacks {
   onRacePayout: (payout: number, rank: number, title: string) => void;
   onHeistStarted: (heist: MpHeistState) => void;
   onHeistPayout: (payout: number, title: string) => void;
+  onHeistHeliEvent?: (ev: {
+    kind: 'dispatched' | 'arrived' | 'relocated' | 'flare' | 'boarded' | 'liftoff';
+    lzName: string;
+    district: string;
+    x: number;
+    z: number;
+    message: string;
+  }) => void;
+  onTurfPayout?: (amount: number, ownedCount: number, dominationBonus: boolean, districtSummary: string) => void;
+  onTurfCaptured?: (zoneName: string, gangTag: string, gangName: string, gangColor: string) => void;
   onRemoteHorn?: (x: number, z: number) => void;
   onSharedWaypoint?: (wp: MpSharedWaypoint | null) => void;
+}
+
+interface TurfZoneVisual {
+  zoneId: string;
+  group: THREE.Group;
+  ringMat: THREE.MeshBasicMaterial;
+  fillMat: THREE.MeshBasicMaterial;
+  pillarMat: THREE.MeshBasicMaterial;
+  crystal: THREE.Mesh;
+  crystalMat: THREE.MeshStandardMaterial;
+  labelSprite: THREE.Sprite;
+  labelKey: string;
 }
 
 export class MultiplayerManager {
@@ -114,13 +140,18 @@ export class MultiplayerManager {
   private ws: WebSocket | null = null;
   private disposed = false;
   private reconnectTimer: number | null = null;
-  private reconnectDelayMs = 4000;
+  private reconnectDelayMs = 2000;
   private reconnectAttempts = 0;
-  private readonly maxReconnectAttempts = 4;
+  private readonly maxReconnectAttempts = 60;
+  private onVisibilityChangeBound = () => {
+    if (!document.hidden && !this.connected && !this.disposed) {
+      this.connect(undefined, true);
+    }
+  };
 
   private connected = false;
   private selfId = '';
-  private roomId = 'los-santos-1';
+  private roomId = MP_GLOBAL_ROOM_ID;
   private selfName = 'GRACZ';
   private selfCharacter: MpCharacterAppearance = {
     shirtColor: 0xff3f9c,
@@ -130,6 +161,23 @@ export class MultiplayerManager {
   };
 
   private remotes = new Map<string, RemoteEntity>();
+  private gangs: MpGangState[] = [];
+  private turfZones: MpTurfZoneState[] = MP_TURF_ZONES.map((z) => ({
+    ...z,
+    ownerGangId: null,
+    ownerGangTag: null,
+    ownerGangName: null,
+    ownerGangColor: null,
+    capturingGangId: null,
+    capturingGangTag: null,
+    capturingGangColor: null,
+    captureProgress: 0,
+    contested: false,
+    safehouseDominated: false,
+    presentGangs: [],
+    nextPayoutSec: 15,
+  }));
+  private turfVisuals = new Map<string, TurfZoneVisual>();
   private chat: MpChatMessage[] = [];
   private race: MpRaceState | null = null;
   private heist: MpHeistState | null = null;
@@ -141,13 +189,31 @@ export class MultiplayerManager {
   private lastModeSent: MpAvatarMode | null = null;
   private lastCustomKeySent = '';
 
-  // 3D World Markers for synced Race checkpoints & Crew Heist vault/loot/escape
+  // 3D World Markers for synced Race checkpoints, Gang Turf Control Zones & Cooperative Bank Heist stations
   private raceGateGroup: THREE.Group;
   private raceNextRing: THREE.Mesh;
+  private heistSecurityGroup: THREE.Group;
   private heistVaultGroup: THREE.Group;
+  private heistDrillBeam: THREE.Mesh;
+  private heistDrillBeamMat: THREE.MeshBasicMaterial;
   private heistLootBags: THREE.Mesh[] = [];
+  private heistGetawayGroup: THREE.Group;
+  private heistGetawayRingMat: THREE.MeshBasicMaterial;
   private heistEscapeGroup: THREE.Group;
+  private heistEscapePillarMat: THREE.MeshBasicMaterial;
+  private heistEscapeRingMat: THREE.MeshBasicMaterial;
+  private heistHeliGroup: THREE.Group;
+  private heistHeliBody: THREE.Group;
+  private heistHeliMainRotor: THREE.Group;
+  private heistHeliTailRotor: THREE.Group;
+  private heistHeliAccentMat: THREE.MeshStandardMaterial;
+  private heistHeliSpotMat: THREE.MeshBasicMaterial;
+  private heistHeliPos = new THREE.Vector3();
+  private heistHeliLastLzId = '';
+  private heistHeliDepartTimer = 0;
+  private heistHeliSmokeTimer = 0;
   private sharedWpBeacon: THREE.Group;
+  private turfGroup: THREE.Group;
 
   constructor(
     textures: ProceduralTextures,
@@ -160,10 +226,11 @@ export class MultiplayerManager {
 
     const params = new URLSearchParams(window.location.search);
     const urlRoom = params.get('room');
-    const savedRoom = localStorage.getItem(LS_ROOM_KEY);
     const savedName = localStorage.getItem(LS_NAME_KEY);
-    this.roomId = sanitizeRoom(urlRoom || savedRoom || 'los-santos-1');
+    // Default everyone to the shared global live city room so anyone launching plays together immediately!
+    this.roomId = sanitizeRoom(urlRoom || MP_GLOBAL_ROOM_ID);
     this.selfName = sanitizeName(savedName || `GRACZ-${Math.floor(100 + Math.random() * 899)}`);
+    document.addEventListener('visibilitychange', this.onVisibilityChangeBound);
 
     // Synced Race Checkpoint Gate
     this.raceGateGroup = new THREE.Group();
@@ -193,7 +260,33 @@ export class MultiplayerManager {
     this.raceNextRing.visible = false;
     this.group.add(this.raceNextRing);
 
-    // Synced Crew Heist Vault Marker + Orbiting Gold Loot Bags
+    // Synced Bank Heist Security Server Terminal Station (Cyan)
+    this.heistSecurityGroup = new THREE.Group();
+    const secPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 0.9, 32, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x26e6ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    secPillar.position.y = 16;
+    const secRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.8, 3.6, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x26e6ff, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+    );
+    secRing.position.y = 0.14;
+    const secRack = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 2.2, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x101828, emissive: 0x0ea5e9, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.8 }),
+    );
+    secRack.position.y = 1.1;
+    const secScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.86, 0.58),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, side: THREE.DoubleSide }),
+    );
+    secScreen.position.set(0, 1.55, 0.37);
+    this.heistSecurityGroup.add(secPillar, secRing, secRack, secScreen);
+    this.heistSecurityGroup.visible = false;
+    this.group.add(this.heistSecurityGroup);
+
+    // Synced Crew Heist Vault Marker + Thermal Drill Plasma Beam + Orbiting Gold Loot Bags
     this.heistVaultGroup = new THREE.Group();
     const hvPillar = new THREE.Mesh(
       new THREE.CylinderGeometry(1.1, 1.1, 34, 16, 1, true),
@@ -205,7 +298,18 @@ export class MultiplayerManager {
       new THREE.MeshBasicMaterial({ color: 0xffcf48, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
     );
     hvRing.position.y = 0.14;
-    this.heistVaultGroup.add(hvPillar, hvRing);
+    this.heistDrillBeamMat = new THREE.MeshBasicMaterial({
+      color: 0xff9f1c,
+      transparent: true,
+      opacity: 0.9,
+    });
+    this.heistDrillBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.34, 3.2, 10),
+      this.heistDrillBeamMat,
+    );
+    this.heistDrillBeam.position.set(0, 1.65, 0);
+    this.heistDrillBeam.visible = false;
+    this.heistVaultGroup.add(hvPillar, hvRing, this.heistDrillBeam);
     const bagGeo = new THREE.BoxGeometry(0.95, 0.62, 0.68);
     const bagMat = new THREE.MeshStandardMaterial({
       color: 0xffd23f,
@@ -224,21 +328,210 @@ export class MultiplayerManager {
     this.heistVaultGroup.visible = false;
     this.group.add(this.heistVaultGroup);
 
-    // Synced Crew Heist Extraction Beacon
+    // Synced Bank Heist Getaway Car Staging Bay (Neon Lime)
+    this.heistGetawayGroup = new THREE.Group();
+    this.heistGetawayRingMat = new THREE.MeshBasicMaterial({
+      color: 0x4dff91,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+    });
+    const gwRing = new THREE.Mesh(
+      new THREE.RingGeometry(4.2, 5.1, 28).rotateX(-Math.PI / 2),
+      this.heistGetawayRingMat,
+    );
+    gwRing.position.y = 0.14;
+    const gwPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 22, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x4dff91, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    gwPillar.position.y = 11;
+    this.heistGetawayGroup.add(gwRing, gwPillar);
+    this.heistGetawayGroup.visible = false;
+    this.group.add(this.heistGetawayGroup);
+
+    // Synced Crew Heist Dynamic Helicopter Extraction LZ (Glowing "H" Pad + Corner Strobe Flares + Sky Pillar)
     this.heistEscapeGroup = new THREE.Group();
+    this.heistEscapePillarMat = new THREE.MeshBasicMaterial({
+      color: 0x3dff9e,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
     const escPillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.3, 1.3, 42, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x3dff9e, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+      new THREE.CylinderGeometry(1.4, 2.2, 58, 18, 1, true),
+      this.heistEscapePillarMat,
     );
-    escPillar.position.y = 21;
+    escPillar.position.y = 29;
+    this.heistEscapeRingMat = new THREE.MeshBasicMaterial({
+      color: 0x3dff9e,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const escRing = new THREE.Mesh(
-      new THREE.RingGeometry(4.0, 5.0, 32).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x3dff9e, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+      new THREE.RingGeometry(7.2, 8.6, 36).rotateX(-Math.PI / 2),
+      this.heistEscapeRingMat,
     );
-    escRing.position.y = 0.15;
-    this.heistEscapeGroup.add(escPillar, escRing);
+    escRing.position.y = 0.16;
+    const escPadDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(7.2, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x0a1c24,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    escPadDisc.position.y = 0.13;
+    // Crisp glowing "H" helipad bars
+    const hLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 5.4).rotateX(-Math.PI / 2), this.heistEscapeRingMat);
+    hLeft.position.set(-1.9, 0.19, 0);
+    const hRight = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 5.4).rotateX(-Math.PI / 2), this.heistEscapeRingMat);
+    hRight.position.set(1.9, 0.19, 0);
+    const hCross = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95).rotateX(-Math.PI / 2), this.heistEscapeRingMat);
+    hCross.position.set(0, 0.19, 0);
+    this.heistEscapeGroup.add(escPillar, escPadDisc, escRing, hLeft, hRight, hCross);
+    // 4 perimeter LZ corner flare beacons
+    const flareGeo = new THREE.CylinderGeometry(0.28, 0.36, 0.55, 8);
+    const flareMat = new THREE.MeshBasicMaterial({ color: 0x5ee68a });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const fl = new THREE.Mesh(flareGeo, flareMat);
+      fl.position.set(Math.cos(a) * 8.2, 0.3, Math.sin(a) * 8.2);
+      this.heistEscapeGroup.add(fl);
+    }
     this.heistEscapeGroup.visible = false;
     this.group.add(this.heistEscapeGroup);
+
+    // Composite 11-part 3D Gang Extraction Helicopter (matte stealth hull, tinted canopy, livery stripe, skids, rotors, spotlight)
+    this.heistHeliGroup = new THREE.Group();
+    this.heistHeliBody = new THREE.Group();
+    this.heistHeliGroup.add(this.heistHeliBody);
+
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.34, metalness: 0.64 });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x0c111b, roughness: 0.55, metalness: 0.78 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x0b1f33, roughness: 0.08, metalness: 0.92 });
+    this.heistHeliAccentMat = new THREE.MeshStandardMaterial({
+      color: 0x3dff9e,
+      emissive: 0x12442c,
+      emissiveIntensity: 0.55,
+      roughness: 0.28,
+      metalness: 0.52,
+    });
+
+    // 1. Primary fuselage cabin
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.85, 5.2), hullMat);
+    cabin.position.set(0, 1.55, 0.2);
+    // 2. Nose & glossy cockpit canopy
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.25, 2.2), hullMat);
+    nose.position.set(0, 1.25, 3.35);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 2.35), canopyMat);
+    canopy.position.set(0, 1.88, 2.55);
+    canopy.rotation.x = 0.24;
+    // 3. Gang-colored tactical livery stripe along both sides
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.34, 5.4), this.heistHeliAccentMat);
+    stripe.position.set(0, 1.45, 0.35);
+    // 4. Twin-turbine engine cowling & rotor mast
+    const cowling = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 3.2), darkMetalMat);
+    cowling.position.set(0, 2.7, -0.2);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.85, 10), darkMetalMat);
+    mast.position.set(0, 3.35, 0);
+    // 5. Tapered tail boom + vertical fin + horizontal stabilizer
+    const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 5.8), hullMat);
+    tailBoom.position.set(0, 1.85, -4.9);
+    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.95, 1.15), this.heistHeliAccentMat);
+    tailFin.position.set(0, 2.45, -7.45);
+    tailFin.rotation.x = -0.22;
+    const tailPlane = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 0.65), darkMetalMat);
+    tailPlane.position.set(0, 1.9, -6.4);
+    // 6. Twin tubular landing skids & struts (grounded at y = 0)
+    const skidGeo = new THREE.CylinderGeometry(0.1, 0.1, 5.4, 8).rotateX(Math.PI / 2);
+    const skidL = new THREE.Mesh(skidGeo, darkMetalMat);
+    skidL.position.set(-1.35, 0.12, 0.4);
+    const skidR = new THREE.Mesh(skidGeo, darkMetalMat);
+    skidR.position.set(1.35, 0.12, 0.4);
+    const strutGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.0, 6);
+    for (const sx of [-1.2, 1.2]) {
+      for (const sz of [-1.0, 1.7]) {
+        const st = new THREE.Mesh(strutGeo, darkMetalMat);
+        st.position.set(sx, 0.55, sz);
+        st.rotation.z = sx < 0 ? -0.25 : 0.25;
+        this.heistHeliBody.add(st);
+      }
+    }
+    // 7. Port/Starboard nav strobes
+    const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff384c }));
+    navRed.position.set(-1.3, 1.65, 0.6);
+    const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3dff9e }));
+    navGreen.position.set(1.3, 1.65, 0.6);
+    // 8. Downward tactical extraction searchlight cone
+    this.heistHeliSpotMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const spotCone = new THREE.Mesh(new THREE.ConeGeometry(4.4, 15, 16, 1, true), this.heistHeliSpotMat);
+    spotCone.position.set(0, -6.5, 2.2);
+    spotCone.rotation.x = 0.16;
+
+    // 9. Spinning 4-blade Main Rotor + Rotor Blur Disc
+    this.heistHeliMainRotor = new THREE.Group();
+    this.heistHeliMainRotor.position.set(0, 3.75, 0);
+    const bladeGeo = new THREE.BoxGeometry(10.6, 0.07, 0.34);
+    const bladeA = new THREE.Mesh(bladeGeo, darkMetalMat);
+    const bladeB = new THREE.Mesh(bladeGeo, darkMetalMat);
+    bladeB.rotation.y = Math.PI / 2;
+    const rotorDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(5.3, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    this.heistHeliMainRotor.add(bladeA, bladeB, rotorDisc);
+
+    // 10. Spinning Tail Rotor
+    this.heistHeliTailRotor = new THREE.Group();
+    this.heistHeliTailRotor.position.set(0.32, 2.5, -7.55);
+    const tBladeA = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.65, 0.18), this.heistHeliAccentMat);
+    const tBladeB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.65, 0.18), this.heistHeliAccentMat);
+    tBladeB.rotation.x = Math.PI / 2;
+    this.heistHeliTailRotor.add(tBladeA, tBladeB);
+
+    this.heistHeliBody.add(
+      cabin,
+      nose,
+      canopy,
+      stripe,
+      cowling,
+      mast,
+      tailBoom,
+      tailFin,
+      tailPlane,
+      skidL,
+      skidR,
+      navRed,
+      navGreen,
+      spotCone,
+      this.heistHeliMainRotor,
+      this.heistHeliTailRotor,
+    );
+    this.heistHeliGroup.visible = false;
+    this.group.add(this.heistHeliGroup);
+
+    // 3D Gang Turf Control Zones & Safehouse Domination Beacons across all 6 city districts
+    this.turfGroup = new THREE.Group();
+    this.group.add(this.turfGroup);
+    this.buildTurfZoneVisuals();
 
     // Shared Crew Waypoint Beacon
     this.sharedWpBeacon = new THREE.Group();
@@ -318,7 +611,7 @@ export class MultiplayerManager {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) return;
     this.reconnectAttempts += 1;
     const delay = this.reconnectDelayMs;
-    this.reconnectDelayMs = Math.min(60000, Math.round(this.reconnectDelayMs * 2));
+    this.reconnectDelayMs = Math.min(12000, Math.round(this.reconnectDelayMs * 1.5));
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
@@ -362,6 +655,34 @@ export class MultiplayerManager {
     const url = new URL(window.location.href);
     url.searchParams.set('room', this.roomId);
     return url.toString();
+  }
+
+  public joinGlobalRoom() {
+    this.setProfile(this.selfName, MP_GLOBAL_ROOM_ID);
+  }
+
+  public createGang(name: string, tag: string, color: string) {
+    if (!this.connected) this.connect(undefined, true);
+    this.send({ type: 'mp:gang_create', name, tag, color });
+  }
+
+  public joinGang(gangId: string) {
+    if (!this.connected) this.connect(undefined, true);
+    this.send({ type: 'mp:gang_join', gangId });
+  }
+
+  public leaveGang() {
+    this.send({ type: 'mp:gang_leave' });
+  }
+
+  public setGangRally(x: number, z: number, label?: string) {
+    this.send({ type: 'mp:gang_rally', x, z, label });
+  }
+
+  public sendGangChat(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    this.send({ type: 'mp:gang_chat', text: trimmed });
   }
 
   public sendChat(text: string) {
@@ -416,9 +737,32 @@ export class MultiplayerManager {
 
   public sendHeistAction(
     heistId: string,
-    action: 'arrive' | 'breach_tick' | 'collect_bag' | 'swat_kill' | 'escaped',
+    action:
+      | 'arrive'
+      | 'hack_tick'
+      | 'drill_tick'
+      | 'unjam_drill'
+      | 'breach_tick'
+      | 'collect_bag'
+      | 'getaway_ready'
+      | 'pop_flare'
+      | 'board_heli'
+      | 'request_relocate'
+      | 'swat_kill'
+      | 'escaped',
   ) {
     this.send({ type: 'mp:heist_action', heistId, action });
+  }
+
+  public getTurfZones(): MpTurfZoneState[] {
+    return this.turfZones;
+  }
+
+  public getActiveTurfZoneAt(x: number, z: number): MpTurfZoneState | null {
+    for (const zDef of this.turfZones) {
+      if (Math.hypot(x - zDef.x, z - zDef.z) <= zDef.radius) return zDef;
+    }
+    return null;
   }
 
   public getRace(): MpRaceState | null {
@@ -433,10 +777,122 @@ export class MultiplayerManager {
     return this.selfId;
   }
 
+  public getMyGangId(): string | null {
+    const myGang = this.gangs.find((g) => g.members.some((m) => m.id === this.selfId));
+    return myGang ? myGang.gangId : null;
+  }
+
   public getRemotePlayers(): RemotePlayerState[] {
     const arr: RemotePlayerState[] = [];
     for (const r of this.remotes.values()) arr.push(r.state);
     return arr;
+  }
+
+  private buildTurfZoneVisuals() {
+    const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
+    for (const z of this.turfZones) {
+      const g = new THREE.Group();
+      g.position.set(z.x, 0, z.z);
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(z.radius - 0.85, z.radius, 48).rotateX(-Math.PI / 2),
+        ringMat,
+      );
+      ring.position.y = 0.16;
+
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(z.radius - 0.9, 36).rotateX(-Math.PI / 2), fillMat);
+      fill.position.y = 0.12;
+
+      const pillarMat = new THREE.MeshBasicMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, 26, 14, 1, true), pillarMat);
+      pillar.position.y = 13;
+
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        emissive: 0x94a3b8,
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+        metalness: 0.8,
+      });
+      const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+      crystal.position.y = 6.2;
+
+      const labelText = `🏴 ${z.district} • $${z.incomePerTick}/15s`;
+      const labelSprite = this.createNametagSprite(labelText, '#94a3b8');
+      labelSprite.position.set(0, 9.6, 0);
+      labelSprite.scale.set(11.5, 2.15, 1);
+
+      g.add(ring, fill, pillar, crystal, labelSprite);
+      this.turfGroup.add(g);
+      this.turfVisuals.set(z.zoneId, {
+        zoneId: z.zoneId,
+        group: g,
+        ringMat,
+        fillMat,
+        pillarMat,
+        crystal,
+        crystalMat,
+        labelSprite,
+        labelKey: labelText,
+      });
+    }
+  }
+
+  private syncTurfZoneVisuals() {
+    for (const z of this.turfZones) {
+      const vis = this.turfVisuals.get(z.zoneId);
+      if (!vis) continue;
+      const cssColor = z.contested
+        ? '#ff4258'
+        : z.ownerGangColor ?? z.capturingGangColor ?? '#94a3b8';
+      const col = new THREE.Color(cssColor);
+      vis.ringMat.color.copy(col);
+      vis.fillMat.color.copy(col);
+      vis.fillMat.opacity = z.ownerGangId ? 0.13 : z.capturingGangId ? 0.11 : 0.06;
+      vis.pillarMat.color.copy(col);
+      vis.pillarMat.opacity = z.contested ? 0.34 : z.ownerGangId ? 0.24 : 0.14;
+      vis.crystalMat.color.copy(col);
+      vis.crystalMat.emissive.copy(col);
+
+      const labelText = z.contested
+        ? `⚔️ WALKA: ${z.district} (${Math.round(z.captureProgress)}%)`
+        : z.ownerGangTag
+          ? `🏴 [${z.ownerGangTag}] ${z.district} • $${z.incomePerTick}`
+          : z.capturingGangTag
+            ? `⚡ [${z.capturingGangTag}] ${Math.round(z.captureProgress)}% • ${z.district}`
+            : `🏴 ${z.district} • $${z.incomePerTick}/15s`;
+      const key = `${labelText}|${cssColor}`;
+      if (key !== vis.labelKey) {
+        vis.labelKey = key;
+        vis.group.remove(vis.labelSprite);
+        vis.labelSprite.material.map?.dispose();
+        vis.labelSprite.material.dispose();
+        vis.labelSprite = this.createNametagSprite(labelText, cssColor);
+        vis.labelSprite.position.set(0, 9.6, 0);
+        vis.labelSprite.scale.set(11.5, 2.15, 1);
+        vis.group.add(vis.labelSprite);
+      }
+    }
   }
 
   private handleMessage(msg: ServerToClientMsg) {
@@ -444,6 +900,11 @@ export class MultiplayerManager {
       case 'mp:welcome': {
         this.selfId = msg.selfId;
         this.roomId = msg.roomId;
+        this.gangs = msg.gangs ?? [];
+        if (msg.turf && msg.turf.length > 0) {
+          this.turfZones = msg.turf;
+          this.syncTurfZoneVisuals();
+        }
         this.chat = msg.chat ?? [];
         this.sharedWaypoint = msg.waypoint ?? null;
         this.syncSharedWaypointBeacon();
@@ -455,6 +916,23 @@ export class MultiplayerManager {
         this.applyHeistUpdate(msg.heist);
         break;
       }
+      case 'mp:gangs_state': {
+        this.gangs = msg.gangs ?? [];
+        break;
+      }
+      case 'mp:turf_state': {
+        this.turfZones = msg.zones ?? [];
+        this.syncTurfZoneVisuals();
+        break;
+      }
+      case 'mp:turf_payout': {
+        this.cb.onTurfPayout?.(msg.amount, msg.ownedCount, msg.dominationBonus, msg.districtSummary);
+        break;
+      }
+      case 'mp:turf_captured': {
+        this.cb.onTurfCaptured?.(msg.zoneName, msg.gangTag, msg.gangName, msg.gangColor);
+        break;
+      }
       case 'mp:player_joined': {
         if (msg.player.id !== this.selfId) {
           this.upsertRemotePlayer(msg.player);
@@ -464,7 +942,7 @@ export class MultiplayerManager {
       }
       case 'mp:player_left': {
         this.removeRemotePlayer(msg.playerId);
-        this.cb.onBanner(`${msg.name} OPUŚCIŁ POKÓJ`, '#94a3b8', 1.6);
+        this.cb.onBanner(`${msg.name} OPUŚCIŁ MIASTO`, '#94a3b8', 1.6);
         break;
       }
       case 'mp:player_state': {
@@ -481,7 +959,8 @@ export class MultiplayerManager {
         this.chat.push(msg.message);
         if (this.chat.length > 40) this.chat.shift();
         if (!msg.message.system && msg.message.senderId !== this.selfId) {
-          this.cb.onBanner(`💬 ${msg.message.senderName}: ${msg.message.text}`, '#67d6ff', 2.6);
+          const prefix = msg.message.gangTag ? `[${msg.message.gangTag}] ` : '💬 ';
+          this.cb.onBanner(`${prefix}${msg.message.senderName}: ${msg.message.text}`, msg.message.gangColor ?? '#67d6ff', 2.6);
         }
         break;
       }
@@ -504,6 +983,20 @@ export class MultiplayerManager {
       }
       case 'mp:heist_state': {
         this.applyHeistUpdate(msg.heist);
+        break;
+      }
+      case 'mp:heist_heli_event': {
+        if (msg.kind === 'liftoff') {
+          this.heistHeliDepartTimer = 5.5;
+        }
+        this.cb.onHeistHeliEvent?.({
+          kind: msg.kind,
+          lzName: msg.lzName,
+          district: msg.district,
+          x: msg.x,
+          z: msg.z,
+          message: msg.message,
+        });
         break;
       }
       case 'mp:heist_payout': {
@@ -563,23 +1056,23 @@ export class MultiplayerManager {
     }
   }
 
-  private createNametagSprite(text: string): THREE.Sprite {
+  private createNametagSprite(text: string, borderColor = 'rgba(38, 230, 255, 0.9)'): THREE.Sprite {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 96;
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, 512, 96);
 
-    ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
-    const w = Math.min(480, Math.max(150, ctx.measureText(text).width + 44));
+    ctx.font = '800 30px "Segoe UI", Arial, sans-serif';
+    const w = Math.min(490, Math.max(150, ctx.measureText(text).width + 44));
     const rx = (512 - w) / 2;
 
-    ctx.fillStyle = 'rgba(10, 14, 24, 0.84)';
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.86)';
     ctx.beginPath();
     ctx.roundRect(rx, 16, w, 58, 16);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(38, 230, 255, 0.9)';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 3.8;
     ctx.stroke();
 
     ctx.fillStyle = '#f8fafc';
@@ -597,6 +1090,7 @@ export class MultiplayerManager {
   }
 
   private refreshNametag(ent: RemoteEntity) {
+    const gangPrefix = ent.state.gangTag ? `[${ent.state.gangTag}] ` : '';
     const stars = ent.state.wantedLevel > 0 ? ` ★${ent.state.wantedLevel}` : '';
     const tag =
       ent.state.activity === 'race'
@@ -604,13 +1098,15 @@ export class MultiplayerManager {
         : ent.state.activity === 'heist'
           ? ' [NAPAD]'
           : '';
-    const key = `${ent.state.name}${stars}${tag}`;
+    const borderCol = ent.state.gangColor || 'rgba(38, 230, 255, 0.9)';
+    const label = `${gangPrefix}${ent.state.name}${stars}${tag}`;
+    const key = `${label}|${borderCol}`;
     if (key === ent.nametagKey) return;
     ent.nametagKey = key;
     ent.root.remove(ent.nametag);
     ent.nametag.material.map?.dispose();
     ent.nametag.material.dispose();
-    ent.nametag = this.createNametagSprite(key);
+    ent.nametag = this.createNametagSprite(label, borderCol);
     ent.nametag.position.set(0, ent.mode === 'heli' ? 4.3 : ent.mode === 'car' ? 2.65 : 2.35, 0);
     ent.root.add(ent.nametag);
   }
@@ -983,13 +1479,48 @@ export class MultiplayerManager {
       this.raceNextRing.visible = false;
     }
 
-    // Animate 3D Synced Crew Heist Markers
+    // Animate 3D Gang Turf Control Zones (rotating safehouse crystals + contested battle pulses)
+    for (const z of this.turfZones) {
+      const vis = this.turfVisuals.get(z.zoneId);
+      if (!vis) continue;
+      vis.crystal.rotation.y = nowSec * (z.contested ? 3.8 : 1.4);
+      vis.crystal.position.y = 6.2 + Math.sin(nowSec * 2.4 + z.x * 0.05) * 0.55;
+      if (z.contested) {
+        const flash = 0.45 + 0.5 * Math.abs(Math.sin(nowSec * 7.5));
+        vis.ringMat.opacity = flash;
+      } else {
+        vis.ringMat.opacity = z.ownerGangId ? 0.72 : 0.48;
+      }
+    }
+
+    // Animate 3D Synced Multi-Stage Cooperative Bank Heist Markers
     const h = this.heist;
     const inHeist = h && h.members.some((m) => m.id === this.selfId);
     if (h && inHeist && h.phase !== 'lobby' && h.phase !== 'completed') {
-      if (h.phase === 'approach' || h.phase === 'breach' || h.phase === 'loot') {
+      // 1) Security Terminal Station (cyan)
+      if (h.phase === 'approach' || h.phase === 'hack_security') {
+        const sp = h.securityPos ?? h.targetPos;
+        this.heistSecurityGroup.position.set(sp.x, 0, sp.z);
+        this.heistSecurityGroup.visible = true;
+        const sc = 1 + 0.07 * Math.sin(nowSec * 6.0);
+        this.heistSecurityGroup.scale.set(sc, 1, sc);
+      } else {
+        this.heistSecurityGroup.visible = false;
+      }
+
+      // 2) Vault Door + Thermal Drill Beam + Orbiting Gold Loot Bags
+      if (h.phase === 'approach' || h.phase === 'drill_vault' || h.phase === 'breach' || h.phase === 'loot') {
         this.heistVaultGroup.position.set(h.targetPos.x, 0, h.targetPos.z);
         this.heistVaultGroup.visible = true;
+        const drilling = h.phase === 'drill_vault' || h.phase === 'breach';
+        this.heistDrillBeam.visible = drilling;
+        if (drilling) {
+          this.heistDrillBeam.rotation.y = nowSec * 14;
+          this.heistDrillBeamMat.color.setHex(h.drillJammed ? 0xff3b4a : 0xff9f1c);
+          this.heistDrillBeamMat.opacity = h.drillJammed
+            ? 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 12))
+            : 0.85;
+        }
         const remaining = Math.max(0, h.lootBagsTotal - h.lootBagsCollected);
         for (let i = 0; i < this.heistLootBags.length; i++) {
           const bag = this.heistLootBags[i];
@@ -1002,18 +1533,154 @@ export class MultiplayerManager {
         }
       } else {
         this.heistVaultGroup.visible = false;
+        this.heistDrillBeam.visible = false;
       }
-      if (h.phase === 'escape') {
-        this.heistEscapeGroup.position.set(h.escapePos.x, 0, h.escapePos.z);
+
+      // 3) Getaway Car Staging Bay (lime green outside bank)
+      if (h.phase === 'hack_security' || h.phase === 'drill_vault' || h.phase === 'breach' || h.phase === 'loot') {
+        const gp = h.getawayPos ?? h.targetPos;
+        this.heistGetawayGroup.position.set(gp.x, 0, gp.z);
+        this.heistGetawayGroup.visible = true;
+        this.heistGetawayRingMat.color.setHex(h.getawayCarReady ? 0x26e6ff : 0x4dff91);
+        const gPulse = 1 + 0.06 * Math.sin(nowSec * 5.0);
+        this.heistGetawayGroup.scale.set(gPulse, 1, gPulse);
+      } else {
+        this.heistGetawayGroup.visible = false;
+      }
+
+      // 4) Dynamic High-Heat Helicopter Extraction LZ + 3D Gang Chopper Flight
+      if (h.phase === 'getaway' || h.phase === 'escape') {
+        const hx = h.heliExtraction;
+        const lzX = hx ? hx.x : h.escapePos.x;
+        const lzZ = hx ? hx.z : h.escapePos.z;
+        this.heistEscapeGroup.position.set(lzX, 0, lzZ);
         this.heistEscapeGroup.visible = true;
-        const ep = 1 + 0.08 * Math.sin(nowSec * 5.5);
+        const urgentWindow = !!(hx && hx.status === 'hovering' && hx.windowSec <= 8);
+        const lzHex = urgentWindow
+          ? (Math.floor(nowSec * 8) % 2 === 0 ? 0xf97316 : 0xef4444)
+          : hx?.status === 'inbound'
+            ? 0x38bdf8
+            : 0x3dff9e;
+        this.heistEscapeRingMat.color.setHex(lzHex);
+        this.heistEscapePillarMat.color.setHex(lzHex);
+        const ep = 1 + 0.06 * Math.sin(nowSec * (urgentWindow ? 11.0 : 5.5));
         this.heistEscapeGroup.scale.set(ep, 1, ep);
+
+        // Emit rising green signal flare smoke when flare is lit or chopper is hovering!
+        if (hx && this.driftParticles && (hx.flareLit || hx.status === 'hovering')) {
+          this.heistHeliSmokeTimer -= dt;
+          if (this.heistHeliSmokeTimer <= 0) {
+            this.heistHeliSmokeTimer = hx.flareLit ? 0.1 : 0.24;
+            const flareCol = urgentWindow ? 0xf97316 : 0x3dff9e;
+            this.driftParticles.spawnSmoke(
+              lzX + (Math.random() - 0.5) * 3.5,
+              0.4,
+              lzZ + (Math.random() - 0.5) * 3.5,
+              flareCol,
+              0.9,
+              (Math.random() - 0.5) * 1.4,
+              5.4,
+              (Math.random() - 0.5) * 1.4,
+              true,
+              1.1,
+              1.9,
+            );
+          }
+        }
+
+        // Composite 3D Gang Extraction Chopper approach & hover kinematics
+        if (hx && hx.active) {
+          if (hx.lzId !== this.heistHeliLastLzId) {
+            this.heistHeliLastLzId = hx.lzId;
+            // Spawn chopper inbound across skyline 90m away & 54m high!
+            const approachAng = Math.atan2(-lzZ, -lzX) + 0.7;
+            this.heistHeliPos.set(
+              lzX + Math.cos(approachAng) * 90,
+              54,
+              lzZ + Math.sin(approachAng) * 90,
+            );
+          }
+          if (h.gangColor) {
+            this.heistHeliAccentMat.color.set(h.gangColor);
+            this.heistHeliAccentMat.emissive.set(h.gangColor).multiplyScalar(0.28);
+          } else {
+            this.heistHeliAccentMat.color.setHex(0x3dff9e);
+            this.heistHeliAccentMat.emissive.setHex(0x12442c);
+          }
+          this.heistHeliSpotMat.color.setHex(urgentWindow ? 0xf97316 : 0x67e8f9);
+
+          const fracIn = hx.status === 'inbound' ? Math.min(1, Math.max(0, hx.etaSec / 8)) : 0;
+          const targetX = lzX + fracIn * 36 * Math.cos(nowSec * 0.4);
+          const targetZ = lzZ + fracIn * 36 * Math.sin(nowSec * 0.4);
+          const targetY =
+            hx.status === 'inbound'
+              ? 8.5 + fracIn * 38
+              : 2.4 + Math.sin(nowSec * 2.4) * 0.34;
+          const prevX = this.heistHeliPos.x;
+          const prevZ = this.heistHeliPos.z;
+          this.heistHeliPos.x = THREE.MathUtils.damp(this.heistHeliPos.x, targetX, 2.2, dt);
+          this.heistHeliPos.y = THREE.MathUtils.damp(this.heistHeliPos.y, targetY, 2.4, dt);
+          this.heistHeliPos.z = THREE.MathUtils.damp(this.heistHeliPos.z, targetZ, 2.2, dt);
+          this.heistHeliGroup.position.copy(this.heistHeliPos);
+          const moveDx = this.heistHeliPos.x - prevX;
+          const moveDz = this.heistHeliPos.z - prevZ;
+          const horizSpd = Math.hypot(moveDx, moveDz) / Math.max(0.001, dt);
+          if (horizSpd > 1.5) {
+            const desiredYaw = Math.atan2(moveDx, moveDz);
+            this.heistHeliGroup.rotation.y = THREE.MathUtils.damp(this.heistHeliGroup.rotation.y, desiredYaw, 3.0, dt);
+          } else {
+            this.heistHeliGroup.rotation.y += dt * 0.22;
+          }
+          this.heistHeliBody.rotation.x = THREE.MathUtils.damp(
+            this.heistHeliBody.rotation.x,
+            hx.status === 'inbound' ? 0.14 : Math.sin(nowSec * 1.6) * 0.04,
+            4.0,
+            dt,
+          );
+          this.heistHeliBody.rotation.z = THREE.MathUtils.damp(
+            this.heistHeliBody.rotation.z,
+            Math.cos(nowSec * 1.3) * 0.05,
+            4.0,
+            dt,
+          );
+          this.heistHeliMainRotor.rotation.y += dt * 32;
+          this.heistHeliTailRotor.rotation.x += dt * 42;
+          this.heistHeliGroup.visible = true;
+        } else {
+          this.heistHeliGroup.visible = false;
+        }
       } else {
         this.heistEscapeGroup.visible = false;
+        if (this.heistHeliDepartTimer <= 0) {
+          this.heistHeliGroup.visible = false;
+          this.heistHeliLastLzId = '';
+        }
       }
     } else {
+      this.heistSecurityGroup.visible = false;
       this.heistVaultGroup.visible = false;
+      this.heistDrillBeam.visible = false;
+      this.heistGetawayGroup.visible = false;
       this.heistEscapeGroup.visible = false;
+      if (this.heistHeliDepartTimer <= 0) {
+        this.heistHeliGroup.visible = false;
+        this.heistHeliLastLzId = '';
+      }
+    }
+
+    // Dramatic liftoff & skyward climb-out animation after all gang members board!
+    if (this.heistHeliDepartTimer > 0) {
+      this.heistHeliDepartTimer = Math.max(0, this.heistHeliDepartTimer - dt);
+      const fx = Math.sin(this.heistHeliGroup.rotation.y);
+      const fz = Math.cos(this.heistHeliGroup.rotation.y);
+      this.heistHeliPos.y += dt * 15.5;
+      this.heistHeliPos.x += fx * dt * 24;
+      this.heistHeliPos.z += fz * dt * 24;
+      this.heistHeliGroup.position.copy(this.heistHeliPos);
+      this.heistHeliBody.rotation.x = THREE.MathUtils.damp(this.heistHeliBody.rotation.x, 0.22, 3.0, dt);
+      this.heistHeliMainRotor.rotation.y += dt * 38;
+      this.heistHeliTailRotor.rotation.x += dt * 46;
+      this.heistHeliGroup.visible = this.heistHeliDepartTimer > 0;
     }
 
     if (this.sharedWpBeacon.visible) {
@@ -1023,6 +1690,8 @@ export class MultiplayerManager {
   }
 
   public getSnapshot(playerX: number, playerZ: number) {
+    const myGang = this.gangs.find((g) => g.members.some((m) => m.id === this.selfId)) ?? null;
+    const activeTurf = this.getActiveTurfZoneAt(playerX, playerZ);
     const players = this.getRemotePlayers()
       .map((p) => ({
         id: p.id,
@@ -1035,6 +1704,9 @@ export class MultiplayerManager {
         vehicleName: p.vehicleName ?? (p.mode === 'heli' ? 'MAVERICK' : 'PIESZO'),
         wantedLevel: p.wantedLevel,
         activity: p.activity,
+        gangId: p.gangId ?? null,
+        gangTag: p.gangTag ?? null,
+        gangColor: p.gangColor ?? null,
         distM: Math.round(Math.hypot(p.x - playerX, p.z - playerZ)),
       }))
       .sort((a, b) => a.distM - b.distM);
@@ -1045,6 +1717,10 @@ export class MultiplayerManager {
       mpSelfId: this.selfId,
       mpSelfName: this.selfName,
       mpPlayers: players,
+      mpGangs: this.gangs,
+      mpMyGangId: myGang?.gangId ?? null,
+      mpTurfZones: this.turfZones,
+      mpActiveTurf: activeTurf,
       mpChat: this.chat.slice(-24),
       mpRace: this.race,
       mpHeist: this.heist,
@@ -1054,6 +1730,7 @@ export class MultiplayerManager {
 
   public dispose() {
     this.disposed = true;
+    document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
