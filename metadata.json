@@ -1,0 +1,8 @@
+{
+  "name": "Grand Theft XR",
+  "description": "An open-world action driving and mission game inspired by GTA built with XR Blocks and Three.js.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
