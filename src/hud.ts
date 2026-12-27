@@ -123,6 +123,8 @@ export interface HudCallbacks {
   onDeleteGeneratedMission?: (id: string) => void;
   onMarkPhoneRead?: () => void;
   onPhoneDialSound?: () => void;
+  onAnswerIncomingCall?: () => void;
+  onDeclineIncomingCall?: () => void;
   onGarageSaveCar: () => void;
   onGaragePaint: (hex: number) => void;
   onGaragePaintFinish: (finish: CarPaintFinish) => void;
@@ -435,6 +437,10 @@ export class GameHud {
   private phoneRenderedHash = '';
   private markPhoneReadCb?: () => void;
   private phoneDialSoundCb?: () => void;
+  private incomingCallCard!: HTMLDivElement;
+  private incomingCallBodyEl!: HTMLDivElement;
+  private incomingCallFillEl!: HTMLDivElement;
+  private incomingCallRenderedId = '';
   private missionCard!: HTMLDivElement;
   private missionTitleEl!: HTMLDivElement;
   private missionObjEl!: HTMLDivElement;
@@ -1261,6 +1267,42 @@ export class GameHud {
     this.phoneBodyEl.style.cssText = 'display:flex;flex-direction:column;gap:7px;';
     this.phoneDrawer.append(phoneBezelTop, this.phoneStatusEl, this.phoneBodyEl);
     this.root.appendChild(this.phoneDrawer);
+
+    // Live Incoming Fixer Call / Urgent Heist Offer Toast (solid translucent surface, zero backdrop-filter)
+    this.incomingCallCard = document.createElement('div');
+    this.incomingCallCard.style.cssText = `
+      position: fixed;
+      top: 96px;
+      right: 16px;
+      width: min(306px, calc(100vw - 32px));
+      background: rgba(11, 16, 28, 0.96);
+      border: 1.5px solid rgba(34, 211, 238, 0.72);
+      border-radius: 12px;
+      padding: 10px 12px 9px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      z-index: 44;
+      display: none;
+      pointer-events: auto;
+      font-family: Inter, system-ui, sans-serif;
+      color: #f8fafc;
+    `;
+    this.incomingCallBodyEl = document.createElement('div');
+    const barTrack = document.createElement('div');
+    barTrack.style.cssText = 'height:3px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-top:8px;';
+    this.incomingCallFillEl = document.createElement('div');
+    this.incomingCallFillEl.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#22d3ee,#5ee68a);transition:width 0.12s linear;';
+    barTrack.appendChild(this.incomingCallFillEl);
+    this.incomingCallCard.append(this.incomingCallBodyEl, barTrack);
+    this.incomingCallCard.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('button[data-callact]') as HTMLButtonElement | null;
+      if (!btn) return;
+      if (btn.dataset.callact === 'accept') {
+        callbacks.onAnswerIncomingCall?.();
+      } else if (btn.dataset.callact === 'decline') {
+        callbacks.onDeclineIncomingCall?.();
+      }
+    });
+    this.root.appendChild(this.incomingCallCard);
 
     let lastPhoneReqOpts: {
       channel: 'phone' | 'street';
@@ -5228,6 +5270,41 @@ export class GameHud {
     if (this.phoneDrawerOpen && !phoneInputFocused && aiPhoneHash !== this.phoneRenderedHash) {
       this.phoneRenderedHash = aiPhoneHash;
       this.renderPhoneDrawer(s);
+    }
+
+    const ic = s.incomingCall;
+    if (ic && s.mode === 'playing' && !this.phoneDrawerOpen) {
+      this.incomingCallCard.style.display = 'block';
+      this.incomingCallCard.style.borderColor = ic.fixerColor || 'rgba(34,211,238,0.75)';
+      if (this.incomingCallRenderedId !== ic.contractId) {
+        this.incomingCallRenderedId = ic.contractId;
+        const kindTag =
+          ic.kind === 'heist' ? 'NAPAD HEIST' :
+          ic.kind === 'getaway' ? 'UCIECZKA GETAWAY' :
+          ic.kind === 'assassination' ? 'LIKWIDACJA HVT' :
+          ic.kind === 'delivery' ? 'KONTRABANDA' : 'WYŚCIG';
+        this.incomingCallBodyEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="font-size:9.5px;font-weight:900;letter-spacing:0.06em;color:${ic.fixerColor};">
+              ${ic.channel === 'street' ? 'KONTAKT ULICZNY' : 'POŁĄCZENIE'} • ${ic.fixerName} (${ic.fixerPhone})
+            </div>
+            <span style="font-size:9px;font-weight:900;padding:1.5px 5px;border-radius:4px;background:rgba(34,197,94,0.18);color:#5ee68a;border:1px solid rgba(94,230,138,0.45);">+$${ic.reward.toLocaleString('en-US')}</span>
+          </div>
+          <div style="font-size:11.5px;font-weight:900;color:#fff;margin-top:3px;">${ic.title}</div>
+          <div style="font-size:9px;color:#cbd5e1;margin-top:2px;line-height:1.3;">${ic.smsPreview}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px;">
+            <span style="font-size:8px;font-weight:900;color:#94a3b8;letter-spacing:0.05em;">${kindTag}</span>
+            <div style="display:flex;gap:5px;">
+              <button type="button" data-callact="decline" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.22);background:rgba(30,41,59,0.92);color:#e2e8f0;font-size:8.5px;font-weight:900;cursor:pointer;">ODRZUĆ</button>
+              <button type="button" data-callact="accept" style="padding:4px 9px;border-radius:6px;border:none;background:linear-gradient(135deg,#22d3ee,#22c55e);color:#041219;font-size:8.5px;font-weight:900;cursor:pointer;">ODBIERZ [F7]</button>
+            </div>
+          </div>`;
+      }
+      const pct = Math.max(0, Math.min(1, ic.timeLeft / Math.max(0.1, ic.totalTime)));
+      this.incomingCallFillEl.style.width = `${(pct * 100).toFixed(1)}%`;
+    } else {
+      this.incomingCallCard.style.display = 'none';
+      if (!ic) this.incomingCallRenderedId = '';
     }
 
     // Dedicated Illegal Street Race Top-Center HUD + Launch Countdown

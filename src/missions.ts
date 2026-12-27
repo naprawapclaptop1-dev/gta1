@@ -1250,6 +1250,181 @@ export class MissionManager {
     if (changed) saveGeneratedContracts(this.generatedContracts);
   }
 
+  public buildInstantContactOffer(
+    playerX: number,
+    playerZ: number,
+    opts?: {
+      channel?: MissionChannel;
+      kind?: 'any' | 'heist' | 'getaway' | 'assassination' | 'delivery' | 'race';
+      fixerId?: string;
+      difficulty?: 'street' | 'pro' | 'legendary';
+      district?: string;
+    },
+  ): MissionContract {
+    const channel: MissionChannel = opts?.channel === 'street' ? 'street' : 'phone';
+    const diff = opts?.difficulty ?? (Math.random() < 0.35 ? 'street' : Math.random() < 0.8 ? 'pro' : 'legendary');
+    const districtLabel = (opts?.district || 'CENTRAL').toUpperCase();
+
+    const fixers = [
+      { id: 'cipher', name: 'CIPHER', role: 'HAKER & PLANISTA', phone: '555-0194', preferred: 'heist' as const },
+      { id: 'vito', name: 'DON VITO', role: 'SZEF SYNDYKATU', phone: '555-0148', preferred: 'assassination' as const },
+      { id: 'kaze', name: 'KAZE', role: 'KOORDYNATOR UCIECZEK', phone: '555-0177', preferred: 'getaway' as const },
+      { id: 'malik', name: 'MALIK', role: 'ULICZNY BROKER', phone: '555-0123', preferred: 'heist' as const },
+    ];
+    const fixer =
+      (opts?.fixerId && fixers.find((f) => f.id === opts.fixerId?.toLowerCase())) ||
+      fixers[Math.floor(Math.random() * fixers.length)];
+
+    const kindPool: Array<'heist' | 'getaway' | 'assassination' | 'delivery'> =
+      opts?.kind && opts.kind !== 'any' && opts.kind !== 'race'
+        ? [opts.kind]
+        : ['heist', 'getaway', 'heist', 'getaway', fixer.preferred];
+    const kind = kindPool[Math.floor(Math.random() * kindPool.length)];
+
+    const mult = diff === 'legendary' ? 1.55 : diff === 'pro' ? 1.25 : 1.0;
+    const baseBase =
+      diff === 'legendary'
+        ? 9500 + Math.floor(Math.random() * 4500)
+        : diff === 'pro'
+          ? 4800 + Math.floor(Math.random() * 2600)
+          : 2200 + Math.floor(Math.random() * 1600);
+    const rewardWeaponPool: Array<WeaponId | 'none'> =
+      diff === 'legendary' ? ['rpg', 'rifle', 'shotgun'] : diff === 'pro' ? ['smg', 'rifle', 'shotgun', 'none'] : ['smg', 'none'];
+    const rewardWeaponDrop = rewardWeaponPool[Math.floor(Math.random() * rewardWeaponPool.length)];
+    const wantedStars = kind === 'heist' ? (diff === 'legendary' ? 4 : diff === 'pro' ? 3 : 2) : diff === 'legendary' ? 4 : 3;
+    const routeStyles: Array<'downtown' | 'coastal' | 'industrial' | 'cross_city'> = ['downtown', 'coastal', 'industrial', 'cross_city'];
+    const routeStyle = routeStyles[Math.floor(Math.random() * routeStyles.length)];
+    const compPool: ComplicationModifier[] = ['swat_response', 'tight_timer', 'stealth_escape', 'heavy_escort', 'clean_car_bonus'];
+    const complication = compPool[Math.floor(Math.random() * compPool.length)];
+
+    const templates: Record<'heist' | 'getaway' | 'assassination' | 'delivery', Array<{ title: string; sms: string; brief: string; loot: string; obj: HeistObjectiveType; steps: string[] }>> = {
+      heist: [
+        {
+          title: `SKOK NA SKARBIEC: ${districtLabel}`,
+          sms: `Mamy lukę w alarmie na 90s. Wpadnij po łup i zgub ogon!`,
+          brief: 'Alarm sejfu padł w tym sektorze — zgarnij gotówkę ze skrytek i przebij się do punktu odbioru.',
+          loot: 'Sztabki i obligacje z sejfu',
+          obj: 'vault_breach',
+          steps: ['Złam zamek i przejmij torby', 'Przebij blokadę policyjną', 'Zgub pościg i dostarcz łup'],
+        },
+        {
+          title: 'PRZECHWYT KONWOJU PANCERNEGO',
+          sms: `Furgonetka z gotówką wjeżdża do ${districtLabel}. Zatrzymaj ją!`,
+          brief: 'Nieoznaczony transport wiezie czarną kasę syndykatu. Przejmij ładunek zanim zjedzie do zajezdni.',
+          loot: 'Walizki z gotówką kasyna',
+          obj: 'armored_convoy',
+          steps: ['Przejmij ładunek konwoju', 'Odepchnij eskortę LSPD', 'Schowaj łup w bezpiecznym garażu'],
+        },
+        {
+          title: 'NOCNY SKOK NA KRYPTO-SERWER',
+          sms: `Dysk wart fortunę czeka na dachu. Zgarnij i uciekaj!`,
+          brief: 'Wykradnij zaszyfrowany serwer z centrali i dowieź go klientowi, zanim namierzą sygnał.',
+          loot: 'Klucze kryptowalutowe',
+          obj: 'cyber_extract',
+          steps: ['Zabezpiecz moduł danych', 'Ucieknij przed dronami i radiowozami', 'Oddaj dysk w porcie'],
+        },
+      ],
+      getaway: [
+        {
+          title: 'GORĄCA UCIECZKA Z NAPADU',
+          sms: `Ekipa wyskoczyła z banku! Podjedź i wyrwij ich z obławy!`,
+          brief: 'Wspólnicy zostali odcięci przez radiowozy. Podjedź po nich, zgub pościg i dowieź do kryjówki.',
+          loot: 'Podział łupu z banku',
+          obj: 'cyber_extract',
+          steps: ['Odbierz gorący ładunek', 'Zgub obławę policyjną', 'Dowóz do tajnego garażu'],
+        },
+        {
+          title: 'KONTRA-BLOKADA NA PROMENADZIE',
+          sms: `Potrzebuję czystego kierowcy — LSPD już zamyka aleję!`,
+          brief: 'Wskocz w szybkie auto, przebij się przez patrole i dowieź gorącą torbę przez całe miasto.',
+          loot: 'Pakiet gotówki za kurs',
+          obj: 'hot_courier',
+          steps: ['Przejedź przez punkt zbiórki', 'Przebij strefę pościgu', 'Zostaw paczkę u pasera'],
+        },
+      ],
+      assassination: [
+        {
+          title: 'LIKWIDACJA KSIĘGOWEGO MAFII',
+          sms: `Sypie policji w ${districtLabel}. Masz czysty strzał i szybkie wyjście.`,
+          brief: 'Zlikwiduj informatora pod ochroną uzbrojonych strażników, zanim wsiądzie do helikoptera.',
+          loot: 'Premia od Don Vito',
+          obj: 'vip_takedown',
+          steps: ['Namierz cel w sektorze', 'Zlikwiduj HVT i ochronę', 'Opuść teren przed obławą'],
+        },
+      ],
+      delivery: [
+        {
+          title: 'EKSPRES KONTRABANDY',
+          sms: `Paczka czeka. Gaz do dechy — czas leci ostro!`,
+          brief: 'Dowieź gorącą przesyłkę przez najbardziej zatłoczone skrzyżowania zanim policja zablokuje mosty.',
+          loot: 'Bonus za czas dostawy',
+          obj: 'hot_courier',
+          steps: ['Odbierz przesyłkę z ulicy', 'Pędź przez miasto bez zatrzymywania', 'Dostarcz do klienta'],
+        },
+      ],
+    };
+
+    const list = templates[kind];
+    const tpl = list[Math.floor(Math.random() * list.length)];
+    const payload: GeneratedMissionPayload = {
+      kind,
+      channel,
+      fixerId: fixer.id,
+      fixerPhone: fixer.phone,
+      smsPreview: tpl.sms,
+      title: tpl.title,
+      npcName: fixer.name,
+      npcRole: fixer.role,
+      npcBrief: tpl.brief,
+      description: `${tpl.brief} (${diff.toUpperCase()} • ${wantedStars}★)`,
+      routeStyle,
+      heistObjectiveType: tpl.obj,
+      complicationModifier: complication,
+      randomizedObjectives: tpl.steps,
+      wantedStars,
+      timeLimitSec: kind === 'getaway' ? 115 : 135,
+      baseReward: baseBase,
+      bonusCashMultiplier: mult,
+      rewardWeaponDrop,
+      bonusLoot: tpl.loot,
+      guardCount: kind === 'assassination' ? 3 : kind === 'heist' ? 2 : 0,
+      dispatchCallsign: fixer.name,
+      dispatchDialogues: {
+        intro: `${fixer.name}: ${tpl.brief}`,
+        midpoint: `${fixer.name}: Łup jest gorący — nie zwalniaj!`,
+        escalation: `${fixer.name}: Radiowozy mają twój ślad! Zgub je bocznymi ulicami!`,
+        extraction: `${fixer.name}: Ostatni odcinek — jedź prosto do żółtego punktu!`,
+        complete: `${fixer.name}: Czysta robota. Kasa już siedzi na koncie!`,
+      },
+      stageLines: tpl.steps,
+    };
+
+    return this.addGeneratedContract(payload, playerX, playerZ);
+  }
+
+  public ensureInitialContacts(playerX: number, playerZ: number) {
+    const hasPhone = this.generatedContracts.some((c) => c.channel !== 'street');
+    const hasStreet = this.generatedContracts.some((c) => c.channel === 'street');
+    if (!hasPhone) {
+      this.buildInstantContactOffer(playerX, playerZ, {
+        channel: 'phone',
+        kind: 'heist',
+        fixerId: 'cipher',
+        difficulty: 'pro',
+        district: 'CENTRAL',
+      });
+    }
+    if (!hasStreet) {
+      this.buildInstantContactOffer(playerX, playerZ, {
+        channel: 'street',
+        kind: 'getaway',
+        fixerId: 'kaze',
+        difficulty: 'street',
+        district: 'OCEAN DRIVE',
+      });
+    }
+  }
+
   private removeOfferBeacon(id: string) {
     const node = this.offerBeacons.get(id);
     if (!node) return;

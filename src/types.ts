@@ -578,6 +578,19 @@ export interface HudSnapshot {
   missionBonusLoot?: string;
   missionWeaponDrop?: WeaponId | 'none';
   unreadPhoneCount?: number;
+  incomingCall?: {
+    contractId: string;
+    fixerName: string;
+    fixerPhone: string;
+    fixerColor: string;
+    title: string;
+    kind: 'heist' | 'getaway' | 'assassination' | 'delivery' | 'race';
+    channel: 'phone' | 'street';
+    smsPreview: string;
+    reward: number;
+    timeLeft: number;
+    totalTime: number;
+  } | null;
   storyChapter?: number;
   storyStages?: Array<{ label: string; done: boolean; active: boolean }>;
   storyDialogue?: {

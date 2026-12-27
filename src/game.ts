@@ -174,6 +174,20 @@ export class GTAOpenWorldGame extends xb.Script {
   private stunts!: StuntJumpManager;
   private roadblocks!: PoliceRoadblockManager;
   private helicopters!: PoliceHelicopterManager;
+  private incomingCall: {
+    contractId: string;
+    fixerName: string;
+    fixerPhone: string;
+    fixerColor: string;
+    title: string;
+    kind: 'heist' | 'getaway' | 'assassination' | 'delivery' | 'race';
+    channel: 'phone' | 'street';
+    smsPreview: string;
+    reward: number;
+    timeLeft: number;
+    totalTime: number;
+  } | null = null;
+  private nextDynamicCallTimer = 15.0;
   private airSupport!: TacticalAirSupport;
   private airSupportCallbacks!: AirSupportCallbacks;
   private gangs!: GangTerritoryManager;
@@ -804,6 +818,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.volumetrics = new VolumetricAtmosphere(this.city);
     this.add(this.volumetrics.group);
     this.missions = new MissionManager(xb.core.scene);
+    this.missions.ensureInitialContacts(0, 0);
     this.transit = new TransitManager(xb.core.scene);
     this.stunts = new StuntJumpManager(xb.core.scene);
     this.roadblocks = new PoliceRoadblockManager(xb.core.scene);
@@ -1298,6 +1313,8 @@ export class GTAOpenWorldGame extends xb.Script {
       onDeleteGeneratedMission: (id) => this.deleteGeneratedMission(id),
       onMarkPhoneRead: () => this.missions.markPhoneContractsRead(),
       onPhoneDialSound: () => this.audio.playPhoneDial(),
+      onAnswerIncomingCall: () => this.answerIncomingCall(),
+      onDeclineIncomingCall: () => this.declineIncomingCall(),
       onGarageSaveCar: () => this.saveCurrentCarToGarage(),
       onGaragePaint: (hex) => this.paintCurrentCar(hex),
       onGaragePaintFinish: (finish) => this.setCarPaintFinish(finish),
@@ -2175,6 +2192,10 @@ export class GTAOpenWorldGame extends xb.Script {
         e.preventDefault();
         this.hud?.togglePhoneDrawer();
       }
+      else if (k === 'f7' && this.mode === 'playing' && this.incomingCall) {
+        e.preventDefault();
+        this.answerIncomingCall();
+      }
       else if (k === 'l') {
         if (this.playerHeli) {
           this.toggleHeliSpotlight();
@@ -2893,24 +2914,26 @@ export class GTAOpenWorldGame extends xb.Script {
         }
       }
       if (!resp.ok || !data?.mission) {
-        return { ok: false, error: data?.error ?? 'Błąd generatora Gemini' };
+        const localContract = this.missions.buildInstantContactOffer(pPos.x, pPos.z, {
+          channel: opts.channel ?? 'phone',
+          kind: opts.kind,
+          fixerId: opts.fixerId,
+          difficulty: opts.difficulty,
+          district,
+        });
+        this.presentContactOffer(localContract, false);
+        return {
+          ok: true,
+          contractId: localContract.id,
+          title: localContract.title,
+          kind: localContract.kind,
+          reward: localContract.reward,
+          bonusCashMultiplier: localContract.bonusCashMultiplier,
+          smsPreview: localContract.smsPreview,
+        };
       }
       const contract = this.missions.addGeneratedContract(data.mission, pPos.x, pPos.z);
-      if (contract.channel === 'phone') {
-        this.audio.playPhoneSms();
-        this.showBanner(
-          `📱 NOWY SMS (${contract.npcName}): ${contract.title} (+$${contract.reward.toLocaleString('en-US')})`,
-          '#22d3ee',
-          3.8,
-        );
-      } else {
-        this.audio.playPickup('cash');
-        this.showBanner(
-          `📍 MISJA ULICZNA AI: ${contract.title} (+$${contract.reward.toLocaleString('en-US')})`,
-          '#c084fc',
-          3.8,
-        );
-      }
+      this.presentContactOffer(contract, false);
       return {
         ok: true,
         contractId: contract.id,
@@ -2921,16 +2944,91 @@ export class GTAOpenWorldGame extends xb.Script {
         smsPreview: contract.smsPreview,
       };
     } catch {
-      return { ok: false, error: 'Brak połączenia z serwerem misji.' };
+      const pPos = this.getPlayerPos();
+      const district = getLocationInfo(pPos.x, pPos.z).districtName;
+      const localContract = this.missions.buildInstantContactOffer(pPos.x, pPos.z, {
+        channel: opts.channel ?? 'phone',
+        kind: opts.kind,
+        fixerId: opts.fixerId,
+        difficulty: opts.difficulty,
+        district,
+      });
+      this.presentContactOffer(localContract, false);
+      return {
+        ok: true,
+        contractId: localContract.id,
+        title: localContract.title,
+        kind: localContract.kind,
+        reward: localContract.reward,
+        bonusCashMultiplier: localContract.bonusCashMultiplier,
+        smsPreview: localContract.smsPreview,
+      };
     }
+  }
+
+  private presentContactOffer(contract: MissionContract, ringAsCall: boolean) {
+    const fixerColorMap: Record<string, string> = {
+      cipher: '#22d3ee',
+      vito: '#ff3864',
+      kaze: '#10b981',
+      malik: '#a855f7',
+    };
+    const col = (contract.fixerId && fixerColorMap[contract.fixerId.toLowerCase()]) || '#22d3ee';
+    if (contract.channel === 'phone') {
+      this.audio.playPhoneSms();
+      this.showBanner(
+        `NOWY SMS (${contract.npcName}): ${contract.title} (+$${contract.reward.toLocaleString('en-US')})`,
+        col,
+        3.6,
+      );
+    } else {
+      this.audio.playPickup('cash');
+      this.showBanner(
+        `KONTAKT ULICZNY (${contract.npcName}): ${contract.title} (+$${contract.reward.toLocaleString('en-US')})`,
+        '#fde047',
+        3.6,
+      );
+    }
+    if (ringAsCall && !this.missions.hasActiveMission()) {
+      this.incomingCall = {
+        contractId: contract.id,
+        fixerName: contract.npcName,
+        fixerPhone: contract.fixerPhone || '555-0194',
+        fixerColor: col,
+        title: contract.title,
+        kind: (contract.kind === 'story' || contract.kind === 'taxi' || contract.kind === 'ambulance' ? 'heist' : contract.kind),
+        channel: contract.channel === 'street' ? 'street' : 'phone',
+        smsPreview: contract.smsPreview || contract.npcBrief,
+        reward: contract.reward,
+        timeLeft: 26,
+        totalTime: 26,
+      };
+    }
+  }
+
+  private answerIncomingCall() {
+    if (!this.incomingCall) return;
+    const id = this.incomingCall.contractId;
+    this.incomingCall = null;
+    this.nextDynamicCallTimer = 42 + Math.random() * 18;
+    this.acceptContract(id);
+  }
+
+  private declineIncomingCall() {
+    if (!this.incomingCall) return;
+    this.incomingCall = null;
+    this.nextDynamicCallTimer = 34 + Math.random() * 20;
+    this.showBanner('OFERTA ZAPISANA W TELEFONIE [F3]', '#94a3b8', 2.0);
   }
 
   private deleteGeneratedMission(id: string) {
     this.missions.deleteGeneratedContract(id);
+    if (this.incomingCall?.contractId === id) this.incomingCall = null;
     this.showBanner('USUNIĘTO KONTRAKT AI', '#94a3b8', 1.6);
   }
 
   private acceptContract(id: string) {
+    if (this.incomingCall?.contractId === id) this.incomingCall = null;
     const pPos = this.getPlayerPos();
     const inRightRide =
       (id === 'taxi_dispatch' && this.playerCar?.config.kind === 'taxi') ||
@@ -6007,6 +6105,8 @@ export class GTAOpenWorldGame extends xb.Script {
     this.gangs.reset();
     this.bankHeist.reset();
     this.missions.cancelContract(true);
+    this.incomingCall = null;
+    this.nextDynamicCallTimer = 18.0;
     this.clearRaceRivals();
     this.cleanupStoryEntities(false);
     this.storyDialogue = null;
@@ -6480,6 +6580,33 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.bannerTimer <= 0) this.bannerText = '';
     }
     if (this.crimeCooldown > 0) this.crimeCooldown -= dt;
+
+    // Dynamic incoming criminal heist / getaway phone calls & street contact alerts
+    if (this.incomingCall) {
+      this.incomingCall.timeLeft -= dt;
+      if (this.incomingCall.timeLeft <= 0) {
+        this.incomingCall = null;
+        this.nextDynamicCallTimer = 38 + Math.random() * 22;
+      }
+    } else if (this.mode === 'playing' && !this.missions.hasActiveMission() && this.bankHeist.getHudState().phase === 'idle') {
+      this.nextDynamicCallTimer -= dt;
+      if (this.nextDynamicCallTimer <= 0) {
+        const pPosNow = this.getPlayerPos();
+        const districtNow = getLocationInfo(pPosNow.x, pPosNow.z).districtName;
+        const asStreet = Math.random() < 0.36;
+        const pickKind: 'heist' | 'getaway' = Math.random() < 0.55 ? 'heist' : 'getaway';
+        const diffPick: 'street' | 'pro' | 'legendary' =
+          this.cash > 25000 ? 'legendary' : this.cash > 8000 ? 'pro' : 'street';
+        const offer = this.missions.buildInstantContactOffer(pPosNow.x, pPosNow.z, {
+          channel: asStreet ? 'street' : 'phone',
+          kind: pickKind,
+          difficulty: diffPick,
+          district: districtNow,
+        });
+        this.presentContactOffer(offer, true);
+        this.nextDynamicCallTimer = 46 + Math.random() * 24;
+      }
+    }
 
     let driftAudioAmount = 0;
     let nitroActive = false;
@@ -7152,9 +7279,12 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.postPass && this.perfMode !== 'eco') {
       const car = this.playerCar;
       const absCarSpeed = car ? Math.abs(car.speed) : 0;
+      const heliSpeed = this.playerHeli ? Math.hypot(this.playerHeli.vel.x, this.playerHeli.vel.z) : 0;
       const spdNorm = car
-        ? THREE.MathUtils.clamp((absCarSpeed - 6) / 52, 0, 1)
-        : 0;
+        ? THREE.MathUtils.clamp((absCarSpeed - 4) / 44, 0, 1)
+        : this.playerHeli
+          ? THREE.MathUtils.clamp((heliSpeed - 8) / 42, 0, 0.85)
+          : 0;
       const driftExitKick = car && (car.driftBoostTimer ?? 0) > 0 ? 0.58 : 0;
       const nitroTarget = nitroActive ? 1 : driftExitKick;
       this.smoothedNitro = THREE.MathUtils.damp(this.smoothedNitro, nitroTarget, nitroActive ? 9.5 : 4.8, dt);
@@ -8204,6 +8334,7 @@ export class GTAOpenWorldGame extends xb.Script {
       missionBonusLoot: ms.activeBonusLoot,
       missionWeaponDrop: ms.activeWeaponDrop,
       unreadPhoneCount: ms.unreadPhoneCount,
+      incomingCall: this.incomingCall ? { ...this.incomingCall } : null,
       storyChapter: ms.storyChapter,
       storyStages: ms.storyStages,
       storyDialogue: this.storyDialogue,

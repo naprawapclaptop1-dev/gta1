@@ -4,14 +4,15 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
  * Multi-pass GPU-optimized cinematic XR post-processing pipeline:
- *  - Downsampled 4-level Kawase/Tent HDR Neon Bloom Pyramid (1/2 -> 1/4 -> 1/8 -> 1/16 + tent upsample)
- *    with selective neon chroma extraction so Vice City neon signs, headlights, taillights & drift sparks
- *    emit wide, silky atmospheric glow at minimal fragment cost
- *  - Speed-, drift- & camera-pan-driven Motion Blur (center-protected so the player vehicle stays crisp)
+ *  - Downsampled 5-level Kawase/Tent HDR Neon Bloom Pyramid (1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/32 + tent upsample)
+ *    with dual-energy neon chroma + hot-core extraction so Vice City neon signs, headlights, taillights,
+ *    police strobes & sparks emit wide, silky atmospheric glow at minimal fragment cost
+ *  - Speed-, drift- & camera-pan-driven 11-tap Motion Blur with elongated neon light-trail streaks
+ *    (center-protected so the player vehicle stays razor sharp)
  *  - Lens Chromatic Aberration + peripheral velocity speed lines
  *  - Depth-aware Screen-Space Ambient Occlusion (SSAO) for grounded vehicles, curbs & buildings
  *  - Sunset Fresnel & wet-asphalt reflections mirroring overhead neon blooms
- *  - Horizontal Anamorphic Lens Flares + crepuscular God Rays
+ *  - Bloom-driven Horizontal Anamorphic Lens Flares + hexagonal chromatic sun ghosts, starburst & micro-veil
  *  - ACES Narkowicz filmic tone curve + 3-way Vice City split color grading
  *  - Temporal 35mm Film Grain + optical vignette
  */
@@ -30,6 +31,8 @@ export class CinematicXRPass extends xb.XRPass {
   private rtQuarter: THREE.WebGLRenderTarget | null = null;
   private rtEighth: THREE.WebGLRenderTarget | null = null;
   private rtSixteenth: THREE.WebGLRenderTarget | null = null;
+  private rtThirtySecond: THREE.WebGLRenderTarget | null = null;
+  private rtUpSixteenth: THREE.WebGLRenderTarget | null = null;
   private rtUpEighth: THREE.WebGLRenderTarget | null = null;
   private rtUpQuarter: THREE.WebGLRenderTarget | null = null;
   private rtWidth = 0;
@@ -91,16 +94,20 @@ export class CinematicXRPass extends xb.XRPass {
           float chroma = maxC - minC;
           float lm = max(luma(c), maxC * 0.88);
 
-          // Only genuinely bright neon tubes, sparks & lamps cross the bloom threshold — never sunlit streets/walls
-          float neonBias = smoothstep(0.34, 0.78, chroma) * smoothstep(0.45, 0.92, maxC) * 0.16;
-          float energy = lm + neonBias;
-          float thresh = mix(1.18, 0.96, max(smoothstep(0.10, 0.55, uNight), uRain * 0.45));
-          float knee = 0.24;
+          // Dual-energy extraction: strongly favor saturated neon tubes/strobes & hot headlight cores
+          // while keeping ordinary sunlit pavement and matte walls clean
+          float neonBias = smoothstep(0.24, 0.72, chroma) * smoothstep(0.32, 0.84, maxC) * 0.42;
+          float hotCore = smoothstep(0.86, 1.35, lm) * 0.24;
+          float energy = lm + neonBias + hotCore;
+          float duskRain = max(smoothstep(0.06, 0.52, uNight), uRain * 0.52);
+          float thresh = mix(0.88, 0.54, duskRain);
+          float knee = 0.28;
           float rq = clamp(energy - (thresh - knee), 0.0, knee * 2.0);
           float soft = max(energy - thresh, (rq * rq) / max(0.001, 4.0 * knee)) / max(energy, 0.001);
 
-          // Keep saturated neon vibrancy alive inside the bloom buffer without whiteout
-          vec3 bloom = c * clamp(soft, 0.0, 1.15) * (1.0 + chroma * 0.28);
+          // Preserve lush Vice City neon saturation inside the bloom pyramid without blowing out to white
+          vec3 satBoost = mix(vec3(lm), c, 1.0 + clamp(chroma * 0.55, 0.0, 0.45));
+          vec3 bloom = max(vec3(0.0), satBoost) * clamp(soft, 0.0, 1.45) * (1.0 + chroma * 0.36);
           gl_FragColor = vec4(bloom, 1.0);
         }
       `,
@@ -255,44 +262,57 @@ export class CinematicXRPass extends xb.XRPass {
           return vec3(r, g, b);
         }
 
-        vec3 computeMotionBlur(vec2 uv, vec3 sharpCenter) {
-          float fastDrive = smoothstep(0.16, 1.0, uSpeed);
-          float extremeDrift = smoothstep(0.08, 1.0, uDrift);
-          float radialStrength = clamp(fastDrive * 0.026 + uNitro * 0.056 + extremeDrift * 0.016, 0.0, 0.088);
-          float driftWhipStrength = clamp(extremeDrift * 0.036, 0.0, 0.042);
-          float panStrength = clamp(abs(uTurnBlur) * 0.015, 0.0, 0.020);
+        vec3 computeMotionBlur(vec2 uv, vec3 sharpCenter, out vec3 neonTrails) {
+          neonTrails = vec3(0.0);
+          float fastDrive = smoothstep(0.10, 1.0, uSpeed);
+          float extremeDrift = smoothstep(0.06, 1.0, uDrift);
+          float radialStrength = clamp(fastDrive * 0.048 + uNitro * 0.095 + extremeDrift * 0.024, 0.0, 0.125);
+          float driftWhipStrength = clamp(extremeDrift * 0.046, 0.0, 0.055);
+          float panStrength = clamp(abs(uTurnBlur) * 0.020, 0.0, 0.026);
           if (radialStrength + driftWhipStrength + panStrength < 0.0012) return sharpCenter;
 
-          vec2 vanish = vec2(0.5 - uDriftDir * extremeDrift * 0.07, 0.54);
+          vec2 vanish = vec2(0.5 - uDriftDir * extremeDrift * 0.08, 0.55);
           vec2 radialDir = uv - vanish;
-          float edgeMask = smoothstep(0.12, 0.58, length((uv - vec2(0.5, 0.36)) * vec2(1.0, 1.12)));
-          float carProtect = 1.0 - smoothstep(0.25, 0.09, length((uv - vec2(0.5, 0.30)) * vec2(1.40, 1.84)));
-          float roadWeight = smoothstep(0.82, 0.08, uv.y);
-          float mask = max(edgeMask, max(abs(uTurnBlur) * 0.65, extremeDrift * 0.52 * roadWeight)) * mix(0.14, 1.0, carProtect);
+          float edgeMask = smoothstep(0.10, 0.56, length((uv - vec2(0.5, 0.36)) * vec2(1.0, 1.12)));
+          float carProtect = 1.0 - smoothstep(0.24, 0.075, length((uv - vec2(0.5, 0.30)) * vec2(1.42, 1.88)));
+          float roadWeight = smoothstep(0.84, 0.06, uv.y);
+          float mask = max(edgeMask, max(abs(uTurnBlur) * 0.72, extremeDrift * 0.58 * roadWeight)) * mix(0.10, 1.0, carProtect);
 
-          vec2 driftVec = vec2(uDriftDir * driftWhipStrength, (uv.y - 0.5) * driftWhipStrength * 0.28) * (0.35 + 0.65 * max(edgeMask, roadWeight)) * mix(0.18, 1.0, carProtect);
+          vec2 driftVec = vec2(uDriftDir * driftWhipStrength, (uv.y - 0.5) * driftWhipStrength * 0.30)
+            * (0.35 + 0.65 * max(edgeMask, roadWeight)) * mix(0.12, 1.0, carProtect);
           vec2 blurVec = radialDir * radialStrength * mask + driftVec + vec2(uTurnBlur * panStrength, 0.0) * (0.4 + 0.6 * edgeMask);
           float vLen = length(blurVec);
           if (vLen < 0.0005) return sharpCenter;
 
           float jitter = (hash12(uv * uResolution + fract(uTime * 11.7) * 57.3) - 0.5) * 0.14;
 
-          vec3 acc = sharpCenter * 0.24;
-          float wSum = 0.24;
-          float offs[9];
-          offs[0] = -1.04; offs[1] = -0.78; offs[2] = -0.52; offs[3] = -0.26;
-          offs[4] =  0.26; offs[5] =  0.52; offs[6] =  0.78; offs[7] =  1.04; offs[8] = 1.24;
-          float ws[9];
-          ws[0] = 0.064; ws[1] = 0.088; ws[2] = 0.112; ws[3] = 0.132;
-          ws[4] = 0.132; ws[5] = 0.112; ws[6] = 0.088; ws[7] = 0.064; ws[8] = 0.044;
+          vec3 acc = sharpCenter * 0.22;
+          float wSum = 0.22;
+          float offs[11];
+          offs[0] = -1.28; offs[1] = -1.02; offs[2] = -0.76; offs[3] = -0.50; offs[4] = -0.25;
+          offs[5] =  0.25; offs[6] =  0.50; offs[7] =  0.76; offs[8] =  1.02; offs[9] =  1.28; offs[10] = 1.52;
+          float ws[11];
+          ws[0] = 0.048; ws[1] = 0.068; ws[2] = 0.090; ws[3] = 0.112; ws[4] = 0.128;
+          ws[5] = 0.128; ws[6] = 0.112; ws[7] = 0.090; ws[8] = 0.068; ws[9] = 0.048; ws[10] = 0.032;
 
           bool skipOuter = uPerfTier < 0.85;
-          for (int i = 0; i < 9; i++) {
-            if (skipOuter && (i == 0 || i == 8)) continue;
+          vec3 bloomAcc = vec3(0.0);
+          float bloomWSum = 0.0;
+          for (int i = 0; i < 11; i++) {
+            if (skipOuter && (i == 0 || i == 10)) continue;
             float t = offs[i] + jitter;
             vec2 sUv = clamp(uv + blurVec * t, 0.001, 0.999);
             acc += texture2D(tDiffuse, sUv).rgb * ws[i];
             wSum += ws[i];
+            if (uHasBloomTex > 0.5) {
+              vec2 bUv = clamp(uv + blurVec * (t * 1.48), 0.002, 0.998);
+              bloomAcc += texture2D(tNeonBloom, bUv).rgb * ws[i];
+              bloomWSum += ws[i];
+            }
+          }
+          if (uHasBloomTex > 0.5 && bloomWSum > 0.001) {
+            float trailGain = clamp(fastDrive * 0.42 + uNitro * 0.55 + extremeDrift * 0.34, 0.0, 0.85) * mix(0.25, 1.0, edgeMask);
+            neonTrails = (bloomAcc / bloomWSum) * trailGain;
           }
           return acc / max(wSum, 0.001);
         }
@@ -317,68 +337,120 @@ export class CinematicXRPass extends xb.XRPass {
           return tint * alpha;
         }
 
-        // Fast 4-tap tight core accent blended with the multi-mip half-res Kawase/Tent neon bloom
+        // Fast 4-tap tight core accent blended with the multi-mip Kawase/Tent neon bloom pyramid
         vec3 sampleNeonBloom(vec2 uv, vec2 texel) {
           vec3 widePyramid = uHasBloomTex > 0.5
             ? texture2D(tNeonBloom, clamp(uv, 0.002, 0.998)).rgb
             : vec3(0.0);
 
           vec3 tight = vec3(0.0);
-          float thresh = mix(0.98, 0.80, max(smoothstep(0.14, 0.60, uNight), uRain * 0.4));
+          float thresh = mix(0.84, 0.56, max(smoothstep(0.08, 0.54, uNight), uRain * 0.45));
           vec2 tOff[4];
-          tOff[0] = vec2( 1.4,  0.0);
-          tOff[1] = vec2(-1.4,  0.0);
-          tOff[2] = vec2( 0.0,  1.4);
-          tOff[3] = vec2( 0.0, -1.4);
+          tOff[0] = vec2( 1.5,  0.0);
+          tOff[1] = vec2(-1.5,  0.0);
+          tOff[2] = vec2( 0.0,  1.5);
+          tOff[3] = vec2( 0.0, -1.5);
           for (int i = 0; i < 4; i++) {
             vec3 st = texture2D(tDiffuse, clamp(uv + tOff[i] * texel, 0.001, 0.999)).rgb;
-            float lmt = luma(st);
-            float w = smoothstep(thresh - 0.15, thresh + 0.45, lmt);
+            float maxS = max(st.r, max(st.g, st.b));
+            float chromaS = maxS - min(st.r, min(st.g, st.b));
+            float energy = max(luma(st), maxS * 0.9) + chromaS * 0.25;
+            float w = smoothstep(thresh - 0.14, thresh + 0.42, energy);
             tight += st * w;
           }
           tight *= 0.25;
-          return widePyramid * 0.88 + tight * 0.38;
+          return widePyramid * 1.12 + tight * 0.48;
         }
 
-        vec3 computeAnamorphicFlare(vec2 uv, vec2 texel) {
+        float hexSdf(vec2 p) {
+          p = abs(p);
+          float c = dot(p, normalize(vec2(1.0, 1.73205)));
+          return max(c, p.x);
+        }
+
+        vec3 computeAnamorphicFlare(vec2 uv, vec2 texel, vec3 bloomSample) {
+          // 7-tap silky horizontal Gaussian streak sampled directly from the multi-mip bloom buffer (zero banding!)
           vec3 streak = vec3(0.0);
-          float thresh = mix(1.16, 0.98, max(uNight, uRain * 0.4));
           float wSum = 0.0;
+          float dists[7];
+          dists[0] = 6.0; dists[1] = 16.0; dists[2] = 30.0;
+          dists[3] = 52.0; dists[4] = 82.0; dists[5] = 118.0; dists[6] = 164.0;
+          float weights[7];
+          weights[0] = 0.30; weights[1] = 0.24; weights[2] = 0.18;
+          weights[3] = 0.13; weights[4] = 0.085; weights[5] = 0.055; weights[6] = 0.032;
 
-          float dists[5];
-          dists[0] = 5.0; dists[1] = 12.0; dists[2] = 22.0;
-          dists[3] = 36.0; dists[4] = 54.0;
-          float weights[5];
-          weights[0] = 0.34; weights[1] = 0.26; weights[2] = 0.18;
-          weights[3] = 0.12; weights[4] = 0.07;
-
-          for (int i = 0; i < 5; i++) {
-            float dx = texel.x * dists[i];
-            vec3 sL = texture2D(tDiffuse, clamp(uv - vec2(dx, 0.0), 0.001, 0.999)).rgb;
-            vec3 sR = texture2D(tDiffuse, clamp(uv + vec2(dx, 0.0), 0.001, 0.999)).rgb;
-            float hL = smoothstep(thresh, thresh + 0.45, luma(sL));
-            float hR = smoothstep(thresh, thresh + 0.45, luma(sR));
-            streak += (sL * hL + sR * hR) * weights[i];
-            wSum += weights[i] * 2.0;
+          if (uHasBloomTex > 0.5) {
+            for (int i = 0; i < 7; i++) {
+              float dx = texel.x * dists[i];
+              vec3 sL = texture2D(tNeonBloom, clamp(uv - vec2(dx, 0.0), 0.002, 0.998)).rgb;
+              vec3 sR = texture2D(tNeonBloom, clamp(uv + vec2(dx, 0.0), 0.002, 0.998)).rgb;
+              streak += (sL + sR) * weights[i];
+              wSum += weights[i] * 2.0;
+            }
+          } else {
+            float thresh = mix(1.08, 0.85, max(uNight, uRain * 0.4));
+            for (int i = 0; i < 5; i++) {
+              float dx = texel.x * dists[i];
+              vec3 sL = texture2D(tDiffuse, clamp(uv - vec2(dx, 0.0), 0.001, 0.999)).rgb;
+              vec3 sR = texture2D(tDiffuse, clamp(uv + vec2(dx, 0.0), 0.001, 0.999)).rgb;
+              streak += (sL * smoothstep(thresh, thresh + 0.45, luma(sL))
+                       + sR * smoothstep(thresh, thresh + 0.45, luma(sR))) * weights[i];
+              wSum += weights[i] * 2.0;
+            }
           }
           streak /= max(wSum, 0.001);
 
-          vec3 flareTint = mix(vec3(0.76, 0.90, 1.24), vec3(0.55, 0.80, 1.38), uNight);
-          vec3 result = streak * flareTint * mix(0.08, 0.23, max(uNight, uRain * 0.45));
+          // Cinema Panavision blue-cyan / magenta anamorphic streak tint across neon signs, headlights & strobes
+          float nightBoost = max(smoothstep(0.08, 0.55, uNight), uRain * 0.5);
+          vec3 flareTint = mix(vec3(0.76, 0.90, 1.28), vec3(0.58, 0.84, 1.46), nightBoost);
+          vec3 result = streak * flareTint * mix(0.14, 0.44, nightBoost);
 
-          if (uSunVisible > 0.02 && uNight < 0.75) {
-            vec2 ghostVec = (vec2(0.5) - uSunScreen);
-            float sunStrength = uSunVisible * (1.0 - uNight * 0.85) * (1.0 - uRain * 0.65);
+          // Subtle optical lens veil illuminated by strong neon bloom near screen edges
+          float edgeVeil = smoothstep(0.28, 0.82, length(uv - 0.5));
+          float microDust = pow(hash12(floor(uv * vec2(84.0, 48.0))), 10.0) * 0.55
+                          + pow(hash12(floor(uv * vec2(32.0, 18.0)) + 17.3), 7.0) * 0.45;
+          result += bloomSample * microDust * edgeVeil * mix(0.05, 0.16, nightBoost);
+
+          // Full prismatic hexagonal aperture sun flare + 6-point diffraction starburst at day/sunset/golden hour
+          if (uSunVisible > 0.02 && uNight < 0.78) {
+            float aspect = max(uResolution.x, 1.0) / max(uResolution.y, 1.0);
+            vec2 ghostVec = vec2(0.5) - uSunScreen;
+            float sunStrength = uSunVisible * (1.0 - smoothstep(0.45, 0.78, uNight)) * (1.0 - uRain * 0.68);
             vec2 ds = uv - uSunScreen;
-            float sunBar = exp(-abs(ds.y) * 64.0) * exp(-abs(ds.x) * 4.2);
-            result += vec3(1.12, 0.86, 0.56) * sunBar * sunStrength * 0.068;
+            vec2 dsA = vec2(ds.x * aspect, ds.y);
 
-            float g1 = smoothstep(0.11, 0.0, length(uv - (uSunScreen + ghostVec * 0.72)));
-            float g2 = smoothstep(0.06, 0.0, length(uv - (uSunScreen + ghostVec * 1.35)));
-            float gRing = smoothstep(0.025, 0.0, abs(length(uv - (uSunScreen + ghostVec * 1.72)) - 0.075));
-            result += (vec3(0.52, 0.82, 1.15) * g1 * 0.045
-                     + vec3(1.15, 0.72, 0.42) * g2 * 0.055
-                     + vec3(0.46, 0.92, 0.82) * gRing * 0.026) * sunStrength;
+            // Wide anamorphic horizontal sun bar + subtle warm golden core flare
+            float sunBar = exp(-abs(ds.y) * 58.0) * exp(-abs(ds.x) * 2.8);
+            float sunCore = exp(-length(dsA) * 5.2);
+            result += (vec3(1.18, 0.90, 0.58) * sunBar * 0.15 + vec3(1.22, 0.94, 0.68) * sunCore * 0.12) * sunStrength;
+
+            // 6-point cinema filter diffraction starburst around sun disc
+            float sAng = atan(dsA.y, dsA.x);
+            float sRad = length(dsA);
+            float starSpikes = pow(max(0.0, cos(sAng * 3.0 + 0.35)), 24.0) * exp(-sRad * 5.5)
+                             + pow(max(0.0, cos(sAng * 3.0 - 0.52)), 40.0) * exp(-sRad * 8.5) * 0.6;
+            result += vec3(1.15, 0.88, 0.64) * starSpikes * sunStrength * 0.14;
+
+            // Chromatic hexagonal bokeh ghost chain projected through optical axis
+            vec2 p1 = (uv - (uSunScreen + ghostVec * 0.62)) * vec2(aspect, 1.0);
+            vec2 p2 = (uv - (uSunScreen + ghostVec * 1.18)) * vec2(aspect, 1.0);
+            vec2 p3 = (uv - (uSunScreen + ghostVec * 1.56)) * vec2(aspect, 1.0);
+            vec2 p4 = (uv - (uSunScreen + ghostVec * 1.92)) * vec2(aspect, 1.0);
+            vec2 p5 = (uv - (uSunScreen - ghostVec * 0.42)) * vec2(aspect, 1.0);
+
+            float h1 = smoothstep(0.092, 0.015, hexSdf(p1));
+            float h2 = smoothstep(0.048, 0.008, hexSdf(p2));
+            float h3R = smoothstep(0.022, 0.0, abs(length(p3 * 0.97) - 0.095));
+            float h3B = smoothstep(0.022, 0.0, abs(length(p3 * 1.03) - 0.095));
+            float h4 = smoothstep(0.068, 0.010, hexSdf(p4));
+            float h5 = smoothstep(0.036, 0.005, hexSdf(p5));
+
+            result += (vec3(0.48, 0.84, 1.24) * h1 * 0.068
+                     + vec3(1.22, 0.72, 0.36) * h2 * 0.088
+                     + vec3(1.10, 0.44, 0.72) * h3R * 0.042
+                     + vec3(0.36, 0.92, 1.15) * h3B * 0.042
+                     + vec3(0.44, 0.96, 0.78) * h4 * 0.052
+                     + vec3(1.18, 0.56, 0.82) * h5 * 0.058) * sunStrength;
           }
           return result;
         }
@@ -629,25 +701,27 @@ export class CinematicXRPass extends xb.XRPass {
             }
           }
 
-          // 3. Speed & drift Motion Blur + radial speed lines
-          col = computeMotionBlur(vUv, col);
+          // 3. Speed & drift 11-tap Motion Blur + elongated neon light trails + radial speed lines
+          vec3 neonTrails;
+          col = computeMotionBlur(vUv, col, neonTrails);
+          col += neonTrails;
           col += computeSpeedLines(vUv);
 
           // 4. Sunset Fresnel sheen + neon-reflecting wet asphalt
           col += computeWetSheen(vUv, texel, sharp);
 
-          // 5. Multi-mip Kawase/Tent Neon Bloom + subtle Vice City halation
+          // 5. Multi-mip Kawase/Tent HDR Neon Bloom + dual-color Vice City halation
           vec3 bloom = sampleNeonBloom(vUv, texel);
-          float duskBloom = smoothstep(0.10, 0.55, uNight);
+          float duskBloom = smoothstep(0.06, 0.52, uNight);
           float goldenGlow = exp(-pow((uSunElev - 0.14) / 0.30, 2.0)) * (1.0 - smoothstep(0.58, 0.88, uNight));
-          float bloomStrength = mix(0.14, 0.34, max(duskBloom, max(uRain * 0.48, goldenGlow * 0.25))) + uLightning * 0.09;
-          vec3 warmHal = vec3(1.08, 0.72, 0.42);
-          vec3 neonHal = mix(vec3(1.12, 0.52, 0.96), vec3(0.52, 1.02, 1.18), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
-          vec3 halation = bloom * mix(warmHal, neonHal, duskBloom * 0.72) * mix(0.05, 0.12, max(duskBloom, goldenGlow * 0.3));
+          float bloomStrength = mix(0.24, 0.62, max(duskBloom, max(uRain * 0.54, goldenGlow * 0.32))) + uLightning * 0.12;
+          vec3 warmHal = vec3(1.12, 0.72, 0.42);
+          vec3 neonHal = mix(vec3(1.18, 0.48, 0.98), vec3(0.48, 1.06, 1.24), smoothstep(-0.2, 0.8, bloom.b - bloom.r));
+          vec3 halation = bloom * mix(warmHal, neonHal, duskBloom * 0.78) * mix(0.08, 0.19, max(duskBloom, goldenGlow * 0.35));
           col += bloom * bloomStrength + halation;
 
-          // 6. Anamorphic horizontal lens flares + soft volumetric sun shafts
-          col += computeAnamorphicFlare(vUv, texel);
+          // 6. Bloom-driven Panavision Anamorphic Lens Flare + hexagonal chromatic sun ghosts + God Rays
+          col += computeAnamorphicFlare(vUv, texel, bloom);
           col += computeGodRays(vUv);
 
           // 7. ACES-inspired 3-way Vice City color grading
@@ -727,12 +801,16 @@ export class CinematicXRPass extends xb.XRPass {
     const eh = Math.max(2, Math.floor(height / 8));
     const sw = Math.max(2, Math.floor(width / 16));
     const sh = Math.max(2, Math.floor(height / 16));
+    const tw = Math.max(2, Math.floor(width / 32));
+    const th = Math.max(2, Math.floor(height / 32));
 
     this.rtHalfA = makeRT(hw, hh);
     this.rtHalfB = makeRT(hw, hh);
     this.rtQuarter = makeRT(qw, qh);
     this.rtEighth = makeRT(ew, eh);
     this.rtSixteenth = makeRT(sw, sh);
+    this.rtThirtySecond = makeRT(tw, th);
+    this.rtUpSixteenth = makeRT(sw, sh);
     this.rtUpEighth = makeRT(ew, eh);
     this.rtUpQuarter = makeRT(qw, qh);
   }
@@ -743,6 +821,8 @@ export class CinematicXRPass extends xb.XRPass {
     this.rtQuarter?.dispose();
     this.rtEighth?.dispose();
     this.rtSixteenth?.dispose();
+    this.rtThirtySecond?.dispose();
+    this.rtUpSixteenth?.dispose();
     this.rtUpEighth?.dispose();
     this.rtUpQuarter?.dispose();
     this.rtHalfA = null;
@@ -750,6 +830,8 @@ export class CinematicXRPass extends xb.XRPass {
     this.rtQuarter = null;
     this.rtEighth = null;
     this.rtSixteenth = null;
+    this.rtThirtySecond = null;
+    this.rtUpSixteenth = null;
     this.rtUpEighth = null;
     this.rtUpQuarter = null;
   }
@@ -833,7 +915,7 @@ export class CinematicXRPass extends xb.XRPass {
       renderer.setRenderTarget(this.rtHalfA);
       this.bloomQuad.render(renderer);
 
-      // 2. Progressive downsample pyramid (1/2 -> 1/4 -> 1/8 -> 1/16)
+      // 2. Progressive downsample pyramid (1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/32)
       this.bloomQuad.material = this.bloomDownMat;
       this.bloomDownMat.uniforms.tSource.value = this.rtHalfA!.texture;
       (this.bloomDownMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtHalfA!.width, 1 / this.rtHalfA!.height);
@@ -850,37 +932,50 @@ export class CinematicXRPass extends xb.XRPass {
       renderer.setRenderTarget(this.rtSixteenth);
       this.bloomQuad.render(renderer);
 
-      // 3. Multi-octave tent upsample & blend (1/16 -> 1/8 -> 1/4 -> 1/2)
+      this.bloomDownMat.uniforms.tSource.value = this.rtSixteenth!.texture;
+      (this.bloomDownMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtSixteenth!.width, 1 / this.rtSixteenth!.height);
+      renderer.setRenderTarget(this.rtThirtySecond);
+      this.bloomQuad.render(renderer);
+
+      // 3. Multi-octave tent upsample & blend (1/32 -> 1/16 -> 1/8 -> 1/4 -> 1/2)
       this.bloomQuad.material = this.bloomUpMat;
 
-      this.bloomUpMat.uniforms.tLow.value = this.rtSixteenth!.texture;
-      this.bloomUpMat.uniforms.tHigh.value = this.rtEighth!.texture;
-      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtSixteenth!.width, 1 / this.rtSixteenth!.height);
-      this.bloomUpMat.uniforms.uRadius.value = 1.45;
+      this.bloomUpMat.uniforms.tLow.value = this.rtThirtySecond!.texture;
+      this.bloomUpMat.uniforms.tHigh.value = this.rtSixteenth!.texture;
+      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtThirtySecond!.width, 1 / this.rtThirtySecond!.height);
+      this.bloomUpMat.uniforms.uRadius.value = 1.65;
       this.bloomUpMat.uniforms.uHighWeight.value = 0.72;
+      renderer.setRenderTarget(this.rtUpSixteenth);
+      this.bloomQuad.render(renderer);
+
+      this.bloomUpMat.uniforms.tLow.value = this.rtUpSixteenth!.texture;
+      this.bloomUpMat.uniforms.tHigh.value = this.rtEighth!.texture;
+      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtUpSixteenth!.width, 1 / this.rtUpSixteenth!.height);
+      this.bloomUpMat.uniforms.uRadius.value = 1.55;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.70;
       renderer.setRenderTarget(this.rtUpEighth);
       this.bloomQuad.render(renderer);
 
       this.bloomUpMat.uniforms.tLow.value = this.rtUpEighth!.texture;
       this.bloomUpMat.uniforms.tHigh.value = this.rtQuarter!.texture;
       (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtUpEighth!.width, 1 / this.rtUpEighth!.height);
-      this.bloomUpMat.uniforms.uRadius.value = 1.35;
-      this.bloomUpMat.uniforms.uHighWeight.value = 0.68;
+      this.bloomUpMat.uniforms.uRadius.value = 1.42;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.66;
       renderer.setRenderTarget(this.rtUpQuarter);
       this.bloomQuad.render(renderer);
 
       this.bloomUpMat.uniforms.tLow.value = this.rtUpQuarter!.texture;
       this.bloomUpMat.uniforms.tHigh.value = this.rtHalfA!.texture;
       (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtUpQuarter!.width, 1 / this.rtUpQuarter!.height);
-      this.bloomUpMat.uniforms.uRadius.value = 1.25;
-      this.bloomUpMat.uniforms.uHighWeight.value = 0.62;
+      this.bloomUpMat.uniforms.uRadius.value = 1.32;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.60;
       renderer.setRenderTarget(this.rtHalfB);
       this.bloomQuad.render(renderer);
 
       u.tNeonBloom.value = this.rtHalfB!.texture;
       u.uHasBloomTex.value = 1.0;
     } else if (runLightBloom) {
-      // Fast 3-pass neon bloom (1/2 -> 1/4 -> 1/2) for balanced mode on laptops / mid-range GPUs
+      // Wide 4-octave neon bloom (1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/8 -> 1/4 -> 1/2) for balanced GPUs
       this.ensureBloomTargets(renderer, w, h);
 
       this.bloomPrefilterMat.uniforms.tSource.value = readBuffer.texture;
@@ -895,12 +990,38 @@ export class CinematicXRPass extends xb.XRPass {
       renderer.setRenderTarget(this.rtQuarter);
       this.bloomQuad.render(renderer);
 
+      this.bloomDownMat.uniforms.tSource.value = this.rtQuarter!.texture;
+      (this.bloomDownMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtQuarter!.width, 1 / this.rtQuarter!.height);
+      renderer.setRenderTarget(this.rtEighth);
+      this.bloomQuad.render(renderer);
+
+      this.bloomDownMat.uniforms.tSource.value = this.rtEighth!.texture;
+      (this.bloomDownMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtEighth!.width, 1 / this.rtEighth!.height);
+      renderer.setRenderTarget(this.rtSixteenth);
+      this.bloomQuad.render(renderer);
+
       this.bloomQuad.material = this.bloomUpMat;
-      this.bloomUpMat.uniforms.tLow.value = this.rtQuarter!.texture;
+      this.bloomUpMat.uniforms.tLow.value = this.rtSixteenth!.texture;
+      this.bloomUpMat.uniforms.tHigh.value = this.rtEighth!.texture;
+      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtSixteenth!.width, 1 / this.rtSixteenth!.height);
+      this.bloomUpMat.uniforms.uRadius.value = 1.55;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.72;
+      renderer.setRenderTarget(this.rtUpEighth);
+      this.bloomQuad.render(renderer);
+
+      this.bloomUpMat.uniforms.tLow.value = this.rtUpEighth!.texture;
+      this.bloomUpMat.uniforms.tHigh.value = this.rtQuarter!.texture;
+      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtUpEighth!.width, 1 / this.rtUpEighth!.height);
+      this.bloomUpMat.uniforms.uRadius.value = 1.42;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.68;
+      renderer.setRenderTarget(this.rtUpQuarter);
+      this.bloomQuad.render(renderer);
+
+      this.bloomUpMat.uniforms.tLow.value = this.rtUpQuarter!.texture;
       this.bloomUpMat.uniforms.tHigh.value = this.rtHalfA!.texture;
-      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtQuarter!.width, 1 / this.rtQuarter!.height);
-      this.bloomUpMat.uniforms.uRadius.value = 1.4;
-      this.bloomUpMat.uniforms.uHighWeight.value = 0.65;
+      (this.bloomUpMat.uniforms.uTexel.value as THREE.Vector2).set(1 / this.rtUpQuarter!.width, 1 / this.rtUpQuarter!.height);
+      this.bloomUpMat.uniforms.uRadius.value = 1.32;
+      this.bloomUpMat.uniforms.uHighWeight.value = 0.62;
       renderer.setRenderTarget(this.rtHalfB);
       this.bloomQuad.render(renderer);
 

@@ -2,18 +2,21 @@ import * as xb from 'xrblocks';
 import { GTAOpenWorldGame } from './game';
 
 const CHUNK_RELOAD_KEY = 'gtxr_chunk_reload_once';
+let reloadingForChunk = false;
 
 function isChunkLoadError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|error loading dynamically imported module/i.test(
+  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|error loading dynamically imported module|Cannot destructure property 'Simulator'/i.test(
     msg,
   );
 }
 
 function tryRecoverFromStaleChunk(): boolean {
+  if (reloadingForChunk) return true;
   try {
     if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return false;
     sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+    reloadingForChunk = true;
     const url = new URL(window.location.href);
     url.searchParams.set('v', String(Date.now()));
     window.location.replace(url.toString());
@@ -24,7 +27,7 @@ function tryRecoverFromStaleChunk(): boolean {
 }
 
 function showStartupError(err: unknown) {
-  if (isChunkLoadError(err) && tryRecoverFromStaleChunk()) {
+  if (reloadingForChunk || (isChunkLoadError(err) && tryRecoverFromStaleChunk())) {
     return;
   }
   console.error('Grand Theft XR startup error:', err);
@@ -47,10 +50,11 @@ function showStartupError(err: unknown) {
   });
 }
 
-window.addEventListener('vite:preloadError', (e) => {
-  if (tryRecoverFromStaleChunk()) {
-    e.preventDefault();
-  }
+// Do NOT call e.preventDefault() here: preventing default makes Vite's __vitePreload
+// resolve the failed dynamic import() to `undefined`, causing Core.startSimulator()
+// to crash with "Cannot destructure property 'Simulator' of undefined".
+window.addEventListener('vite:preloadError', () => {
+  tryRecoverFromStaleChunk();
 });
 
 function boot() {
