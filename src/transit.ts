@@ -2035,10 +2035,10 @@ export class TransitManager {
     // 1. Directly next to a tram or metro vehicle
     for (const v of this.vehicles) {
       if (v.kind === 'tram' && Math.hypot(v.pos.x - x, v.pos.z - z) < 8.5 && Math.abs(v.pos.y - y) < 3.5) {
-        return { kind: 'tram', label: '[E] BOARD / DRIVE TRAM', vehicle: v };
+        return { kind: 'tram', label: '[E] WSIĄDŹ / PROWADŹ TRAMWAJ', vehicle: v };
       }
       if (v.kind === 'metro' && Math.hypot(v.pos.x - x, v.pos.z - z) < 10.5 && Math.abs(v.pos.y - y) < 3.5) {
-        return { kind: 'metro', label: '[E] BOARD / DRIVE METRO', vehicle: v };
+        return { kind: 'metro', label: '[E] WSIĄDŹ / PROWADŹ METRO', vehicle: v };
       }
     }
     // 2. Street-level Metro elevator pads (summons/boards nearest M1 train!)
@@ -2046,7 +2046,7 @@ export class TransitManager {
       if (st.kind === 'metro' && Math.hypot(st.x - x, st.z - z) < 8.8) {
         const metro = this.vehicles.find((v) => v.kind === 'metro');
         if (metro) {
-          return { kind: 'metro', label: `[E] ELEVATOR TO ${st.name}`, vehicle: metro, stop: st };
+          return { kind: 'metro', label: `[E] WINDA DO ${st.name}`, vehicle: metro, stop: st };
         }
       }
     }

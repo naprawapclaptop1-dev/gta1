@@ -241,6 +241,7 @@ export class GTAOpenWorldGame extends xb.Script {
   private pedCullDist = 86;
   private shadowFrameCounter = 0;
   private lastHudUpdateMs = 0;
+  private lastCityLodMs = 0;
   private garage = new GarageStorage();
   private audio = new GameAudio();
   private radio = new RadioPlayer();
@@ -794,7 +795,8 @@ export class GTAOpenWorldGame extends xb.Script {
       renderer.shadowMap.enabled = !this.isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false;
-      maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      renderer.sortObjects = true;
+      maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
       // 3-phase real-time HDR IBL environment domes (Day / Sunset / Midnight) for realistic PBR clearcoat, chrome & skyscraper glass
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -866,21 +868,21 @@ export class GTAOpenWorldGame extends xb.Script {
     this.hemiLight = new THREE.HemisphereLight(0x7ca6f2, 0x4b2b2f, 0.54);
     this.add(this.hemiLight);
 
-    const shadowSize = this.isSoftwareGl ? 1024 : 2048;
+    const shadowSize = 512;
     this.sunLight = new THREE.DirectionalLight(0xffb56b, 2.1);
     this.sunLight.position.set(66, 26, -60);
     this.sunLight.castShadow = !this.isSoftwareGl;
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
-    this.sunLight.shadow.radius = 2.6;
-    this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 230;
-    const sBound = 42; // Crisp soft golden-hour vehicle, palm & building shadows (~4.1cm/texel, zero shimmer)
+    this.sunLight.shadow.radius = 1.6;
+    this.sunLight.shadow.camera.near = 8;
+    this.sunLight.shadow.camera.far = 140;
+    const sBound = 24; // Tight golden-hour shadow frustum (~9cm/texel at 512px, fast GPU shadow pass)
     this.sunLight.shadow.camera.left = -sBound;
     this.sunLight.shadow.camera.right = sBound;
     this.sunLight.shadow.camera.top = sBound;
     this.sunLight.shadow.camera.bottom = -sBound;
-    this.sunLight.shadow.bias = -0.00032;
-    this.sunLight.shadow.normalBias = 0.028;
+    this.sunLight.shadow.bias = -0.00036;
+    this.sunLight.shadow.normalBias = 0.032;
     this.add(this.sunLight);
     this.add(this.sunLight.target);
 
@@ -1480,12 +1482,12 @@ export class GTAOpenWorldGame extends xb.Script {
       onScannerToggle: () => {
         const next = !this.scanner.isEnabled();
         this.scanner.setEnabled(next);
-        this.showBanner(next ? 'LSPD SCANNER: ON' : 'LSPD SCANNER: OFF', next ? '#38bdf8' : '#94a3b8', 1.5);
+        this.showBanner(next ? 'SKANER LSPD: WŁĄCZONY' : 'SKANER LSPD: WYŁĄCZONY', next ? '#38bdf8' : '#94a3b8', 1.5);
       },
       onScannerToggleVoice: () => {
         const next = !this.scanner.isVoiceEnabled();
         this.scanner.setVoiceEnabled(next);
-        this.showBanner(next ? 'SCANNER VOICE: ON' : 'SCANNER VOICE: MUTED', next ? '#38bdf8' : '#94a3b8', 1.5);
+        this.showBanner(next ? 'GŁOS SKANERA: WŁĄCZONY' : 'GŁOS SKANERA: WYCISZONY', next ? '#38bdf8' : '#94a3b8', 1.5);
       },
       onScannerCheckIn: () => {
         this.audio.unlock();
@@ -1546,7 +1548,7 @@ export class GTAOpenWorldGame extends xb.Script {
       onGarageSpawnCar: (id) => this.spawnSavedCar(id),
       onGarageDeleteCar: (id) => {
         this.garage.remove(id);
-        this.showBanner('REMOVED VEHICLE FROM GARAGE', '#9ab0c9', 1.4);
+        this.showBanner('USUNIĘTO POJAZD Z GARAŻU', '#9ab0c9', 1.4);
       },
       onBuyProperty: (id) => this.buyProperty(id),
       onUpgradeProperty: (id) => this.upgradeProperty(id),
@@ -1584,8 +1586,8 @@ export class GTAOpenWorldGame extends xb.Script {
       onMpGangLeave: () => this.mp.leaveGang(),
       onMpGangRally: () => {
         const p = this.waypoint ?? this.getPlayerPos();
-        this.mp.setGangRally(p.x, p.z, this.waypoint ? 'GANG TARGET (GPS)' : 'GANG RALLY');
-        this.showBanner('SENT GPS RALLY POINT TO ENTIRE GANG!', '#ff4fa8', 2.2);
+        this.mp.setGangRally(p.x, p.z, this.waypoint ? 'CEL GANGU (GPS)' : 'ZBIÓRKA GANGU');
+        this.showBanner('WYSŁANO PUNKT ZBIÓRKI GPS DO CAŁEGO GANGU!', '#ff4fa8', 2.2);
       },
       onMpGangChat: (text) => this.mp.sendGangChat(text),
       onMpShareWaypoint: () => {
@@ -1623,7 +1625,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.updatePreviewStudioLights(false);
     this.syncWeaponMeshes();
     this.snapCameraBehindPlayer();
-    this.showBanner('WASD: WALK • E / F / CLICK: ENTER OR STEAL CAR • [K] CHARACTER', '#ffca3a', 4.6);
+    this.showBanner('WASD: CHODZENIE • E / F / KLIK: WSIĄDŹ LUB UKRADNIJ AUTO • [K] POSTAĆ', '#ffca3a', 4.6);
   }
 
   private rebuildPlayerCharacter() {
@@ -1759,7 +1761,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.freeCamHoldTimer = 0;
     this.camLookInit = false;
     this.snapCameraBehindPlayer();
-    this.showBanner(`WELCOME TO LOS SANTOS, ${this.charConfig.name}! [C] CAMERA • [Z] 360° MOUSE • [K] CHARACTER`, '#ffca3a', 4.2);
+    this.showBanner(`WITAJ W LOS SANTOS, ${this.charConfig.name}! [C] KAMERA • [Z] OBRÓT 360° • [K] POSTAĆ`, '#ffca3a', 4.2);
   }
 
   private hideSimulatorRoom() {
@@ -2569,12 +2571,12 @@ export class GTAOpenWorldGame extends xb.Script {
         const res = this.transit.toggleDoors();
         if (res === true) {
           this.audio.playTramBell(false, 0.7);
-          this.showBanner('TRAM DOORS: OPEN', '#4dff7e', 1.4);
+          this.showBanner('DRZWI TRAMWAJU: OTWARTE', '#4dff7e', 1.4);
         } else if (res === false && Math.abs(this.transit.getActiveVehicle()!.speed) <= 2.2) {
           this.audio.playTramBell(false, 0.55);
-          this.showBanner('TRAM DOORS: CLOSED', '#ffca3a', 1.4);
+          this.showBanner('DRZWI TRAMWAJU: ZAMKNIĘTE', '#ffca3a', 1.4);
         } else if (res === false) {
-          this.showBanner('STOP THE TRAM TO OPEN DOORS!', '#ff6b6b', 1.5);
+          this.showBanner('ZATRZYMAJ TRAMWAJ, ABY OTWORZYĆ DRZWI!', '#ff6b6b', 1.5);
         }
       } else if (k === 'h' && (this.playerCar || this.transit?.getActiveVehicle())) {
         this.triggerHornOrSiren();
@@ -3307,7 +3309,7 @@ export class GTAOpenWorldGame extends xb.Script {
 
   private async quickLaunchGeminiMission(): Promise<void> {
     if (this.aiMissionBusy) return;
-    this.showBanner('⚡ GEMINI AI: Generating dynamic mission & checkpoints...', '#c084fc', 3.4);
+    this.showBanner('⚡ AI: Generowanie dynamicznej misji i punktów kontrolnych...', '#c084fc', 3.4);
     const difficulty: 'street' | 'pro' | 'legendary' =
       this.cash > 25000 ? 'legendary' : this.cash > 8000 ? 'pro' : 'street';
     const res = await this.generateGeminiMission({
@@ -3317,7 +3319,7 @@ export class GTAOpenWorldGame extends xb.Script {
       autoStart: true,
     });
     if (!res.ok) {
-      this.showBanner(`GEMINI ERROR: ${res.error ?? 'Try again'}`, '#ff5c5c', 4.4);
+      this.showBanner(`BŁĄD GENERATORA: ${res.error ?? 'Spróbuj ponownie'}`, '#ff5c5c', 4.4);
     }
   }
 
@@ -3379,7 +3381,7 @@ export class GTAOpenWorldGame extends xb.Script {
   private deleteGeneratedMission(id: string) {
     this.missions.deleteGeneratedContract(id);
     if (this.incomingCall?.contractId === id) this.incomingCall = null;
-    this.showBanner('AI CONTRACT REMOVED', '#94a3b8', 1.6);
+    this.showBanner('USUNIĘTO ZLECENIE AI', '#94a3b8', 1.6);
   }
 
   private acceptContract(id: string) {
@@ -3405,8 +3407,8 @@ export class GTAOpenWorldGame extends xb.Script {
       this.audio.playRaceBeep(false);
       this.showBanner(
         this.playerCar
-          ? `STREET RACE: ${c.title}! 3... 2... 1...`
-          : `RACE: ${c.title}! ENTER A CAR [E] — DRIVE THROUGH GATES!`,
+          ? `WYŚCIG ULICZNY: ${c.title}! 3... 2... 1...`
+          : `WYŚCIG: ${c.title}! WSIĄDŹ DO AUTA [E] — JEDŹ PRZEZ BRAMKI!`,
         '#26e6ff',
         3.8,
       );
@@ -3505,14 +3507,14 @@ export class GTAOpenWorldGame extends xb.Script {
       cap,
     );
     this.audio.playPickup('cash');
-    this.showBanner(`SAVED TO GARAGE: ${c.config.name} (${this.garage.getAll().length}/${cap})`, '#5ee68a', 2.2);
+    this.showBanner(`ZAPISANO W GARAŻU: ${c.config.name} (${this.garage.getAll().length}/${cap})`, '#5ee68a', 2.2);
   }
 
   private paintCurrentCar(hex: number) {
     if (!this.playerCar) return;
     const cost = this.getGaragePrice(PAINT_PRICE);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR PAINT!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA LAKIER!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3543,13 +3545,13 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
-          ? "PAY 'N' SPRAY: PURSUIT COMPLETELY CLEARED!"
-          : `PAY 'N' SPRAY: WANTED LEVEL REDUCED TO ★${this.wantedLevel}!`,
+          ? "LAKIERNIA: POŚCIG CAŁKOWICIE ZGUBIONY!"
+          : `LAKIERNIA: POZIOM POSZUKIWANIA ZMNIEJSZONY DO ★${this.wantedLevel}!`,
         '#5ee68a',
         2.6,
       );
     } else {
-      this.showBanner(inSprayShop ? 'NEW PAINT APPLIED (-30% SPRAY SHOP)!' : 'NEW PAINT APPLIED!', '#ffca3a', 1.6);
+      this.showBanner(inSprayShop ? 'NAŁOŻONO NOWY LAKIER (-30% LAKIERNIA)!' : 'NAŁOŻONO NOWY LAKIER!', '#ffca3a', 1.6);
     }
   }
 
@@ -3557,7 +3559,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (!this.playerCar) return;
     const cost = this.getGaragePrice(PAINT_PRICE);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR PAINT!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA LAKIER!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3576,13 +3578,13 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
-          ? "PAY 'N' SPRAY: DUAL-TONE! PURSUIT CLEARED!"
-          : `PAY 'N' SPRAY: WANTED LEVEL -> ★${this.wantedLevel}!`,
+          ? "LAKIERNIA: DWUKOLOROWY LAKIER! POŚCIG ZGUBIONY!"
+          : `LAKIERNIA: POSZUKIWANIE -> ★${this.wantedLevel}!`,
         '#5ee68a',
         2.6,
       );
     } else {
-      this.showBanner('DUAL-TONE PEARL PAINT APPLIED!', '#ff66d4', 1.8);
+      this.showBanner('NAŁOŻONO LAKIER DWUKOLOROWY PERŁA!', '#ff66d4', 1.8);
     }
   }
 
@@ -3590,7 +3592,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (!this.playerCar) return;
     const cost = this.getGaragePrice(PAINT_PRICE);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR CUSTOM PAINT!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA WŁASNY LAKIER!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3613,13 +3615,13 @@ export class GTAOpenWorldGame extends xb.Script {
       if (this.wantedLevel < 4) this.airSupport.reset();
       this.showBanner(
         this.wantedLevel === 0
-          ? "PAY 'N' SPRAY: CUSTOM PAINT! PURSUIT CLEARED!"
-          : `PAY 'N' SPRAY: WANTED LEVEL -> ★${this.wantedLevel}!`,
+          ? "LAKIERNIA: WŁASNY LAKIER! POŚCIG ZGUBIONY!"
+          : `LAKIERNIA: POSZUKIWANIE -> ★${this.wantedLevel}!`,
         '#5ee68a',
         2.6,
       );
     } else {
-      this.showBanner(pearlHex !== undefined ? 'CUSTOM RGB + PEARL PAINT APPLIED!' : 'CUSTOM RGB PAINT APPLIED!', '#ffad42', 1.8);
+      this.showBanner(pearlHex !== undefined ? 'NAŁOŻONO LAKIER RGB + PERŁA!' : 'NAŁOŻONO WŁASNY LAKIER RGB!', '#ffad42', 1.8);
     }
   }
 
@@ -3634,13 +3636,13 @@ export class GTAOpenWorldGame extends xb.Script {
     );
     this.audio.playPickup('cash');
     const labels: Record<CarPaintFinish, string> = {
-      metallic: 'METALLIC PAINT',
-      pearl: 'PEARL PAINT',
-      dualtone: 'DUAL-TONE PAINT',
-      satin: 'SATIN PAINT',
-      candy: 'CANDY PAINT',
-      matte: 'MATTE PAINT',
-      chrome: 'CHROME PAINT',
+      metallic: 'LAKIER METALIK',
+      pearl: 'LAKIER PERŁOWY',
+      dualtone: 'LAKIER DWUKOLOROWY',
+      satin: 'LAKIER SATYNOWY',
+      candy: 'LAKIER CANDY',
+      matte: 'LAKIER MATOWY',
+      chrome: 'LAKIER CHROM',
     };
     this.showBanner(labels[finish], '#ffca3a', 1.5);
   }
@@ -3677,7 +3679,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.playerFoot.group.visible = this.cameraMode !== 'fps' && this.cameraMode !== 'cockpit' && this.cameraMode !== 'hood';
       this.snapCameraBehindPlayer();
       this.audio.playPickup('repair');
-      this.showBanner('EXPRESS BUS 102 • FULL TUNING [L]!', '#5ee68a', 2.4);
+      this.showBanner('AUTOBUS EKSPRESOWY 102 • PEŁNY TUNING [L]!', '#5ee68a', 2.4);
       return;
     }
 
@@ -3695,13 +3697,13 @@ export class GTAOpenWorldGame extends xb.Script {
         | 'hyper_violet',
     );
     if (!picked) {
-      this.showBanner('VEHICLE UNAVAILABLE', '#ff8080', 1.8);
+      this.showBanner('POJAZD NIEDOSTĘPNY', '#ff8080', 1.8);
       return;
     }
     this.playerFoot.group.visible = false;
     this.snapCameraBehindPlayer();
     this.audio.playTramBell();
-    this.showBanner(`${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] DRIVE • [E] EXIT`, '#5ee6ff', 2.8);
+    this.showBanner(`${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] JAZDA • [E] WYJŚCIE`, '#5ee6ff', 2.8);
   }
 
   private selectTransitRoute(lineId: string) {
@@ -3719,14 +3721,14 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     const picked = this.transit?.boardByRoute(lineId);
     if (!picked) {
-      this.showBanner(`LINE ${lineId} UNAVAILABLE`, '#ff8080', 1.8);
+      this.showBanner(`LINIA ${lineId} NIEDOSTĘPNA`, '#ff8080', 1.8);
       return;
     }
     this.playerFoot.group.visible = false;
     this.snapCameraBehindPlayer();
     this.audio.playTramBell();
     this.showBanner(
-      `LINE ${picked.lineId}: ${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] DRIVE • [E] EXIT`,
+      `LINIA ${picked.lineId}: ${picked.name} • MAX ${Math.round(picked.maxSpeed * 3.6)} KM/H • [W/S] JAZDA • [E] WYJŚCIE`,
       '#ffca3a',
       3.0,
     );
@@ -3738,7 +3740,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (!opt) return;
     const cost = this.getGaragePrice(opt.price);
     if (cost > 0 && this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR RIMS!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA FELGI!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3752,13 +3754,13 @@ export class GTAOpenWorldGame extends xb.Script {
     const opt = RIM_COLORS.find((c) => c.hex === hex);
     const cost = this.getGaragePrice(opt?.price ?? 180);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR RIM COLOR!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA KOLOR FELG!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
     applyVehicleRims(this.playerCar, this.playerCar.rimStyle ?? 'stock', hex);
     this.audio.playPickup('cash');
-    this.showBanner(`KOLOR FELG: ${opt?.name ?? 'CUSTOM'}`, '#ffca3a', 1.6);
+    this.showBanner(`KOLOR FELG: ${opt?.name ?? 'WŁASNY'}`, '#ffca3a', 1.6);
   }
 
   private setCarSpoiler(style: SpoilerStyle) {
@@ -3767,7 +3769,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (!opt) return;
     const cost = this.getGaragePrice(opt.price);
     if (cost > 0 && this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR SPOILER!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA SPOJLER!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3782,13 +3784,13 @@ export class GTAOpenWorldGame extends xb.Script {
     const baseCost = hex === null ? 0 : opt?.price ?? 380;
     const cost = this.getGaragePrice(baseCost);
     if (cost > 0 && this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR NEON!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA NEON!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
     applyVehicleUnderglow(this.playerCar, hex);
     this.audio.playPickup('cash');
-    this.showBanner(hex === null ? 'UNDERGLOW NEON: OFF' : `UNDERGLOW NEON: ${opt?.name ?? 'CUSTOM RGB'}`, '#ff5ec4', 1.8);
+    this.showBanner(hex === null ? 'NEON PODWOZIA: WYŁĄCZONY' : `NEON PODWOZIA: ${opt?.name ?? 'WŁASNY RGB'}`, '#ff5ec4', 1.8);
   }
 
   private setCarNeonMode(mode: NeonMode) {
@@ -3798,8 +3800,8 @@ export class GTAOpenWorldGame extends xb.Script {
       applyVehicleUnderglow(this.playerCar, 0x26e6ff);
     }
     this.audio.playPickup('cash');
-    const lbl = mode === 'pulse' ? 'PULSE' : mode === 'strobe' ? 'STROBE' : 'STEADY';
-    this.showBanner(`NEON MODE: ${lbl}`, '#ff5ec4', 1.5);
+    const lbl = mode === 'pulse' ? 'PULS' : mode === 'strobe' ? 'STROBOSKOP' : 'STAŁY';
+    this.showBanner(`TRYB NEONU: ${lbl}`, '#ff5ec4', 1.5);
   }
 
   private setCarNeonLayout(layout: UnderglowKitLayout) {
@@ -3810,7 +3812,7 @@ export class GTAOpenWorldGame extends xb.Script {
     applyVehicleUnderglowLayout(this.playerCar, layout);
     this.audio.playPickup('cash');
     const opt = UNDERGLOW_LAYOUTS.find((l) => l.id === layout);
-    this.showBanner(`NEON KIT: ${opt?.label ?? layout.toUpperCase()}`, '#ff5ec4', 1.5);
+    this.showBanner(`ZESTAW NEONÓW: ${opt?.label ?? layout.toUpperCase()}`, '#ff5ec4', 1.5);
   }
 
   private triggerGarageDynoRev() {
@@ -3830,7 +3832,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.spawnSmoke(backX, c.pos.y + 0.38, backZ, flameHex, 0.85);
     const stats = this.getCarGarageStats(c);
     this.showBanner(
-      `DYNO TEST • ${stats?.horsepower ?? 380} KM • 0-100: ${(stats?.zeroToHundred ?? 4.8).toFixed(1)}s • V-MAX ${stats?.topSpeedKmh ?? 220} KM/H`,
+      `HAMOWNIA • ${stats?.horsepower ?? 380} KM • 0-100: ${(stats?.zeroToHundred ?? 4.8).toFixed(1)}s • V-MAX ${stats?.topSpeedKmh ?? 220} KM/H`,
       '#5ee68a',
       2.2,
     );
@@ -3857,13 +3859,13 @@ export class GTAOpenWorldGame extends xb.Script {
     const opt = NITRO_FLAME_COLORS.find((n) => n.hex === hex);
     const cost = this.getGaragePrice(opt?.price ?? 0);
     if (cost > 0 && this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR NITRO FLAMES!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA PŁOMIENIE NITRO!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
     this.playerCar.nitroFlameColor = hex;
     this.audio.playPickup('cash');
-    this.showBanner(`NITRO FLAMES: ${opt?.name ?? 'CUSTOM'}`, '#38d8ff', 1.8);
+    this.showBanner(`PŁOMIENIE NITRO: ${opt?.name ?? 'WŁASNE'}`, '#38d8ff', 1.8);
   }
 
   private applyChassisDeformation(v: VehicleEntity, impactWorldX: number, impactWorldZ: number, severity: number) {
@@ -3970,14 +3972,14 @@ export class GTAOpenWorldGame extends xb.Script {
     const nextLv = this.playerCar.engineLevel + 1;
     const cost = this.getGaragePrice(ENGINE_PRICES[nextLv]);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR ENGINE!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA SILNIK!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
     this.playerCar.engineLevel = nextLv;
     this.audio.playPickup('repair');
     this.triggerGarageDynoRev();
-    this.showBanner(`SILNIK -> Lv.${nextLv}: ${ENGINE_STAGE_NAMES[nextLv]}!`, '#5ee68a', 2.2);
+    this.showBanner(`SILNIK -> POZ.${nextLv}: ${ENGINE_STAGE_NAMES[nextLv]}!`, '#5ee68a', 2.2);
   }
 
   private upgradeCurrentTurbo() {
@@ -3985,7 +3987,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const nextLv = this.playerCar.turboLevel + 1;
     const cost = this.getGaragePrice(TURBO_PRICES[nextLv]);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR TURBO!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA TURBO!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -3993,7 +3995,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.nitro = 100;
     this.audio.playPickup('repair');
     this.triggerGarageDynoRev();
-    this.showBanner(`TURBO -> Lv.${nextLv}: ${TURBO_STAGE_NAMES[nextLv]}!`, '#3ec6ff', 2.2);
+    this.showBanner(`TURBO -> POZ.${nextLv}: ${TURBO_STAGE_NAMES[nextLv]}!`, '#3ec6ff', 2.2);
   }
 
   private upgradeCurrentNitro() {
@@ -4001,7 +4003,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const nextLv = (this.playerCar.nitroLevel ?? 0) + 1;
     const cost = this.getGaragePrice(NITRO_PRICES[nextLv]);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR NITRO BOOSTER!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA DOŁADOWANIE NITRO!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -4009,7 +4011,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.nitro = 100;
     this.audio.playPickup('repair');
     this.triggerGarageDynoRev();
-    this.showBanner(`NITRO BOOSTER -> Lv.${nextLv}: ${NITRO_STAGE_NAMES[nextLv]}!`, '#ff5ec4', 2.2);
+    this.showBanner(`NITRO -> POZ.${nextLv}: ${NITRO_STAGE_NAMES[nextLv]}!`, '#ff5ec4', 2.2);
   }
 
   private getCarGarageStats(car: VehicleEntity | null): HudSnapshot['garageStats'] {
@@ -4033,7 +4035,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (!this.playerCar) return;
     const cost = this.getGaragePrice(REPAIR_PRICE);
     if (this.cash < cost) {
-      this.showBanner('NOT ENOUGH CASH FOR REPAIR!', '#ff6b6b', 1.8);
+      this.showBanner('ZA MAŁO GOTÓWKI NA NAPRAWĘ!', '#ff6b6b', 1.8);
       return;
     }
     this.cash -= cost;
@@ -4047,7 +4049,7 @@ export class GTAOpenWorldGame extends xb.Script {
     for (const w of this.playerCar.wheels) w.scale.set(1, 1, 1);
     this.resetChassisDeformation(this.playerCar);
     this.audio.playPickup('repair');
-    this.showBanner('VEHICLE REPAIRED 100% — BODY & TIRES RESTORED!', '#5ee68a', 2.0);
+    this.showBanner('POJAZD NAPRAWIONY W 100% — KAROSERIA I OPONY JAK NOWE!', '#5ee68a', 2.0);
   }
 
   private spawnSavedCar(id: string) {
@@ -4087,23 +4089,23 @@ export class GTAOpenWorldGame extends xb.Script {
     this.radio.connect(this.audio.getContext(), this.audio.getMasterGain(), this.audio.getNoiseBuffer());
     this.radio.onVehicleEnter({ isOpenCockpit: isTwoWheelerKind(car.config.kind) });
     this.audio.playCarDoor();
-    this.showBanner(`SPAWNED FROM GARAGE: ${saved.name}`, '#ffad42', 2.2);
+    this.showBanner(`WYJECHANO Z GARAŻU: ${saved.name}`, '#ffad42', 2.2);
   }
 
   private buyProperty(id: string) {
     const def = this.properties.getById(id);
     if (!def || this.properties.isOwned(id)) return;
     if (this.cash < def.price) {
-      this.showBanner(`NOT ENOUGH CASH ($${def.price.toLocaleString('en-US')})!`, '#ff6b6b', 2.0);
+      this.showBanner(`ZA MAŁO GOTÓWKI ($${def.price.toLocaleString('pl-PL')})!`, '#ff6b6b', 2.0);
       return;
     }
     this.cash -= def.price;
     this.properties.buy(id);
     this.score += 500;
     this.audio.playPickup('heist');
-    const kindWord = def.category === 'garage' ? 'GARAGE' : def.category === 'business' ? 'BUSINESS' : 'SAFEHOUSE';
+    const kindWord = def.category === 'garage' ? 'GARAŻ' : def.category === 'business' ? 'BIZNES' : 'KRYJÓWKĘ';
     const daily = this.properties.getEffectiveDailyIncome(id);
-    this.showBanner(`PURCHASED ${kindWord}: ${def.name} (+$${daily}/day)!`, '#5ee68a', 3.2);
+    this.showBanner(`KUPIONO ${kindWord}: ${def.name} (+$${daily}/dzień)!`, '#5ee68a', 3.2);
   }
 
   private upgradeProperty(id: string) {
@@ -4111,7 +4113,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const cost = this.properties.getUpgradeCost(id);
     if (!def || cost === null) return;
     if (this.cash < cost) {
-      this.showBanner(`NOT ENOUGH CASH FOR UPGRADE ($${cost.toLocaleString('en-US')})!`, '#ff6b6b', 2.0);
+      this.showBanner(`ZA MAŁO GOTÓWKI NA ULEPSZENIE ($${cost.toLocaleString('pl-PL')})!`, '#ff6b6b', 2.0);
       return;
     }
     this.cash -= cost;
@@ -4121,7 +4123,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.audio.playPickup('heist');
     const nextDaily = this.properties.getEffectiveDailyIncome(id);
     this.showBanner(
-      `${def.name}: TIER ${res.newLevel}/3 (+$${nextDaily.toLocaleString('en-US')}/day)!`,
+      `${def.name}: POZIOM ${res.newLevel}/3 (+$${nextDaily.toLocaleString('pl-PL')}/dzień)!`,
       '#26e6ff',
       2.8,
     );
@@ -4133,7 +4135,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.cash += amt;
     this.score += Math.floor(amt / 5);
     this.audio.playPickup('cash');
-    this.showBanner(`COLLECTED INCOME: +$${amt.toLocaleString('en-US')}`, '#5ee68a', 2.2);
+    this.showBanner(`ODEBRANO DOCHÓD: +$${amt.toLocaleString('pl-PL')}`, '#5ee68a', 2.2);
   }
 
   private collectAllPropertyIncome() {
@@ -4142,13 +4144,13 @@ export class GTAOpenWorldGame extends xb.Script {
     this.cash += total;
     this.score += Math.floor(total / 5);
     this.audio.playPickup('cash');
-    this.showBanner(`COLLECTED FROM ALL SAFES: +$${total.toLocaleString('en-US')}`, '#5ee68a', 2.6);
+    this.showBanner(`ODEBRANO ZE WSZYSTKICH SEJFÓW: +$${total.toLocaleString('pl-PL')}`, '#5ee68a', 2.6);
   }
 
   private saveGameAtSafehouse(explicitPropId?: string) {
     const list = this.properties.getList().filter((p) => p.owned);
     if (list.length === 0) {
-      this.showBanner('BUY A SAFEHOUSE OR PROPERTY FIRST TO SAVE YOUR GAME!', '#ff8c8c', 2.4);
+      this.showBanner('NAJPIERW KUP KRYJÓWKĘ LUB NIERUCHOMOŚĆ, ABY ZAPISAĆ GRĘ!', '#ff8c8c', 2.4);
       return;
     }
     const chosen =
@@ -4184,7 +4186,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.properties.saveGame(saveObj);
     this.cachedSave = saveObj;
     this.audio.playPickup('repair');
-    this.showBanner('GAME SAVED AT SAFEHOUSE • HEALTH 100% • WANTED CLEARED', '#4cb5ff', 3.0);
+    this.showBanner('GRA ZAPISANA W KRYJÓWCE • ZDROWIE 100% • POŚCIG WYCZYSCZONY', '#4cb5ff', 3.0);
   }
 
   private loadGameFromSafehouse() {
@@ -4267,7 +4269,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const state = this.radio.setStation(index, true);
     this.ensureWalkingRadioAudible(state.isOff);
     const label = state.isOff
-      ? 'RADIO OFF'
+      ? 'RADIO WYŁĄCZONE'
       : `♫ ${state.stationFrequency} ${state.stationName} — ${state.trackTitle}`;
     this.showBanner(label, state.stationColor, 2.2);
   }
@@ -4278,7 +4280,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const state = this.radio.setTrack(stationIdx, trackIdx);
     this.ensureWalkingRadioAudible(state.isOff);
     const label = state.isOff
-      ? 'RADIO OFF'
+      ? 'RADIO WYŁĄCZONE'
       : `▶ ${state.trackTitle} — ${state.trackArtist} (${state.stationName})`;
     this.showBanner(label, state.stationColor, 2.2);
   }
@@ -4337,7 +4339,7 @@ export class GTAOpenWorldGame extends xb.Script {
             : this.radio.nextStation();
     this.ensureWalkingRadioAudible(state.isOff);
     const label = state.isOff
-      ? 'RADIO OFF'
+      ? 'RADIO WYŁĄCZONE'
       : action === 'track' || action === 'prevTrack'
         ? `⏭ ${state.stationName}: ${state.trackTitle} — ${state.trackArtist} (${state.trackNumber}/${state.trackCount})`
         : `♫ ${state.stationName} (${state.stationGenre}) — ${state.trackTitle}`;
@@ -4366,10 +4368,10 @@ export class GTAOpenWorldGame extends xb.Script {
     this.syncWeaponMeshes();
     this.audio.playWeaponEquip(wid);
     const label = WEAPON_PRESETS[wid].kind === 'melee'
-      ? `MELEE: ${WEAPON_PRESETS[wid].name}`
+      ? `BROŃ BIAŁA: ${WEAPON_PRESETS[wid].name}`
       : WEAPON_PRESETS[wid].kind === 'explosive'
-        ? `EXPLOSIVE: ${WEAPON_PRESETS[wid].name} (${this.weaponAmmo[wid]})`
-        : `WEAPON: ${WEAPON_PRESETS[wid].name} (${this.weaponAmmo[wid]}/${this.getEffectiveMagSize(wid)})`;
+        ? `WYBUCHOWE: ${WEAPON_PRESETS[wid].name} (${this.weaponAmmo[wid]})`
+        : `BROŃ: ${WEAPON_PRESETS[wid].name} (${this.weaponAmmo[wid]}/${this.getEffectiveMagSize(wid)})`;
     this.showBanner(
       label,
       WEAPON_PRESETS[wid].kind === 'melee' ? '#6ff5ff' : WEAPON_PRESETS[wid].kind === 'explosive' ? '#ff6b35' : '#ffca3a',
@@ -4422,7 +4424,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const def = WEAPON_ATTACHMENTS.find((a) => a.id === id);
     if (!def || this.ammuNation.has(id)) return;
     if (this.cash < def.price) {
-      this.showBanner(`NEED $${def.price} FOR ${def.name}`, '#ff5c5c', 1.8);
+      this.showBanner(`POTRZEBUJESZ $${def.price} NA ${def.name}`, '#ff5c5c', 1.8);
       return;
     }
     this.cash -= def.price;
@@ -4434,12 +4436,12 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     }
     this.audio.playPickup('cash');
-    this.showBanner(`EQUIPPED: ${def.name} (${def.statLabel})`, def.accent, 2.6);
+    this.showBanner(`ZAMONTOWANO: ${def.name} (${def.statLabel})`, def.accent, 2.6);
   }
 
   private buyAmmuAmmo() {
     if (this.cash < AMMO_REFILL_PRICE) {
-      this.showBanner(`NEED $${AMMO_REFILL_PRICE} FOR AMMO`, '#ff5c5c', 1.6);
+      this.showBanner(`POTRZEBUJESZ $${AMMO_REFILL_PRICE} NA AMUNICJĘ`, '#ff5c5c', 1.6);
       return;
     }
     this.cash -= AMMO_REFILL_PRICE;
@@ -4449,18 +4451,18 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     this.reloading = false;
     this.audio.playReload();
-    this.showBanner('AMMO REFILLED TO MAX', '#ffbe3b', 1.8);
+    this.showBanner('AMUNICJA UZUPEŁNIONA DO MAKSIMUM', '#ffbe3b', 1.8);
   }
 
   private buyAmmuArmor() {
     if (this.cash < ARMOR_VEST_PRICE) {
-      this.showBanner(`NEED $${ARMOR_VEST_PRICE} FOR ARMOR`, '#ff5c5c', 1.6);
+      this.showBanner(`POTRZEBUJESZ $${ARMOR_VEST_PRICE} NA KAMIZELKĘ`, '#ff5c5c', 1.6);
       return;
     }
     this.cash -= ARMOR_VEST_PRICE;
     this.armor = 100;
     this.audio.playPickup('armor');
-    this.showBanner('BODY ARMOR 100%', '#38bdf8', 1.8);
+    this.showBanner('PANCERZ 100%', '#38bdf8', 1.8);
   }
 
   private spawnHeadshotExplosion(x: number, y: number, z: number) {
@@ -4476,7 +4478,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.killCamTimer = isHeadshot ? 1.35 : 0.95;
     this.killCamCooldown = 2.8;
     this.killCamTarget.copy(pos);
-    this.killCamLabel = isHeadshot ? 'KILL CAM • HEADSHOT!' : 'KILL CAM • TAKEDOWN';
+    this.killCamLabel = isHeadshot ? 'KAMERA ZABÓJSTWA • STRZAŁ W GŁOWĘ!' : 'KAMERA ZABÓJSTWA • ELIMINACJA';
   }
 
   private startReload() {
@@ -5046,9 +5048,9 @@ export class GTAOpenWorldGame extends xb.Script {
         if (rangeHit.bullseye) anyCritical = true;
         this.spawnSparks(hitPoint.x, hitPoint.y, hitPoint.z, rangeHit.bullseye ? 10 : 5);
         if (rangeHit.started) {
-          this.showBanner('AMMU-NATION RANGE CHALLENGE STARTED — 30 SECONDS!', '#ffd23f', 2.2);
+          this.showBanner('STRZELNICA AMMU-NATION: WYZWANIE ROZPOCZĘTE — 30 SEKUND!', '#ffd23f', 2.2);
         } else if (rangeHit.bullseye) {
-          this.showBanner(`BULLSEYE! (${rangeHit.hits ?? 1} HITS)`, '#ffd23f', 1.2);
+          this.showBanner(`DZIESIĄTKA! (${rangeHit.hits ?? 1} TRAFIEŃ)`, '#ffd23f', 1.2);
         }
       }
 
@@ -5127,7 +5129,7 @@ export class GTAOpenWorldGame extends xb.Script {
         if (gangHit.headshot) {
           anyCritical = true;
           this.spawnHeadshotExplosion(hitPoint.x, hitPoint.y, hitPoint.z);
-          this.showBanner('HEADSHOT! +$120 BONUS', '#ff3b4a', 1.8);
+          this.showBanner('STRZAŁ W GŁOWĘ! +$120 PREMII', '#ff3b4a', 1.8);
         }
         if (gangHit.killed) {
           anyCritical = true;
@@ -5135,7 +5137,7 @@ export class GTAOpenWorldGame extends xb.Script {
           if (this.playerCar && Math.abs(this.playerCar.speed) > 2.5) {
             this.cash += 100;
             this.score += 150;
-            this.showBanner('DRIVE-BY! GANGSTER ELIMINATED +$100', '#ff5ec4', 1.8);
+            this.showBanner('DRIVE-BY! GANGSTER WYELIMINOWANY +$100', '#ff5ec4', 1.8);
           }
         }
       }
@@ -5152,7 +5154,7 @@ export class GTAOpenWorldGame extends xb.Script {
         if (heistHit.headshot) {
           anyCritical = true;
           this.spawnHeadshotExplosion(hitPoint.x, hitPoint.y, hitPoint.z);
-          this.showBanner('SWAT HEADSHOT! +$150', '#ff3b4a', 1.8);
+          this.showBanner('STRZAŁ W GŁOWĘ SWAT! +$150', '#ff3b4a', 1.8);
         }
         if (heistHit.killed) {
           anyCritical = true;
@@ -5160,7 +5162,7 @@ export class GTAOpenWorldGame extends xb.Script {
           if (this.playerCar && Math.abs(this.playerCar.speed) > 2.5) {
             this.cash += 120;
             this.score += 180;
-            this.showBanner('DRIVE-BY! SWAT ELIMINATED +$120', '#ff5ec4', 1.8);
+            this.showBanner('DRIVE-BY! SWAT WYELIMINOWANY +$120', '#ff5ec4', 1.8);
           }
         }
       }
@@ -5177,7 +5179,7 @@ export class GTAOpenWorldGame extends xb.Script {
         if (storyGuardHit.headshot) {
           anyCritical = true;
           this.spawnHeadshotExplosion(hitPoint.x, hitPoint.y, hitPoint.z);
-          this.showBanner('MAFIA HEADSHOT! +$120', '#ff9f1c', 1.8);
+          this.showBanner('STRZAŁ W GŁOWĘ MAFII! +$120', '#ff9f1c', 1.8);
         }
         if (storyGuardHit.killed) {
           anyCritical = true;
@@ -5243,9 +5245,9 @@ export class GTAOpenWorldGame extends xb.Script {
           if (this.playerCar && Math.abs(this.playerCar.speed) > 4) {
             this.cash += 50;
             this.score += 100;
-            this.showBanner('DRIVE-BY! TARGET DESTROYED +$150', '#ff5ec4', 1.7);
+            this.showBanner('DRIVE-BY! CEL ZNISZCZONY +$150', '#ff5ec4', 1.7);
           } else {
-            this.showBanner('TARGET DESTROYED! +$100', '#ffca3a', 1.5);
+            this.showBanner('CEL ZNISZCZONY! +$100', '#ffca3a', 1.5);
           }
         }
       } else if (hitCar) {
@@ -5267,7 +5269,7 @@ export class GTAOpenWorldGame extends xb.Script {
         }
         if (hitCar.isPolice || this.crimeCooldown <= 0) {
           this.crimeCooldown = 2.0;
-          this.raiseWantedLevel(hitCar.isPolice ? 2 : 1, hitCar.isPolice ? 'FIRING ON POLICE CRUISER!' : 'PUBLIC SHOOTING!');
+          this.raiseWantedLevel(hitCar.isPolice ? 2 : 1, hitCar.isPolice ? 'OSTRZAŁ RADIOWOZU!' : 'STRZELANINA NA ULICY!');
         }
         if (!hitCar.isPolice) {
           hitCar.panicTimer = 8.0;
@@ -5283,7 +5285,7 @@ export class GTAOpenWorldGame extends xb.Script {
           if (wasCop && this.playerCar && Math.abs(this.playerCar.speed) > 2.5) {
             this.cash += 150;
             this.score += 220;
-            this.showBanner('DRIVE-BY! POLICE CRUISER DESTROYED +$150', '#ff5ec4', 2.0);
+            this.showBanner('DRIVE-BY! RADIOWÓZ ZNISZCZONY +$150', '#ff5ec4', 2.0);
           }
         }
       } else if (hitPed) {
@@ -5303,14 +5305,14 @@ export class GTAOpenWorldGame extends xb.Script {
           this.spawnHeadshotExplosion(hitPoint.x, hitPoint.y, hitPoint.z);
           this.triggerKillCam(hitPoint, true);
           this.score += 180;
-          this.showBanner('HEADSHOT!', '#ff3b4a', 1.6);
+          this.showBanner('STRZAŁ W GŁOWĘ!', '#ff3b4a', 1.6);
         } else {
           this.spawnSparks(hitPoint.x, hitPoint.y, hitPoint.z, 5);
         }
         this.createPickup('cash', hitPed.pos.x + 0.8, hitPed.pos.z + 0.8, 35 + Math.floor(Math.random() * 45));
         if (this.crimeCooldown <= 0) {
           this.crimeCooldown = 2.0;
-          this.raiseWantedLevel(1, 'SHOT A PEDESTRIAN!');
+          this.raiseWantedLevel(1, 'POSTRZELONO PRZECHODNIA!');
         }
       } else if (hitWall) {
         this.spawnSparks(hitPoint.x, hitPoint.y, hitPoint.z, pellets > 1 ? 2 : 4);
@@ -5414,8 +5416,8 @@ export class GTAOpenWorldGame extends xb.Script {
       pos,
       WEAPON_PRESETS.rpg.blastRadius ?? 13.5,
       WEAPON_PRESETS.rpg.damage,
-      'RPG ATTACK ON POLICE!',
-      'RPG ROCKET EXPLOSION!',
+      'ATAK RPG NA POLICJĘ!',
+      'EKSPLOZJA RAKIETY RPG!',
       1.0,
     );
   }
@@ -5425,8 +5427,8 @@ export class GTAOpenWorldGame extends xb.Script {
       pos,
       WEAPON_PRESETS.grenade.blastRadius ?? 11.5,
       WEAPON_PRESETS.grenade.damage,
-      'GRENADE ATTACK ON POLICE!',
-      'M67 GRENADE EXPLOSION!',
+      'ATAK GRANATEM NA POLICJĘ!',
+      'EKSPLOZJA GRANATU M67!',
       0.88,
     );
   }
@@ -5644,7 +5646,7 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     this.cash += 1500;
     this.score += 2000;
-    this.showBanner('LSPD CHOPPER SHOT DOWN! +$1,500', '#ffaa3b', 3.0);
+    this.showBanner('ŚMIGŁOWIEC LSPD ZESTRZELONY! +$1,500', '#ffaa3b', 3.0);
   }
 
   private blowVehicleTire(v: VehicleEntity, idx: 0 | 1 | 2 | 3) {
@@ -5673,8 +5675,8 @@ export class GTAOpenWorldGame extends xb.Script {
       v.panicSpeedMul = Math.max(v.panicSpeedMul ?? 1, 1.8);
       v.yaw += sideSign * 0.14;
     } else if (v === this.playerCar) {
-      const labels = ['FRONT-LEFT', 'FRONT-RIGHT', 'REAR-LEFT', 'REAR-RIGHT'];
-      this.showBanner(`${labels[idx]} TIRE BLOWN!`, '#ff5c5c', 1.8);
+      const labels = ['PRZEDNIA LEWA', 'PRZEDNIA PRAWA', 'TYLNA LEWA', 'TYLNA PRAWA'];
+      this.showBanner(`PRZEBITA OPONA (${labels[idx]})!`, '#ff5c5c', 1.8);
     }
   }
 
@@ -5803,16 +5805,16 @@ export class GTAOpenWorldGame extends xb.Script {
     if (wasPlayer) {
       this.playerCar = null;
       this.applyDamage(55);
-      this.showBanner('YOUR VEHICLE EXPLODED!', '#ff4d5a', 2.6);
+      this.showBanner('TWÓJ POJAZD EKSPLODOWAŁ!', '#ff4d5a', 2.6);
     } else if (v.isPolice) {
       this.cash += 800;
       this.score += 400;
-      this.showBanner('POLICE CRUISER DESTROYED! +$800', '#ff6b6b', 2.4);
-      this.raiseWantedLevel(1, 'POLICE VEHICLE DESTROYED!');
+      this.showBanner('RADIOWÓZ ZNISZCZONY! +$800', '#ff6b6b', 2.4);
+      this.raiseWantedLevel(1, 'ZNISZCZONO RADIOWÓZ!');
     } else {
       this.cash += 200;
       this.score += 150;
-      this.showBanner('VEHICLE EXPLODED! +$200', '#ff9f43', 2.0);
+      this.showBanner('POJAZD EKSPLODOWAŁ! +$200', '#ff9f43', 2.0);
     }
   }
 
@@ -5849,7 +5851,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerFoot.group.visible = this.cameraMode !== 'fps';
     if (this.fpWeaponRig) this.fpWeaponRig.visible = this.cameraMode === 'fps';
     this.showBanner(
-      this.cameraMode === 'fps' ? 'FIRST-PERSON VIEW (FPS) — [Z] FREE 360° MOUSE LOOK' : 'THIRD-PERSON VIEW (TPS)',
+      this.cameraMode === 'fps' ? 'WIDOK Z PIERWSZEJ OSOBY (FPS) — [Z] OBRÓT 360°' : 'WIDOK Z TRZECIEJ OSOBY (TPS)',
       '#26e6ff',
       2.2,
     );
@@ -5876,12 +5878,12 @@ export class GTAOpenWorldGame extends xb.Script {
         (ridingTwoWheeler || this.cameraMode !== 'hood'));
     if (this.fpWeaponRig) this.fpWeaponRig.visible = isFps;
     if (this.cameraMode === 'fps') {
-      this.showBanner('FIRST-PERSON VIEW (FPS) — FREE AIM & SHOOT', '#26e6ff', 2.4);
+      this.showBanner('WIDOK Z PIERWSZEJ OSOBY (FPS) — SWOBODNE CELOWANIE', '#26e6ff', 2.4);
     } else if (this.cameraMode === 'cinematic') {
       this.cinemaFlybyValid = false;
-      this.showBanner('CINEMATIC CAMERA: CHASES • SLOW-MO JUMPS • ACTION ANGLES [F8]', '#ffd23f', 2.6);
+      this.showBanner('KAMERA FILMOWA: POŚCIGI • ZWOLNIONE SKOKI • UJĘCIA [F8]', '#ffd23f', 2.6);
     } else if (this.cameraMode === 'cockpit') {
-      this.showBanner('COCKPIT CAM: GAUGES • STEERING WHEEL • REARVIEW MIRROR', '#26e6ff', 2.4);
+      this.showBanner('KAMERA KOKPIT: ZEGARY • KIEROWNICA • LUSTERKO', '#26e6ff', 2.4);
     }
   }
 
@@ -5889,7 +5891,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.cameraMode === 'cinematic') {
       this.cameraMode = this.prevCameraBeforeCinematic === 'cinematic' ? 'chase' : this.prevCameraBeforeCinematic;
       this.cinemaFlybyValid = false;
-      this.showBanner('CINEMATIC CAMERA: OFF', '#94a3b8', 1.4);
+      this.showBanner('KAMERA FILMOWA: WYŁĄCZONA', '#94a3b8', 1.4);
     } else {
       this.prevCameraBeforeCinematic = this.cameraMode;
       this.cameraMode = 'cinematic';
@@ -5901,7 +5903,7 @@ export class GTAOpenWorldGame extends xb.Script {
         (!this.playerCar && !this.playerHeli) ||
         (!!this.playerCar && (ridingTwoWheeler || true));
       if (this.fpWeaponRig) this.fpWeaponRig.visible = false;
-      this.showBanner('CINEMATIC ACTION CAM [F6] • [F8] NEXT ANGLE • [I] REPLAY', '#ffd23f', 2.8);
+      this.showBanner('KAMERA AKCJI [F6] • [F8] NASTĘPNE UJĘCIE • [I] POWTÓRKA', '#ffd23f', 2.8);
     }
   }
 
@@ -5941,7 +5943,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerFoot.group.position.copy(this.playerFootPos);
     this.audio.playCarDoor();
     this.showBanner(
-      this.skydiving ? 'BAILOUT! PRESS [SPACE] TO DEPLOY PARACHUTE' : 'EXITED MAVERICK HELICOPTER',
+      this.skydiving ? 'SKOK ZE ŚMIGŁOWCA! NACIŚNIJ [SPACJA], ABY OTWORZYĆ SPADOCHRON' : 'OPUSZCZONO ŚMIGŁOWIEC MAVERICK',
       '#26e6ff',
       2.6,
     );
@@ -5956,7 +5958,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.heliports.parachuteGroup.visible = true;
     this.footVelY = Math.max(this.footVelY, -5.5);
     this.audio.playPickup('cash');
-    this.showBanner('PARACHUTE DEPLOYED — ENJOY THE SKYLINE!', '#5ee68a', 2.0);
+    this.showBanner('SPADOCHRON OTWARTY — PODZIWIAJ PANORAMĘ!', '#5ee68a', 2.0);
   }
 
   private handleEnterExitVehicle() {
@@ -5975,7 +5977,7 @@ export class GTAOpenWorldGame extends xb.Script {
             this.mpUnjamHoldTimer = 0;
             this.spawnSparks(mpHeist.targetPos.x, 1.35, mpHeist.targetPos.z, 10);
             this.audio.playWheelTick();
-            this.showBanner('🔧 VAULT DRILL UNJAMMED — KEEP DRILLING!', '#fbbf24', 2.2);
+            this.showBanner('🔧 WIERTŁO ODBLOKOWANE — WIERĆ DALEJ!', '#fbbf24', 2.2);
             return;
           }
         }
@@ -6085,7 +6087,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.playerFoot.group.visible = true;
       this.playerFoot.group.position.copy(this.playerFootPos);
       this.audio.playCarDoor();
-      this.showBanner('EXITED PUBLIC TRANSIT', '#5ee68a', 1.6);
+      this.showBanner('OPUSZCZONO KOMUNIKACJĘ MIEJSKĄ', '#5ee68a', 1.6);
       return;
     }
 
@@ -6104,7 +6106,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.audio.playCarDoor();
       this.audio.playHorn();
       this.showBanner(
-        `${nearTransit.vehicle.name} — [W/S] THROTTLE/BRAKE • [Q/T] RADIO • [H] HORN • [E] EXIT`,
+        `${nearTransit.vehicle.name} — [W/S] GAZ/HAMULEC • [Q/T] RADIO • [H] KLAKSON • [E] WYJŚCIE`,
         nearTransit.kind === 'tram' ? '#ff4fa8' : '#26e6ff',
         3.6,
       );
@@ -6141,8 +6143,8 @@ export class GTAOpenWorldGame extends xb.Script {
       this.audio.playCarDoor();
       this.showBanner(
         nearHeli.isPolice
-          ? `TAKEOFF: ${nearHeli.name} • [L] SPOTLIGHT • [O] AIR PURSUIT • [F] PARACHUTE`
-          : `TAKEOFF: ${nearHeli.name} • [L] SPOTLIGHT • [O] AIR MISSION • [F] PARACHUTE`,
+          ? `START: ${nearHeli.name} • [L] SZPERACZ • [O] POŚCIG POWIETRZNY • [F] SPADOCHRON`
+          : `START: ${nearHeli.name} • [L] SZPERACZ • [O] MISJA POWIETRZNA • [F] SPADOCHRON`,
         nearHeli.isPolice ? '#38bdf8' : '#26e6ff',
         3.6,
       );
@@ -6154,7 +6156,7 @@ export class GTAOpenWorldGame extends xb.Script {
       const started = this.ammuNation.startRangeChallenge();
       if (started) {
         this.audio.playPickup('ammo');
-        this.showBanner('AMMU-NATION RANGE CHALLENGE STARTED — 30 SECONDS!', '#ffd23f', 2.4);
+        this.showBanner('STRZELNICA AMMU-NATION: WYZWANIE ROZPOCZĘTE — 30 SEKUND!', '#ffd23f', 2.4);
       }
       return;
     }
@@ -6206,7 +6208,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.heliports.parachuteGroup.visible = false;
       this.playerFoot.group.position.copy(this.playerFootPos);
       this.audio.playCarDoor();
-      this.showBanner('RETURNED TO STREET LEVEL', '#82efff', 1.8);
+      this.showBanner('POWRÓT NA POZIOM ULICY', '#82efff', 1.8);
       return;
     }
 
@@ -6375,16 +6377,16 @@ export class GTAOpenWorldGame extends xb.Script {
     ) {
       this.cleanSwapBonusTimer = 18;
       this.hotVehicleRef = null;
-      this.showBanner('CLEAN CAR SWAP — POLICE CONFUSED! EVASION BOOSTED', '#38e8ff', 2.8);
+      this.showBanner('CZYSTA ZMIANA AUTA — POLICJA ZMIESZANA! SZYBSZA UCIECZKA', '#38e8ff', 2.8);
     } else {
       this.showBanner(
         car.config.kind === 'escooter'
-          ? `RIDING: ${car.config.name} • [W/S] THROTTLE • [A/D] STEER • [E] DISMOUNT`
+          ? `JAZDA: ${car.config.name} • [W/S] GAZ • [A/D] SKRĘT • [E] ZEJŚCIE`
           : twoWheeler
-            ? `MOUNTED: ${car.config.name} • [SHIFT] NITRO • [E] DISMOUNT`
+            ? `NA JEDNOŚLADZIE: ${car.config.name} • [SHIFT] NITRO • [E] ZEJŚCIE`
             : isEmergencyVeh
-              ? `EMERGENCY VEHICLE: ${car.config.name} • [H] SIREN • [RMB/LMB] DRIVE-BY • [E] EXIT`
-              : `STOLEN: ${car.config.name} • [RMB] AIM • [LMB/F] DRIVE-BY • [TAB] WEAPON WHEEL`,
+              ? `POJAZD SŁUŻBOWY: ${car.config.name} • [H] SYRENA • [PPM/LPM] STRZAŁ • [E] WYJŚCIE`
+              : `UKRADZIONO: ${car.config.name} • [PPM] CEL • [LPM/F] DRIVE-BY • [TAB] KOŁO BRONI`,
         twoWheeler ? '#3eff8a' : isEmergencyVeh ? '#38bdf8' : '#ffca3a',
         2.8,
       );
@@ -6393,9 +6395,9 @@ export class GTAOpenWorldGame extends xb.Script {
       return;
     }
     if (wasCivilianOrCop || car.isPolice) {
-      this.raiseWantedLevel(car.isPolice ? 2 : 1, 'GRAND THEFT AUTO! POLICE DISPATCHED!');
+      this.raiseWantedLevel(car.isPolice ? 2 : 1, 'KRADZIEŻ POJAZDU! POLICJA W DRODZE!');
     } else if (!twoWheeler) {
-      this.raiseWantedLevel(1, 'CAR THEFT REPORTED!');
+      this.raiseWantedLevel(1, 'ZGŁOSZONO KRADZIEŻ AUTA!');
     }
   }
 
@@ -6512,13 +6514,13 @@ export class GTAOpenWorldGame extends xb.Script {
           this.policeHornCooldown = 3.2;
         }
         if (prev < 2 && next === 2) {
-          this.showBanner(`★★ ${this.wantedLevel} — ${reason} • LSPD ROADBLOCKS DEPLOYED!`, '#ff7b4a', 3.2);
+          this.showBanner(`★★ ${this.wantedLevel} — ${reason} • BLOKADY DROGOWE LSPD!`, '#ff7b4a', 3.2);
         } else if (prev < 3 && next === 3) {
-          this.showBanner(`★★★ ${this.wantedLevel} — ${reason} • CHOPPER, SPIKE STRIPS & GUNFIRE!`, '#ff5c5c', 3.4);
+          this.showBanner(`★★★ ${this.wantedLevel} — ${reason} • ŚMIGŁOWIEC, KOLCZATKI I OSTRZAŁ!`, '#ff5c5c', 3.4);
         } else if (prev < 4 && next === 4) {
-          this.showBanner(`★★★★ ${this.wantedLevel} — ${reason} • HEAVY SWAT ROADBLOCKS & AIR SNIPER!`, '#ff4848', 3.4);
+          this.showBanner(`★★★★ ${this.wantedLevel} — ${reason} • CIĘŻKIE BLOKADY SWAT I SNAJPER!`, '#ff4848', 3.4);
         } else if (prev < 5 && next >= 5) {
-          this.showBanner(`★★★★★ 5 — ${reason} • FULL MANHUNT • SWAT CONVOY & 2 CHOPPERS!`, '#ff2b2b', 3.6);
+          this.showBanner(`★★★★★ 5 — ${reason} • PEŁNA OBŁAWA • KONWÓJ SWAT I 2 ŚMIGŁOWCE!`, '#ff2b2b', 3.6);
         } else {
           this.showBanner(`★ ${this.wantedLevel} — ${reason}`, '#ff5c5c', 3.0);
         }
@@ -6633,8 +6635,8 @@ export class GTAOpenWorldGame extends xb.Script {
       this.scareNearbyPedestrians(this.playerCar.pos, 28);
       this.showBanner(
         this.playerSirenOn
-          ? 'EMERGENCY SIREN: ON [H] — TRAFFIC YIELDING!'
-          : 'EMERGENCY SIREN: OFF [H]',
+          ? 'SYRENA ALARMOWA: WŁĄCZONA [H] — RUCH USTĘPUJE!'
+          : 'SYRENA ALARMOWA: WYŁĄCZONA [H]',
         this.playerSirenOn ? '#38bdf8' : '#94a3b8',
         2.0,
       );
@@ -6831,7 +6833,7 @@ export class GTAOpenWorldGame extends xb.Script {
       ped.fleeOriginX = pPos.x;
       ped.fleeOriginZ = pPos.z;
       this.audio.playCrowdGasp();
-      this.showBanner("PEDESTRIAN: 'Please, leave me alone!'", '#ffbe2e', 1.8);
+      this.showBanner("PRZECHODZIEŃ: „Proszę, zostaw mnie w spokoju!”", '#ffbe2e', 1.8);
       return true;
     }
 
@@ -6841,7 +6843,7 @@ export class GTAOpenWorldGame extends xb.Script {
       ped.fleeOriginX = pPos.x;
       ped.fleeOriginZ = pPos.z;
       this.audio.playCrowdGasp();
-      this.showBanner("PEDESTRIAN: 'What do you want?! Keep walking!'", '#ff875c', 1.9);
+      this.showBanner("PRZECHODZIEŃ: „Czego chcesz?! Idź dalej!”", '#ff875c', 1.9);
       return true;
     }
 
@@ -6857,41 +6859,41 @@ export class GTAOpenWorldGame extends xb.Script {
         const tip = 25 + Math.floor(Math.random() * 31);
         this.cash += tip;
         this.audio.playPickup('cash');
-        this.showBanner(`TOURIST: 'Incredible city! Coffee is on me!' (+$${tip})`, '#5ee68a', 2.2);
+        this.showBanner(`TURYSTA: „Niesamowite miasto! Kawa na mój koszt!” (+$${tip})`, '#5ee68a', 2.2);
       } else {
         this.audio.playWheelTick();
-        this.showBanner("TOURIST: 'Did you catch the sunset at Ocean Beach?'", '#8ad4ff', 1.8);
+        this.showBanner("TURYSTA: „Widziałeś zachód słońca na Ocean Beach?”", '#8ad4ff', 1.8);
       }
     } else if (ped.archetype === 'runner') {
       if (canReward && this.health < this.maxHealth) {
         this.health = Math.min(this.maxHealth, this.health + 8);
         this.audio.playPickup('repair');
-        this.showBanner("JOGGER: 'Nice sprint! Here, grab some water!' (+8 HP)", '#5ee68a', 2.0);
+        this.showBanner("BIEGACZ: „Niezły sprint! Łap wodę!” (+8 HP)", '#5ee68a', 2.0);
       } else {
         this.audio.playWheelTick();
-        this.showBanner("JOGGER: 'Doing a 10K down the boardwalk today!'", '#8ad4ff', 1.8);
+        this.showBanner("BIEGACZ: „Dzisiaj robię dyszkę wzdłuż promenady!”", '#8ad4ff', 1.8);
       }
     } else if (ped.archetype === 'business') {
       if (canReward && Math.random() < 0.45) {
         const tip = 30;
         this.cash += tip;
         this.audio.playPickup('cash');
-        this.showBanner(`EXECUTIVE: 'Hot tip on Diamond Bank. Take +$${tip}.'`, '#ffd23f', 2.1);
+        this.showBanner(`BIZNESMEN: „Gorący cynk na Diamond Bank. Masz +$${tip}.”`, '#ffd23f', 2.1);
       } else {
         this.audio.playWheelTick();
-        this.showBanner("EXECUTIVE: 'Word in Downtown is another big score is coming...'", '#ffd23f', 1.9);
+        this.showBanner("BIZNESMEN: „W Centrum mówią, że szykuje się kolejny wielki skok...”", '#ffd23f', 1.9);
       }
     } else {
       this.audio.playWheelTick();
       if (this.wantedLevel > 0) {
-        this.showBanner("PEDESTRIAN: 'Watch out! Police are sweeping this block!'", '#ffbe2e', 1.9);
+        this.showBanner("PRZECHODZIEŃ: „Uważaj! Policja przeczesuje tę przecznicę!”", '#ffbe2e', 1.9);
       } else if (this.currentWeapon !== 'unarmed') {
-        this.showBanner("PEDESTRIAN: 'Whoa, easy... put that weapon away!'", '#ffd23f', 1.9);
+        this.showBanner("PRZECHODZIEŃ: „Hej, spokojnie... schowaj tę broń!”", '#ffd23f', 1.9);
       } else {
         const lines = [
-          "PEDESTRIAN: 'Hey! Hot day in Los Santos.'",
-          "PEDESTRIAN: 'Did you see the street races under the palms last night?'",
-          "PEDESTRIAN: 'Heard there is a fast ride parked down by the docks.'",
+          "PRZECHODZIEŃ: „Hej! Gorący dzień w Los Santos.”",
+          "PRZECHODZIEŃ: „Widziałeś wczoraj nocne wyścigi pod palmami?”",
+          "PRZECHODZIEŃ: „Słyszałem, że w dokach stoi szybka fura.”",
         ];
         this.showBanner(lines[Math.floor(Math.random() * lines.length)], '#c7e8ff', 1.9);
       }
@@ -7169,7 +7171,7 @@ export class GTAOpenWorldGame extends xb.Script {
 
     this.spawnInitialWorld();
     this.snapCameraBehindPlayer();
-    this.showBanner('NEW GAME — EXPLORE THE STREETS & STEAL CARS [E / F]!', '#5ee68a', 3.4);
+    this.showBanner('NOWA GRA — ODKRYWAJ ULICE I KRADNIJ AUTA [E / F]!', '#5ee68a', 3.4);
   }
 
   private applyDamage(amount: number) {
@@ -7572,16 +7574,16 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (this.sunLight) this.sunLight.castShadow = false;
       if (camera) {
-        camera.far = 1100;
+        camera.far = 820;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
       this.postPass?.setLowQuality(true);
-      this.postPass?.setPerfTier(0.32);
-      if (notify) this.showBanner('ECO MODE (MAX FRAMERATE)', '#86efac', 2.0);
+      this.postPass?.setPerfTier(0.30);
+      if (notify) this.showBanner('TRYB EKO (MAKS. PŁYNNOŚĆ)', '#86efac', 2.0);
     } else if (mode === 'balanced') {
-      this.vehCullDist = 118;
-      this.pedCullDist = 86;
+      this.vehCullDist = 112;
+      this.pedCullDist = 80;
       this.perfTierLevel = 1;
       if (renderer && renderer instanceof THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -7591,45 +7593,49 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (this.sunLight) {
         this.sunLight.castShadow = !this.isSoftwareGl;
-        const sb = 28;
+        const sb = 24;
         this.sunLight.shadow.camera.left = -sb;
         this.sunLight.shadow.camera.right = sb;
         this.sunLight.shadow.camera.top = sb;
         this.sunLight.shadow.camera.bottom = -sb;
+        this.sunLight.shadow.camera.far = 140;
+        this.sunLight.shadow.radius = 1.6;
         this.sunLight.shadow.camera.updateProjectionMatrix();
-        if (this.sunLight.shadow.mapSize.x !== 1024) {
+        if (this.sunLight.shadow.mapSize.x !== 512) {
           this.sunLight.shadow.map?.dispose();
           this.sunLight.shadow.map = null;
-          this.sunLight.shadow.mapSize.set(1024, 1024);
+          this.sunLight.shadow.mapSize.set(512, 512);
         }
       }
       if (camera) {
-        camera.far = 1550;
+        camera.far = 1100;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
       this.postPass?.setLowQuality(this.isSoftwareGl);
-      this.postPass?.setPerfTier(0.42);
-      if (notify) this.showBanner('BALANCED MODE', '#7dd3fc', 2.0);
+      this.postPass?.setPerfTier(0.40);
+      if (notify) this.showBanner('TRYB ZRÓWNOWAŻONY', '#7dd3fc', 2.0);
     } else {
-      this.vehCullDist = 165;
-      this.pedCullDist = 120;
+      this.vehCullDist = 155;
+      this.pedCullDist = 110;
       this.perfTierLevel = 0;
       if (renderer && renderer instanceof THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = !this.isSoftwareGl;
         renderer.shadowMap.autoUpdate = false;
         renderer.shadowMap.needsUpdate = !this.isSoftwareGl;
-        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.45));
+        if (!this.isInXRHeadset) renderer.setPixelRatio(Math.min(dpr, 1.35));
       }
       if (this.sunLight) {
         this.sunLight.castShadow = !this.isSoftwareGl;
-        const sb = 36;
+        const sb = 32;
         this.sunLight.shadow.camera.left = -sb;
         this.sunLight.shadow.camera.right = sb;
         this.sunLight.shadow.camera.top = sb;
         this.sunLight.shadow.camera.bottom = -sb;
+        this.sunLight.shadow.camera.far = 180;
+        this.sunLight.shadow.radius = 2.0;
         this.sunLight.shadow.camera.updateProjectionMatrix();
-        const targetSize = this.isSoftwareGl ? 1024 : 1536;
+        const targetSize = this.isSoftwareGl ? 512 : 1024;
         if (this.sunLight.shadow.mapSize.x !== targetSize) {
           this.sunLight.shadow.map?.dispose();
           this.sunLight.shadow.map = null;
@@ -7637,13 +7643,19 @@ export class GTAOpenWorldGame extends xb.Script {
         }
       }
       if (camera) {
-        camera.far = 2400;
+        camera.far = 1800;
         camera.updateProjectionMatrix();
         this.postPass?.setCameraPlanes(camera.near, camera.far);
       }
       this.postPass?.setLowQuality(this.isSoftwareGl);
-      this.postPass?.setPerfTier(1.0);
-      if (notify) this.showBanner('HIGH QUALITY MODE', '#fde68a', 2.0);
+      this.postPass?.setPerfTier(0.85);
+      if (notify) this.showBanner('TRYB WYSOKIEJ JAKOŚCI', '#fde68a', 2.0);
+    }
+
+    if (this.city) {
+      const fp = this.getPlayerPos();
+      this.city.updateLod(fp.x, fp.z, mode);
+      this.lastCityLodMs = performance.now();
     }
   }
 
@@ -7704,6 +7716,11 @@ export class GTAOpenWorldGame extends xb.Script {
         }
       }
     }
+    if (this.city) {
+      const fp = this.getPlayerPos();
+      this.city.updateLod(fp.x, fp.z, nextTier >= 2 ? 'eco' : this.perfMode);
+      this.lastCityLodMs = nowMs;
+    }
   }
 
   private processGamepadInput(unscaledDt: number) {
@@ -7711,11 +7728,11 @@ export class GTAOpenWorldGame extends xb.Script {
     this.padState = pad;
     if (pad.justConnected) {
       this.audio.unlock();
-      this.showBanner(`🎮 GAMEPAD CONNECTED: ${pad.name.toUpperCase()}`, '#5ee68a', 2.8);
+      this.showBanner(`🎮 PAD PODŁĄCZONY: ${pad.name.toUpperCase()}`, '#5ee68a', 2.8);
     } else if (pad.justDisconnected) {
       this.padAimHeld = false;
       this.aimHeld = this.mouseAimHeld;
-      this.showBanner('🎮 GAMEPAD DISCONNECTED', '#94a3b8', 2.0);
+      this.showBanner('🎮 PAD ODŁĄCZONY', '#94a3b8', 2.0);
     }
     if (!pad.connected) {
       this.padAimHeld = false;
@@ -7841,7 +7858,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.lockOnManual = !this.lockOnManual;
         this.audio.playTargetLock(this.lockOnManual);
         this.showBanner(
-          this.lockOnManual ? 'TARGET LOCK-ON: ON' : 'TARGET LOCK-ON: OFF',
+          this.lockOnManual ? 'NAMIERZANIE CELU: WŁĄCZONE' : 'NAMIERZANIE CELU: WYŁĄCZONE',
           this.lockOnManual ? '#ff5ec4' : '#94a3b8',
           1.4,
         );
@@ -7918,10 +7935,10 @@ export class GTAOpenWorldGame extends xb.Script {
     const unscaledDt = Math.min(0.05, Math.max(0.001, rawDt > 0 ? rawDt : 0.016));
     const frameNowMs = performance.now();
     this.updatePerformanceGovernor(frameNowMs, unscaledDt);
-    // Throttled shadow map refresh (every 3rd frame in balanced, every 2nd in high) cuts shadow GPU work by ~67%
+    // Throttled shadow map refresh (every 4th frame in balanced, every 2nd in high) cuts shadow GPU work by ~75%
     const rdrShadow = xb.core?.renderer;
     if (rdrShadow && rdrShadow instanceof THREE.WebGLRenderer && rdrShadow.shadowMap.enabled) {
-      const shadowInterval = this.perfMode === 'high' ? 2 : 3;
+      const shadowInterval = this.perfMode === 'high' ? 2 : 4;
       this.shadowFrameCounter = (this.shadowFrameCounter + 1) % shadowInterval;
       if (this.shadowFrameCounter === 0) {
         rdrShadow.shadowMap.needsUpdate = true;
@@ -7967,7 +7984,7 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       this.audio.playPickup('cash');
       this.showBanner(
-        `RANGE COMPLETE: ${hits} HITS • +$${rewardCash}${best ? ' (NEW RECORD!)' : ''}`,
+        `STRZELNICA UKOŃCZONA: ${hits} TRAFIEŃ • +$${rewardCash}${best ? ' (NOWY REKORD!)' : ''}`,
         best ? '#ffd23f' : '#5ee68a',
         3.2,
       );
@@ -8008,7 +8025,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.replay?.hasFrames()
     ) {
       this.actionReplayPromptTimer = 4.5;
-      this.actionReplayPromptText = `PURSUIT ${Math.round(Math.abs(this.playerCar.speed) * 3.6)} KM/H • ACTION REPLAY [I]`;
+      this.actionReplayPromptText = `POŚCIG ${Math.round(Math.abs(this.playerCar.speed) * 3.6)} KM/H • POWTÓRKA AKCJI [I]`;
     }
 
     if (this.shootoutTimer > 0) this.shootoutTimer = Math.max(0, this.shootoutTimer - unscaledDt);
@@ -8042,6 +8059,11 @@ export class GTAOpenWorldGame extends xb.Script {
     this.city.ferrisWheel.rotation.z += dt * 0.28;
     // Update dynamic day-night cycle, realistic shadow angle, rain, fog, wet asphalt, and live HDR IBL reflections
     const followPos = this.getPlayerPos();
+    if (frameNowMs - this.lastCityLodMs >= 160) {
+      this.lastCityLodMs = frameNowMs;
+      const effectiveLodMode = this.perfMode === 'balanced' && this.perfTierLevel >= 2 ? 'eco' : this.perfMode;
+      this.city.updateLod(followPos.x, followPos.z, effectiveLodMode);
+    }
     this.env.update(dt, followPos);
     const envState = this.env.getState();
     if (this.volumetrics) {
@@ -8191,7 +8213,7 @@ export class GTAOpenWorldGame extends xb.Script {
       this.transit.updateBusBoarding(dt, busSnapshots, (stopName) => {
         this.cash += 50;
         this.score += 25;
-        this.showBanner(`PASSENGERS BOARDED • ${stopName} +$50`, '#5ee6ff', 1.8);
+        this.showBanner(`PASAŻEROWIE WSIEDLI • ${stopName} +$50`, '#5ee6ff', 1.8);
       });
       if (this.raceSplitFlashTimer > 0) this.raceSplitFlashTimer = Math.max(0, this.raceSplitFlashTimer - dt);
 
@@ -8254,7 +8276,7 @@ export class GTAOpenWorldGame extends xb.Script {
           this.cameraShake = Math.max(this.cameraShake, heavy ? 0.85 : 0.55);
           this.spawnSparks(bx, 0.85, bz, heavy ? 20 : 12);
           this.showBanner(
-            heavy ? 'BREACHED HEAVY SWAT ROADBLOCK!' : 'BREACHED POLICE ROADBLOCK!',
+            heavy ? 'PRZEBITE CIĘŻKIE BLOKADY SWAT!' : 'PRZEBITE BLOKADY POLICYJNE!',
             '#ff8c42',
             1.9,
           );
@@ -8288,7 +8310,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.blowVehicleTire(this.playerCar, 3);
         this.cameraShake = Math.max(this.cameraShake, 0.45);
         this.spawnSparks(rbHit.hitX, 0.25, rbHit.hitZ, 16);
-        this.showBanner('TIRES BLOWN! (LSPD SPIKE STRIP)', '#ff3b4a', 2.4);
+        this.showBanner('PRZEBITE OPONY! (KOLCZATKA LSPD)', '#ff3b4a', 2.4);
       }
       if (rbHit.hit && this.playerCar) {
         const slowdown = rbHit.heavyHit ? 0.46 : 0.62;
@@ -8298,7 +8320,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.playerCar.health = Math.max(10, this.playerCar.health - (rbHit.heavyHit ? 12 : 6));
         this.raiseWantedLevel(
           1,
-          rbHit.heavyHit ? 'RAMMED SWAT ROADBLOCK!' : 'BREACHED LSPD ROADBLOCK!',
+          rbHit.heavyHit ? 'STARANOWANO BLOKADĘ SWAT!' : 'PRZEBITO BLOKADĘ LSPD!',
           rbHit.heavyHit ? 65 : 42,
         );
       }
@@ -9420,7 +9442,7 @@ export class GTAOpenWorldGame extends xb.Script {
     if (this.waypoint && Math.hypot(this.waypoint.x - pPos.x, this.waypoint.z - pPos.z) < 6.5) {
       this.waypoint = null;
       this.waypointBeacon.visible = false;
-      this.showBanner('ARRIVED AT GPS WAYPOINT!', '#5ee68a', 2.0);
+      this.showBanner('DOTARTO DO PUNKTU GPS!', '#5ee68a', 2.0);
     }
 
     if (this.mode === 'playing') {
@@ -9429,7 +9451,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.missions.cancelContract(true);
         this.cleanupStoryEntities(false);
         this.storyDialogue = null;
-        this.showBanner(`${failed?.title ?? 'MISSION'} — MAFIA CAR DESTROYED!`, '#ff5c5c', 3.4);
+        this.showBanner(`${failed?.title ?? 'MISJA'} — AUTO MAFII ZNISZCZONE!`, '#ff5c5c', 3.4);
       }
 
       const inTargetCar = !!(this.storyTargetVehicle && this.playerCar === this.storyTargetVehicle);
@@ -9453,10 +9475,10 @@ export class GTAOpenWorldGame extends xb.Script {
           onSidePickup: (c) => {
             this.audio.playPickup('cash');
             if (c.kind === 'taxi') {
-              this.showBanner('PASSENGER BOARDED! (+22s) — DRIVE TO DESTINATION!', '#ffca3a', 2.8);
+              this.showBanner('PASAŻER WSIADŁ! (+22s) — JEDŹ DO CELU!', '#ffca3a', 2.8);
             } else {
               this.health = Math.min(this.maxHealth, this.health + 15);
-              this.showBanner('PATIENT SECURED! (+24s) — RUSH TO HOSPITAL!', '#ff4d5a', 3.0);
+              this.showBanner('PACJENT ZABEZPIECZONY! (+24s) — PĘDŹ DO SZPITALA!', '#ff4d5a', 3.0);
             }
           },
           onRaceCountdownTick: (_label, isGo) => {
@@ -9475,7 +9497,7 @@ export class GTAOpenWorldGame extends xb.Script {
               this.cash += cashBonus;
             }
             if (step === 2 && this.wantedLevel === 0) {
-              this.raiseWantedLevel(1, 'ILLEGAL STREET RACE — POLICE EN ROUTE!');
+              this.raiseWantedLevel(1, 'NIELEGALNY WYŚCIG ULICZNY — POLICJA W DRODZE!');
             }
             const cpTitle = label ? `${label.toUpperCase()} (${step}/${total})` : `BRAMKA ${step}/${total}`;
             const timePart = timeBonus > 0 ? `  +${timeBonus.toFixed(0)}s` : '';
@@ -9573,7 +9595,7 @@ export class GTAOpenWorldGame extends xb.Script {
               } else if (c.bonusLoot === 'GRENADE + RPG PACK') {
                 this.weaponAmmo.grenade += 6;
                 this.weaponAmmo.rpg += 4;
-                lootMsg = ' • +6 GRENADES & +4 RPG!';
+                lootMsg = ' • +6 GRANATÓW & +4 RPG!';
               } else if (c.bonusLoot === 'SYNDICATE PAYOUT x1.5') {
                 const extra = Math.round(c.reward * 0.5);
                 lootExtraCash += extra;
@@ -9600,7 +9622,7 @@ export class GTAOpenWorldGame extends xb.Script {
               else if (drop === 'smg') this.weaponAmmo.smg += 128;
               else if (drop === 'shotgun') this.weaponAmmo.shotgun += 24;
               weaponDropLabel = WEAPON_PRESETS[drop].shortName;
-              lootMsg += ` • WEAPON: ${weaponDropLabel}`;
+              lootMsg += ` • BROŃ: ${weaponDropLabel}`;
             }
             const repBonus = c.rewardSummary?.reputationBonus ?? (c.kind === 'story' ? 1400 : c.kind === 'assassination' ? 1150 : 900);
             if (c.kind === 'race') {
@@ -9635,7 +9657,7 @@ export class GTAOpenWorldGame extends xb.Script {
                 timeLeft: 7.5,
               };
               this.showBanner(
-                `${place}/4 MIEJSCE (${timeStr})${recBadge} +$${displayTotal.toLocaleString('en-US')}${lootMsg}`,
+                `${place}/4 MIEJSCE (${timeStr})${recBadge} +$${displayTotal.toLocaleString('pl-PL')}${lootMsg}`,
                 place === 1 ? '#ffcf48' : '#26e6ff',
                 4.2,
               );
@@ -9667,7 +9689,7 @@ export class GTAOpenWorldGame extends xb.Script {
             if (c.kind !== 'taxi' && c.kind !== 'ambulance') {
               this.missionRewardPopup = {
                 title: c.title,
-                codename: c.rewardSummary?.codename || (c.isGenerated ? 'GEMINI DYNAMIC PAYOUT' : 'KONTRAKT WYKONANY'),
+                codename: c.rewardSummary?.codename || (c.isGenerated ? 'DYNAMICZNA WYPŁATA AI' : 'KONTRAKT WYKONANY'),
                 isGenerated: !!c.isGenerated,
                 baseCash: c.reward,
                 checkpointCash: cpBonusTotal,
@@ -9690,10 +9712,10 @@ export class GTAOpenWorldGame extends xb.Script {
               this.setStoryDialogue(
                 c.npcName,
                 c.npcRole,
-                `Great work! Payout +$${totalMissionValue.toLocaleString('en-US')} wired to your account.`,
+                `Świetna robota! Wypłata +$${totalMissionValue.toLocaleString('pl-PL')} wpłynęła na Twoje konto.`,
                 5.2,
               );
-              this.showBanner(`STORY MISSION COMPLETE! +$${totalMissionValue.toLocaleString('en-US')}`, '#ff9f1c', 4.2);
+              this.showBanner(`MISJA FABULARNA UKOŃCZONA! +$${totalMissionValue.toLocaleString('pl-PL')}`, '#ff9f1c', 4.2);
               return;
             }
             if (c.kind === 'assassination' || c.kind === 'heist' || c.isGenerated) {
@@ -9702,7 +9724,7 @@ export class GTAOpenWorldGame extends xb.Script {
             if (c.dispatchCallsign || c.dispatchDialogues) {
               const doneLine =
                 c.dispatchDialogues?.complete ||
-                `Contract closed! Payout +$${totalMissionValue.toLocaleString('en-US')} wired to your account.`;
+                `Kontrakt zamknięty! Wypłata +$${totalMissionValue.toLocaleString('pl-PL')} przelana na konto.`;
               this.setStoryDialogue(c.npcName, c.npcRole, doneLine, 5.4, {
                 callsign: c.dispatchCallsign || c.npcName,
                 code: 'PAID-OK',
@@ -9712,17 +9734,17 @@ export class GTAOpenWorldGame extends xb.Script {
             if (c.kind === 'assassination') {
               this.score += repBonus;
               this.heistsDone += 1;
-              this.showBanner(`ZLECENIE WYKONANE! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#ff3864', 4.0);
+              this.showBanner(`ZLECENIE WYKONANE! +$${totalMissionValue.toLocaleString('pl-PL')}${lootMsg}`, '#ff3864', 4.0);
             } else if (c.kind === 'delivery') {
               this.score += repBonus;
-              this.showBanner(`DOSTAWA EKSPRESOWA! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#10b981', 4.0);
+              this.showBanner(`DOSTAWA EKSPRESOWA! +$${totalMissionValue.toLocaleString('pl-PL')}${lootMsg}`, '#10b981', 4.0);
             } else if (c.kind === 'getaway') {
               this.score += repBonus;
               this.heistsDone += 1;
-              this.showBanner(`GETAWAY COMPLETE! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#a855f7', 4.0);
+              this.showBanner(`UCIECZKA UDANA! +$${totalMissionValue.toLocaleString('pl-PL')}${lootMsg}`, '#a855f7', 4.0);
             } else if (c.kind === 'taxi') {
               this.score += 420;
-              this.showBanner(`TAXI FARE COMPLETE! +$${finalPayoutCash} • [G] NEXT`, '#ffca3a', 3.6);
+              this.showBanner(`KURS TAXI UKOŃCZONY! +$${finalPayoutCash} • [G] NASTĘPNY`, '#ffca3a', 3.6);
             } else if (c.kind === 'ambulance') {
               this.score += 560;
               this.health = Math.min(this.maxHealth, this.health + 40);
@@ -9731,7 +9753,7 @@ export class GTAOpenWorldGame extends xb.Script {
             } else {
               this.score += repBonus;
               if (c.kind === 'heist') this.heistsDone += 1;
-              this.showBanner(`COMPLETED: ${c.title}! +$${totalMissionValue.toLocaleString('en-US')}${lootMsg}`, '#5ee68a', 3.6);
+              this.showBanner(`UKOŃCZONO: ${c.title}! +$${totalMissionValue.toLocaleString('pl-PL')}${lootMsg}`, '#5ee68a', 3.6);
             }
           },
           onFail: (c, reason) => {
@@ -9755,7 +9777,7 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     if (this.mode === 'playing') {
       this.properties.update(dt, (added, dayNum) => {
-        this.showBanner(`DAY #${dayNum} IN LOS SANTOS: +$${added.toLocaleString('en-US')} PASSIVE INCOME!`, '#5ee68a', 2.6);
+        this.showBanner(`DZIEŃ #${dayNum} W LOS SANTOS: +$${added.toLocaleString('pl-PL')} DOCHODU PASYWNEGO!`, '#5ee68a', 2.6);
       });
     }
     const nearOffer = this.mode === 'playing' ? this.missions.getNearestOffer(pPos.x, pPos.z, this.playerCar ? 9.5 : 6.0) : null;
@@ -9796,9 +9818,9 @@ export class GTAOpenWorldGame extends xb.Script {
     const sideShiftPrompt =
       this.playerCar && !this.missions.hasActiveMission()
         ? this.playerCar.config.kind === 'taxi'
-          ? `[G] START TAXI FARE (STREAK x${streaks.taxi + 1})`
+          ? `[G] ROZPOCZNIJ KURS TAXI (SERIA x${streaks.taxi + 1})`
           : this.playerCar.config.kind === 'ambulance'
-            ? `[G] AMBULANCE 911 SHIFT (CALL #${streaks.ambulance + 1})`
+            ? `[G] DYŻUR KARETKI 911 (WEZWANIE #${streaks.ambulance + 1})`
             : ''
         : '';
 
@@ -9957,17 +9979,17 @@ export class GTAOpenWorldGame extends xb.Script {
           ? undefined
           : !this.wantedSpottedNow && this.hasLastSpotted
             ? this.cleanSwapBonusTimer > 0
-              ? 'CLEAN CAR SWAP • EVADING'
-              : 'SEARCHING SECTOR'
+              ? 'ZMIANA AUTA • ZGUBIENIE POŚCIGU'
+              : 'PRZESZUKIWANIE SEKTORA'
             : this.wantedLevel >= 5
-              ? 'PIT MANEUVER • 2 CHOPPERS • SWAT'
+              ? 'MANEWR PIT • 2 ŚMIGŁOWCE • SWAT'
               : this.wantedLevel >= 4
-                ? 'SWAT ROADBLOCKS • AIR-1 SNIPER'
+                ? 'BLOKADY SWAT • SNAJPER POWIETRZNY'
                 : this.wantedLevel >= 3
-                  ? 'AIR-1 TRACKING • SPIKE STRIPS'
+                  ? 'ŚMIGŁOWIEC LSPD • KOLCZATKI'
                   : this.wantedLevel >= 2
-                    ? 'INTERCEPT & ROADBLOCKS'
-                    : 'PURSUIT PATROL',
+                    ? 'PRZECHWYCENIE I BLOKADY'
+                    : 'PATROL POŚCIGOWY',
       wantedSpotted: this.wantedSpottedNow,
       wantedCruiserCount: wantedCruiserCount,
       wantedRoadblockCount: this._hudRoadblockBlipsBuf.length,
@@ -10019,86 +10041,86 @@ export class GTAOpenWorldGame extends xb.Script {
             const dVault = Math.hypot(pPos.x - mpHeist.targetPos.x, pPos.z - mpHeist.targetPos.z);
             const dGetaway = Math.hypot(pPos.x - mpHeist.getawayPos.x, pPos.z - mpHeist.getawayPos.z);
             if (mpHeist.phase === 'drill_vault' && mpHeist.drillJammed && dVault < 15.0) {
-              return '⚠️ DRILL JAMMED — PRESS [E] TO UNJAM';
+              return '⚠️ WIERTŁO ZACIĘTE — NACIŚNIJ [E], ABY ODBLOKOWAĆ';
             }
             if (mpHeist.phase === 'hack_security' && dSec < 13.0) {
-              return `💻 HACKING SECURITY (${Math.round(mpHeist.securityHackProgress)}%)`;
+              return `💻 HAKOWANIE ZABEZPIECZEŃ (${Math.round(mpHeist.securityHackProgress)}%)`;
             }
             if ((mpHeist.phase === 'drill_vault' || mpHeist.phase === 'breach') && dVault < 15.0) {
-              return `🔥 DRILLING VAULT (${Math.round(mpHeist.drillProgress)}%) • HEAT ${Math.round(mpHeist.drillHeat)}%`;
+              return `🔥 WIERCENIE SKARBCA (${Math.round(mpHeist.drillProgress)}%) • TEMP. ${Math.round(mpHeist.drillHeat)}%`;
             }
             if (mpHeist.phase === 'loot' && dVault < 12.0) {
-              return `💰 PACKING LOOT (${mpHeist.lootBagsCollected}/${mpHeist.lootBagsTotal})`;
+              return `💰 PAKOWANIE ŁUPU (${mpHeist.lootBagsCollected}/${mpHeist.lootBagsTotal})`;
             }
             if (!mpHeist.getawayCarReady && this.playerCar && dGetaway < 16.0 && (mpHeist.phase === 'hack_security' || mpHeist.phase === 'drill_vault' || mpHeist.phase === 'loot')) {
-              return '🚗 ENTERING GETAWAY CAR ZONE (+20% BONUS)';
+              return '🚗 WJEŻDŻASZ DO STREFY AUTA UCIECZKOWEGO (+20% PREMII)';
             }
             const hx = mpHeist.heliExtraction;
             if ((mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') && hx && hx.active) {
               const dLz = Math.hypot(pPos.x - hx.x, pPos.z - hx.z);
               if (me.escaped) {
-                return `🚁 ABOARD CHOPPER (${hx.boardedMemberIds.length}/${mpHeist.members.length}) — WAITING FOR CREW`;
+                return `🚁 NA POKŁADZIE ŚMIGŁOWCA (${hx.boardedMemberIds.length}/${mpHeist.members.length}) — CZEKANIE NA EKIPĘ`;
               }
               if (hx.status === 'inbound' && dLz < hx.radius + 8) {
                 return hx.flareLit
-                  ? `🚁 CHOPPER INBOUND TO ${hx.lzName} (${hx.etaSec}s) — HOLD LZ!`
-                  : `🟢 [E] LIGHT FLARE AT ${hx.lzName} (+10% BONUS & FASTER ARRIVAL)`;
+                  ? `🚁 ŚMIGŁOWIEC W DRODZE NA ${hx.lzName} (${hx.etaSec}s) — BROŃ STREFY!`
+                  : `🟢 [E] ODPAL FLARĘ NA ${hx.lzName} (+10% PREMII I SZYBSZY PRZYLOT)`;
               }
               if (hx.status === 'hovering' && dLz < hx.radius + 5) {
-                return `🚁 [E] BOARD CHOPPER (${hx.lzName} • WINDOW ${hx.windowSec}s)`;
+                return `🚁 [E] WSIĄDŹ DO ŚMIGŁOWCA (${hx.lzName} • CZAS ${hx.windowSec}s)`;
               }
             }
           }
         }
         return activeTransitSnap
-          ? `[E] EXIT  •  [C] INTERIOR / CAM  •  [W/S] SPEED  •  [H] HORN`
+          ? `[E] WYJŚCIE  •  [C] WNĘTRZE / KAMERA  •  [W/S] PRĘDKOŚĆ  •  [H] KLAKSON`
           : nearTransit
             ? nearTransit.label
             : null;
       })() || (this.ammuNation.isInsideRange(pPos.x, pPos.z) && !this.ammuNation.isNearShop(pPos.x, pPos.z, 4.8)
-            ? '[E] START SHOOTING RANGE CHALLENGE (30s) — OR SHOOT ANY TARGET'
+            ? '[E] START WYZWANIA NA STRZELNICY (30s) — LUB STRZEL W TARCZĘ'
             : nearAmmu
-              ? '[E] AMMU-NATION — WEAPON ATTACHMENTS & ARMOR'
+              ? '[E] AMMU-NATION — DODATKI DO BRONI I PANCERZ'
               : nearHeistStart
-                ? '[E] START DIAMOND BANK & CASINO HEIST ($15,000)'
+                ? '[E] ROZPOCZNIJ NAPAD NA DIAMOND BANK & CASINO ($15,000)'
                 : nearMaverick
-                  ? `[E] BOARD: ${nearMaverick.name}`
+                  ? `[E] WSIĄDŹ DO: ${nearMaverick.name}`
                   : nearGroundElev
-                    ? `[E] ELEVATOR TO HELIPAD: ${nearGroundElev.name}`
+                    ? `[E] WINDA NA LĄDOWISKO: ${nearGroundElev.name}`
                     : nearTopElev
-                      ? `[E] TAKE ELEVATOR TO STREET`
+                      ? `[E] ZJEDŹ WINDĄ NA ULICĘ`
                       : nearOffer
                         ? `[G] ${nearOffer.npcName} (${nearOffer.npcRole}): ${nearOffer.title} (+$${nearOffer.reward})`
                         : sideShiftPrompt
                           ? sideShiftPrompt
                           : nearProp
                             ? !nearPropOwned
-                              ? `[B] BUY ${nearProp.category === 'garage' ? 'GARAGE' : nearProp.category === 'business' ? 'BUSINESS' : 'SAFEHOUSE'}: ${nearProp.name} ($${nearProp.price.toLocaleString('en-US')})`
+                              ? `[B] KUP ${nearProp.category === 'garage' ? 'GARAŻ' : nearProp.category === 'business' ? 'BIZNES' : 'KRYJÓWKĘ'}: ${nearProp.name} ($${nearProp.price.toLocaleString('pl-PL')})`
                               : nearPropPending > 0
-                                ? `[B] ${nearProp.name}: COLLECT +$${nearPropPending.toLocaleString('en-US')}`
+                                ? `[B] ${nearProp.name}: ODBIERZ +$${nearPropPending.toLocaleString('pl-PL')}`
                                 : nearProp.category === 'garage' && this.playerCar
-                                  ? `[B] ${nearProp.name}: REPAIR & SAVE CAR`
+                                  ? `[B] ${nearProp.name}: NAPRAW I ZAPISZ AUTO`
                                   : nearProp.category === 'business'
-                                    ? `[B] ${nearProp.name}: SAVE GAME (+$${this.properties.getEffectiveDailyIncome(nearProp.id)}/day)`
-                                    : `[B] ${nearProp.name}: SAVE GAME & REST`
+                                    ? `[B] ${nearProp.name}: ZAPISZ GRĘ (+$${this.properties.getEffectiveDailyIncome(nearProp.id)}/dzień)`
+                                    : `[B] ${nearProp.name}: ZAPISZ GRĘ I ODPOCZNIJ`
                             : nearGar
                               ? nearGar.kind === 'spray'
-                                ? `[L] ${nearGar.name} (-${nearGar.discountPct}% PAINT & CLEAR ★)`
-                                : `[L] ${nearGar.name} (-${nearGar.discountPct}% BODY KIT & TUNING)`
+                                ? `[L] ${nearGar.name} (-${nearGar.discountPct}% LAKIER I ZGUBIENIE ★)`
+                                : `[L] ${nearGar.name} (-${nearGar.discountPct}% TUNING I NADWOZIE)`
                               : this.playerCar || this.playerHeli
                                 ? this.playerCar && (this.playerCar.isPolice || this.playerCar.config.kind === 'ambulance')
                                   ? this.isPlayerSirenActive()
-                                    ? '🚨 [H] TURN OFF EMERGENCY SIREN (TRAFFIC YIELDING)'
-                                    : '🚨 [H] TURN ON EMERGENCY SIREN'
+                                    ? '🚨 [H] WYŁĄCZ SYRENĘ ALARMOWĄ (RUCH USTĘPUJE)'
+                                    : '🚨 [H] WŁĄCZ SYRENĘ ALARMOWĄ'
                                   : ''
                                 : nearestSteal
                                   ? nearestSteal.config.kind === 'bus'
-                                    ? `[E] DRIVE ${nearestSteal.config.name}`
+                                    ? `[E] PROWADŹ ${nearestSteal.config.name}`
                                     : isTwoWheelerKind(nearestSteal.config.kind)
-                                      ? `[E] RIDE ${nearestSteal.config.name}`
-                                      : `[E / F] STEAL ${nearestSteal.config.name}`
+                                      ? `[E] WSIĄDŹ NA ${nearestSteal.config.name}`
+                                      : `[E / F] UKRADNIJ ${nearestSteal.config.name}`
                                   : nearPed
-                                    ? '[G] TALK TO PEDESTRIAN'
+                                    ? '[G] POROZMAWIAJ Z PRZECHODNIEM'
                                     : ''),
       bannerText: this.bannerText,
       bannerColor: this.bannerColor,
@@ -10550,26 +10572,26 @@ export class GTAOpenWorldGame extends xb.Script {
           this.waypoint = { x: tgt.x, z: tgt.z };
           this.waypointBeacon.position.set(tgt.x, 0, tgt.z);
           this.waypointBeacon.visible = true;
-          this.showBanner('💻 STAGE 1: HACK SECURITY TERMINAL (DRIVER: STAGE GETAWAY CAR!)', '#38bdf8', 3.6);
+          this.showBanner('💻 ETAP 1: ZHAKUJ TERMINAL ZABEZPIECZEŃ (KIEROWCA: PODSTAW AUTO UCIECZKOWE!)', '#38bdf8', 3.6);
         } else if (mpHeist.phase === 'drill_vault' || mpHeist.phase === 'breach') {
           const tgt = me?.role === 'KIEROWCA' && !mpHeist.getawayCarReady ? mpHeist.getawayPos : mpHeist.targetPos;
           this.waypoint = { x: tgt.x, z: tgt.z };
           this.waypointBeacon.position.set(tgt.x, 0, tgt.z);
           this.waypointBeacon.visible = true;
           this.audio.playCheckpointPass(false);
-          this.showBanner('🔥 STAGE 2: SECURITY BREACHED — DRILL THE VAULT!', '#fbbf24', 3.8);
+          this.showBanner('🔥 ETAP 2: ZABEZPIECZENIA ZŁAMANE — WIERĆ SKARBIEC!', '#fbbf24', 3.8);
         } else if (mpHeist.phase === 'loot') {
           this.waypoint = { x: mpHeist.targetPos.x, z: mpHeist.targetPos.z };
           this.waypointBeacon.position.set(mpHeist.targetPos.x, 0, mpHeist.targetPos.z);
           this.waypointBeacon.visible = true;
           this.audio.playCheckpointPass(true);
-          this.showBanner('💰 STAGE 3: VAULT OPEN — GRAB THE GOLD BAGS!', '#fde047', 3.6);
+          this.showBanner('💰 ETAP 3: SKARBIEC OTWARTY — ZGARNIJ TORBY ZE ZŁOTEM!', '#fde047', 3.6);
         } else if (mpHeist.phase === 'getaway' || mpHeist.phase === 'escape') {
           this.waypoint = { x: mpHeist.escapePos.x, z: mpHeist.escapePos.z };
           this.waypointBeacon.position.set(mpHeist.escapePos.x, 0, mpHeist.escapePos.z);
           this.waypointBeacon.visible = true;
           this.audio.playPoliceHorn();
-          this.showBanner('🚨 STAGE 4: GETAWAY! DELIVER LOOT TO SAFEHOUSE!', '#4ade80', 4.0);
+          this.showBanner('🚨 ETAP 4: UCIECZKA! DOSTARCZ ŁUP DO KRYJÓWKI!', '#4ade80', 4.0);
         }
       }
 
@@ -10584,7 +10606,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.mpGetawayPingCooldown = 1.6;
         this.mp.sendHeistAction(mpHeist.heistId, 'getaway_ready');
         this.audio.playCheckpointPass(false);
-        this.showBanner('🚗 GETAWAY CAR STAGED! (+20% COORDINATION BONUS)', '#4ade80', 3.6);
+        this.showBanner('🚗 AUTO UCIECZKOWE PODSTAWIONE! (+20% PREMII ZA KOORDYNACJĘ)', '#4ade80', 3.6);
       }
 
       if (mpHeist.phase === 'approach' && me && !me.arrived && (distSec < 18.0 || distVault < 18.0 || (me.role === 'KIEROWCA' && distGetaway < 16.0))) {
@@ -10740,7 +10762,7 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (hpRatio < 0.25 && (car.engineStallTimer ?? 0) <= 0 && accelIn > 0 && Math.random() < dt * 0.28) {
         car.engineStallTimer = 0.85;
-        this.showBanner('ENGINE STALLING — REPAIR AT GARAGE [L]!', '#ff9f43', 1.4);
+        this.showBanner('SILNIK GAŚNIE — NAPRAW W GARAŻU [L]!', '#ff9f43', 1.4);
       }
     }
     const engineStalled = (car.engineStallTimer ?? 0) > 0;
@@ -11240,7 +11262,7 @@ export class GTAOpenWorldGame extends xb.Script {
           this.stuntLandedPopup = {
             active: true,
             landed: true,
-            title: isUnique ? (rampDef?.name ?? 'UNIQUE JUMP') : 'STUNT JUMP',
+            title: isUnique ? (rampDef?.name ?? 'UNIKALNY SKOK') : 'SKOK KASKADERSKI',
             tier,
             airtime: car.jumpAirTime,
             distance: jumpDist,
@@ -11255,7 +11277,7 @@ export class GTAOpenWorldGame extends xb.Script {
           };
           this.stuntLandedTimer = 3.8;
           this.actionReplayPromptTimer = 7.0;
-          this.actionReplayPromptText = `${tier} JUMP ${Math.round(jumpDist)}m • SLOW-MO REPLAY [I]`;
+          this.actionReplayPromptText = `SKOK ${Math.round(jumpDist)}m • POWTÓRKA SLOW-MO [I]`;
           this.replay?.markHighlight('stunt');
         }
         car.activeRampId = null;
@@ -11431,7 +11453,7 @@ export class GTAOpenWorldGame extends xb.Script {
       }
       if (this.recklessHeat >= 100) {
         this.recklessHeat = 0;
-        this.raiseWantedLevel(1, car.isPolice ? 'STOLEN POLICE CRUISER SPOTTED!' : 'RECKLESS DRIVING — POLICE PURSUIT!');
+        this.raiseWantedLevel(1, car.isPolice ? 'WYKRYTO KRADZIONY RADIOWÓZ!' : 'NIEBEZPIECZNA JAZDA — POŚCIG POLICJI!');
       }
     } else if (this.wantedLevel === 0 && (this.currentWeapon === 'unarmed' || this.playerCar || this.playerHeli)) {
       this.recklessHeat = Math.max(0, this.recklessHeat - dt * 18);
@@ -11498,7 +11520,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.playerHeli.spotlightOn = !this.playerHeli.spotlightOn;
     this.audio.playPickup('cash');
     this.showBanner(
-      this.playerHeli.spotlightOn ? 'CHOPPER SPOTLIGHT: ON [L]' : 'CHOPPER SPOTLIGHT: OFF [L]',
+      this.playerHeli.spotlightOn ? 'SZPERACZ ŚMIGŁOWCA: WŁĄCZONY [L]' : 'SZPERACZ ŚMIGŁOWCA: WYŁĄCZONY [L]',
       this.playerHeli.spotlightOn ? '#93d5ff' : '#94a3b8',
       1.6,
     );
@@ -11540,7 +11562,7 @@ export class GTAOpenWorldGame extends xb.Script {
   private toggleAerialPursuit() {
     if (this.aerialPursuit?.active) {
       this.clearAerialPursuit();
-      this.showBanner('AERIAL PURSUIT CANCELED', '#94a3b8', 1.8);
+      this.showBanner('POŚCIG POWIETRZNY ANULOWANY', '#94a3b8', 1.8);
       return;
     }
     this.startAerialPursuit(1);
@@ -11553,7 +11575,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const rz = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
     const goalX = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
     const goalZ = ROAD_CENTERS[Math.floor(Math.random() * ROAD_CENTERS.length)];
-    const names = ['GETAWAY INFERNUS', 'CARTEL COURIER', 'BANK ROBBER'];
+    const names = ['UCIECZKOWY INFERNUS', 'KURIER KARTELU', 'RABUŚ BANKOWY'];
     const beacon = this.buildAerialTargetBeacon();
     beacon.position.set(rx, 0, rz);
     this.add(beacon);
@@ -11580,7 +11602,7 @@ export class GTAOpenWorldGame extends xb.Script {
     this.waypoint = { x: rx, z: rz };
     this.audio.playPickup('heist');
     this.showBanner(
-      `AIR PURSUIT #${level}: TRACK ${this.aerialPursuit.targetName} WITH SPOTLIGHT! (+$${reward})`,
+      `POŚCIG POWIETRZNY #${level}: NAMIERZ ${this.aerialPursuit.targetName} SZPERACZEM! (+$${reward})`,
       '#38bdf8',
       4.2,
     );
@@ -11604,7 +11626,7 @@ export class GTAOpenWorldGame extends xb.Script {
 
     ap.timeLeft -= dt;
     if (ap.timeLeft <= 0) {
-      this.showBanner('SUSPECT LOST! AIR PURSUIT ENDED', '#ff5c6c', 3.0);
+      this.showBanner('PODEJRZANY UCIEKŁ! POŚCIG POWIETRZNY ZAKOŃCZONY', '#ff5c6c', 3.0);
       this.clearAerialPursuit();
       return;
     }
@@ -11661,7 +11683,7 @@ export class GTAOpenWorldGame extends xb.Script {
       const reward = ap.reward;
       this.clearAerialPursuit();
       this.showBanner(
-        `INTERCEPTED: ${name}! +$${reward.toLocaleString('en-US')} • [O] NEXT PURSUIT #${nextLvl}`,
+        `PRZECHWYCONO: ${name}! +$${reward.toLocaleString('pl-PL')} • [O] KOLEJNY POŚCIG #${nextLvl}`,
         '#3dff9e',
         4.2,
       );
@@ -11732,7 +11754,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.parachuteOpen = false;
         this.heliports.parachuteGroup.visible = false;
         this.audio.playCrash(0.25);
-        this.showBanner('LANDED SAFELY!', '#5ee68a', 1.8);
+        this.showBanner('BEZPIECZNE LĄDOWANIE!', '#5ee68a', 1.8);
       }
 
       const swing = this.parachuteOpen ? 0.18 : Math.sin(performance.now() * 0.015) * 0.4;
@@ -12959,7 +12981,7 @@ export class GTAOpenWorldGame extends xb.Script {
               this.cameraShake = Math.max(this.cameraShake, 0.16);
               this.audio.playCrash(0.22);
               this.audio.playCrowdGasp();
-              this.showBanner('BUMPED INTO A PEDESTRIAN!', '#ff9f43', 1.35);
+              this.showBanner('WPADŁEŚ NA PRZECHODNIA!', '#ff9f43', 1.35);
               if (Math.random() < 0.38) {
                 this.createPickup('cash', p.pos.x + nx * 0.7, p.pos.z + nz * 0.7, 10 + Math.floor(Math.random() * 18));
               }
@@ -12973,13 +12995,13 @@ export class GTAOpenWorldGame extends xb.Script {
                 p.aiState = 'angry';
                 p.angryTimer = 1.75;
                 p.fleeing = false;
-                this.showBanner("PEDESTRIAN: 'Hey! Watch where you are going!'", '#ffbe2e', 1.4);
+                this.showBanner("PRZECHODZIEŃ: „Hej! Patrz jak łazisz!”", '#ffbe2e', 1.4);
               } else {
                 p.aiState = 'shield';
                 p.shieldTimer = 0.85;
                 p.fleeing = true;
                 p.fleeTimer = 3.2;
-                this.showBanner("PEDESTRIAN: 'Oops, sorry!'", '#a5d8ff', 1.2);
+                this.showBanner("PRZECHODZIEŃ: „Ups, przepraszam!”", '#a5d8ff', 1.2);
               }
               continue;
             }
@@ -13813,7 +13835,7 @@ export class GTAOpenWorldGame extends xb.Script {
         if (pk.kind === 'cash') {
           this.cash += pk.value;
           this.score += 100;
-          this.showBanner(`+$${pk.value} CASH`, '#5ee68a', 1.8);
+          this.showBanner(`+$${pk.value} GOTÓWKA`, '#5ee68a', 1.8);
           pk.active = false;
           pk.mesh.visible = false;
         } else if (pk.kind === 'repair') {
@@ -13835,7 +13857,7 @@ export class GTAOpenWorldGame extends xb.Script {
           });
           this.reloading = false;
           this.reloadTimer = 0;
-          this.showBanner('AMMO REFILLED!', '#ffb830', 1.8);
+          this.showBanner('AMUNICJA UZUPEŁNIONA!', '#ffb830', 1.8);
           pk.active = false;
           pk.mesh.visible = false;
         } else if (pk.kind === 'weapon') {
@@ -13905,7 +13927,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const distMeters = Math.round(Math.hypot(tx - pPos.x, tz - pPos.z));
     return {
       title: this.worldEvent.title,
-      subtitle: isDropoffPhase ? `DELIVER TO PORT DOCKS (${distMeters}m)` : `${this.worldEvent.subtitle} (${distMeters}m)`,
+      subtitle: isDropoffPhase ? `DOSTARCZ DO DOKÓW PORTU (${distMeters}m)` : `${this.worldEvent.subtitle} (${distMeters}m)`,
       color: this.worldEvent.color,
       x: tx,
       z: tz,
@@ -13939,13 +13961,13 @@ export class GTAOpenWorldGame extends xb.Script {
         this.ensureEventBeacon(0xffc83d);
         this.worldEvent = {
           kind: 'armored_truck',
-          title: 'ARMORED CASH CONVOY',
-          subtitle: 'INTERCEPT OR DISABLE FOR $1,800',
+          title: 'OPANCERZONY KONWÓJ GOTÓWKI',
+          subtitle: 'PRZECHWYĆ LUB UNIERUCHOM ZA $1,800',
           color: '#ffd23f',
           vehicle: truck,
           timeLeft: 120,
         };
-        this.showBanner('WORLD EVENT: ARMORED CASH CONVOY SPOTTED NEARBY! (+$1,800)', '#ffd23f', 3.4);
+        this.showBanner('WYDARZENIE W MIEŚCIE: OPANCERZONY KONWÓJ GOTÓWKI W POBLIŻU! (+$1,800)', '#ffd23f', 3.4);
       } else {
         // Spawn Exotic Export Sports Car parked with neon beacon for dock delivery
         const ex = THREE.MathUtils.clamp(Math.round((pPos.x + (Math.random() > 0.5 ? 88 : -88)) / 52) * 52 + 8, -320, 320);
@@ -13955,15 +13977,15 @@ export class GTAOpenWorldGame extends xb.Script {
         this.ensureEventBeacon(0xff42c8);
         this.worldEvent = {
           kind: 'exotic_export',
-          title: 'EXOTIC EXPORT CAR',
-          subtitle: 'STEAL & DELIVER TO PORT DOCKS ($1,500)',
+          title: 'EGZOTYCZNY EKSPORT',
+          subtitle: 'UKRADNIJ I DOSTARCZ DO DOKÓW ($1,500)',
           color: '#ff5ec4',
           vehicle: exotic,
           dropoffX: -156,
           dropoffZ: 182,
           timeLeft: 135,
         };
-        this.showBanner('WORLD EVENT: EXOTIC EXPORT CAR SPOTTED! DELIVER TO DOCKS FOR $1,500', '#ff5ec4', 3.4);
+        this.showBanner('WYDARZENIE W MIEŚCIE: EGZOTYCZNE AUTO NA EKSPORT! DOSTARCZ DO DOKÓW ZA $1,500', '#ff5ec4', 3.4);
       }
       return;
     }
@@ -13985,8 +14007,8 @@ export class GTAOpenWorldGame extends xb.Script {
         this.cash += 1800;
         this.score += 900;
         this.audio.playPickup('cash');
-        this.raiseWantedLevel(2, 'ARMORED CASH CONVOY HEIST!');
-        this.showBanner('ARMORED CONVOY ROBBED! +$1,800', '#ffd23f', 3.4);
+        this.raiseWantedLevel(2, 'NAPAD NA OPANCERZONY KONWÓJ!');
+        this.showBanner('KONWÓJ OBRABOWANY! +$1,800', '#ffd23f', 3.4);
         this.clearWorldEventBeacon();
         this.worldEvent = null;
         this.nextWorldEventTimer = 82 + Math.random() * 26;
@@ -13994,7 +14016,7 @@ export class GTAOpenWorldGame extends xb.Script {
       }
     } else if (ev.kind === 'exotic_export') {
       if (!vehAlive) {
-        this.showBanner('EXOTIC EXPORT DESTROYED — EVENT ENDED', '#ff6b6b', 2.4);
+        this.showBanner('AUTO EKSPORTOWE ZNISZCZONE — WYDARZENIE ZAKOŃCZONE', '#ff6b6b', 2.4);
         this.clearWorldEventBeacon();
         this.worldEvent = null;
         this.nextWorldEventTimer = 75 + Math.random() * 25;
@@ -14014,7 +14036,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.cash += 1500;
         this.score += 800;
         this.audio.playPickup('cash');
-        this.showBanner('EXOTIC EXPORT DELIVERED TO DOCKS! +$1,500', '#5ee68a', 3.4);
+        this.showBanner('EGZOTYCZNE AUTO DOSTARCZONE DO DOKÓW! +$1,500', '#5ee68a', 3.4);
         this.clearWorldEventBeacon();
         this.worldEvent = null;
         this.nextWorldEventTimer = 80 + Math.random() * 25;
@@ -14082,7 +14104,7 @@ export class GTAOpenWorldGame extends xb.Script {
     const inOwnedSafehouse = !!nearProp && this.properties.isOwned(nearProp.id);
     const spottedByHeli = this.helicopters.isPlayerSpotted();
     if (spottedByHeli && !this.wasHeliSpotted && this.heliSpotBannerCooldown <= 0) {
-      this.showBanner('CHOPPER SEARCHLIGHT LOCKED ON YOU!', '#ff8552', 2.4);
+      this.showBanner('SZPERACZ ŚMIGŁOWCA NAMIERZYŁ CIĘ!', '#ff8552', 2.4);
       this.heliSpotBannerCooldown = 6.5;
     }
     this.wasHeliSpotted = spottedByHeli;
@@ -14105,7 +14127,7 @@ export class GTAOpenWorldGame extends xb.Script {
         const tierDamp = 1 / (1 + (this.wantedLevel - 1) * 0.28);
         this.crimeHeat += (5.2 + speedBonus + closePressure + heliPressure) * tierDamp * dt;
         if (this.crimeHeat >= 100) {
-          this.raiseWantedLevel(1, 'LSPD PURSUIT ESCALATION!', 0);
+          this.raiseWantedLevel(1, 'ESKALACJA POŚCIGU LSPD!', 0);
         }
       }
     }
@@ -14136,7 +14158,7 @@ export class GTAOpenWorldGame extends xb.Script {
         this.roadblocks.clearAll();
         this.score += 200 + escapeBonus;
         this.cash += escapeBonus;
-        this.showBanner(`PURSUIT EVADED! +$${escapeBonus} BONUS`, '#5ee68a', 3.4);
+        this.showBanner(`ZGUBIONO POŚCIG! +$${escapeBonus} PREMII`, '#5ee68a', 3.4);
         // Remove extra pursuit/SWAT units, leave 2 calm street patrol cruisers
         let kept = 0;
         this.vehicles = this.vehicles.filter((v) => {
@@ -15034,7 +15056,7 @@ export class GTAOpenWorldGame extends xb.Script {
     }
     if (document.pointerLockElement) document.exitPointerLock?.();
     if (!dir.openReplay(rCtx)) {
-      this.showBanner('RECORD A FEW SECONDS OF ACTION BEFORE REPLAYING', '#ffca3a', 1.8);
+      this.showBanner('NAGRAJ KILKA SEKUND AKCJI PRZED ODTWORZENIEM POWTÓRKI', '#ffca3a', 1.8);
       return;
     }
     this.hud?.setDirectorHidden(true);

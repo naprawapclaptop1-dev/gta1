@@ -50,23 +50,23 @@ const PATROL_CALLSIGNS = ['1-ADAM-12', '2-LINCOLN-8', '3-DAVID-4', '4-EDWARD-19'
 const SWAT_CALLSIGNS = ['SWAT-1', 'SWAT-4', 'NOOSE-2'];
 const AIR_CALLSIGNS = ['AIR-1', 'AIR-2'];
 
-const HEADING_EN: Record<string, string> = {
-  NORTH: 'northbound',
-  SOUTH: 'southbound',
-  EAST: 'eastbound',
-  WEST: 'westbound',
+const HEADING_PL: Record<string, string> = {
+  NORTH: 'na północ',
+  SOUTH: 'na południe',
+  EAST: 'na wschód',
+  WEST: 'na zachód',
 };
 
-function formatHeadingEN(heading: string): string {
-  return HEADING_EN[heading.toUpperCase()] ?? heading.toLowerCase();
+function formatHeadingPL(heading: string): string {
+  return HEADING_PL[heading.toUpperCase()] ?? heading.toLowerCase();
 }
 
 const AMBIENT_CALLS = [
-  { code: '10-8', callsign: '1-ADAM-12', text: 'In service, resuming routine patrol on {street}.' },
-  { code: '10-41', callsign: '2-LINCOLN-8', text: 'Starting watch in {district}, channel clear.' },
-  { code: '10-19', callsign: '3-DAVID-4', text: 'Returning to Mission Row precinct via {cross}.' },
-  { code: '10-11', callsign: '4-EDWARD-19', text: 'Traffic enforcement on {street} near {cross}. All quiet.' },
-  { code: '10-4', callsign: '5-UNION-2', text: 'Copy dispatch, standing by in {district}.' },
+  { code: '10-8', callsign: '1-ADAM-12', text: 'Na służbie, wznawiamy rutynowy patrol na ulicy {street}.' },
+  { code: '10-41', callsign: '2-LINCOLN-8', text: 'Rozpoczynamy zmianę w dzielnicy {district}, kanał czysty.' },
+  { code: '10-19', callsign: '3-DAVID-4', text: 'Wracamy na posterunek Mission Row przez ulicę {cross}.' },
+  { code: '10-11', callsign: '4-EDWARD-19', text: 'Kontrola ruchu na {street} przy {cross}. Wszystko spokojnie.' },
+  { code: '10-4', callsign: '5-UNION-2', text: 'Przyjąłem centralo, jesteśmy w gotowości w dzielnicy {district}.' },
 ];
 
 function formatClock(): string {
@@ -87,9 +87,9 @@ export class PoliceScanner {
   private signalLevel = 0;
   private nextEntryId = 1;
   private entries: ScannerEntry[] = [];
-  private activeCallsign = 'DISPATCH';
+  private activeCallsign = 'CENTRALA';
   private activeCode = '10-8';
-  private activeTranscript = 'Channel 154.92 MHz open — monitoring Los Santos.';
+  private activeTranscript = 'Kanał 154.92 MHz otwarty — nasłuch Los Santos.';
   private statusCode: ScannerSnapshot['statusCode'] = 'CODE-1';
 
   private updateCooldown = 9.0;
@@ -100,33 +100,33 @@ export class PoliceScanner {
   private lastTurfActive = false;
 
   private queue: Array<{ entry: ScannerEntry; spoken: string; priority: boolean }> = [];
-  private cachedEnVoice: SpeechSynthesisVoice | null | undefined = undefined;
+  private cachedPlVoice: SpeechSynthesisVoice | null | undefined = undefined;
   private speakGen = 0;
   private speakTimer: number | null = null;
 
-  private getEnVoice(): SpeechSynthesisVoice | null {
-    if (this.cachedEnVoice !== undefined) return this.cachedEnVoice;
+  private getPlVoice(): SpeechSynthesisVoice | null {
+    if (this.cachedPlVoice !== undefined) return this.cachedPlVoice;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      this.cachedEnVoice = null;
+      this.cachedPlVoice = null;
       return null;
     }
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) {
       try {
         window.speechSynthesis.onvoiceschanged = () => {
-          this.cachedEnVoice = undefined;
+          this.cachedPlVoice = undefined;
         };
       } catch {
         // ignore
       }
       return null;
     }
-    this.cachedEnVoice =
-      voices.find((v) => /en[-_]US/i.test(v.lang) && /natural|google|microsoft|aria|guy|davis|samantha|alex/i.test(v.name)) ||
-      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
-      voices.find((v) => /^en/i.test(v.lang)) ||
+    this.cachedPlVoice =
+      voices.find((v) => /pl[-_]PL/i.test(v.lang) && /natural|google|microsoft|paulina|marek|zofia/i.test(v.name)) ||
+      voices.find((v) => /pl[-_]PL/i.test(v.lang)) ||
+      voices.find((v) => /^pl/i.test(v.lang)) ||
       null;
-    return this.cachedEnVoice;
+    return this.cachedPlVoice;
   }
 
   constructor() {
@@ -134,10 +134,10 @@ export class PoliceScanner {
       id: this.nextEntryId++,
       time: formatClock(),
       code: '10-8',
-      callsign: 'DISPATCH',
+      callsign: 'CENTRALA',
       severity: 'routine',
-      location: 'DOWNTOWN LOS SANTOS',
-      text: 'All units monitoring LSPD tactical frequency 154.92 MHz.',
+      location: 'CENTRUM LOS SANTOS',
+      text: 'Wszystkie jednostki na częstotliwości taktycznej LSPD 154.92 MHz.',
     });
   }
 
@@ -192,42 +192,42 @@ export class PoliceScanner {
     callsign: string;
   } {
     const r = reason.toLowerCase();
-    if (r.includes('bank') || r.includes('heist') || r.includes('vault') || r.includes('armored') || r.includes('truck')) {
+    if (r.includes('bank') || r.includes('heist') || r.includes('napad') || r.includes('vault') || r.includes('armored') || r.includes('truck')) {
       return {
         code: '10-90',
-        label: 'Armed robbery in progress',
+        label: 'Napad z bronią w toku',
         severity: 'priority',
         callsign: this.pickCallsign(SWAT_CALLSIGNS),
       };
     }
-    if (r.includes('gun') || r.includes('shot') || r.includes('fire') || r.includes('rpg') || r.includes('grenade')) {
+    if (r.includes('gun') || r.includes('shot') || r.includes('strza') || r.includes('fire') || r.includes('rpg') || r.includes('grenade')) {
       return {
         code: '10-71',
-        label: 'Shots fired',
+        label: 'Oddano strzały',
         severity: wantedLevel >= 3 ? 'priority' : 'pursuit',
         callsign: this.pickCallsign(wantedLevel >= 4 ? SWAT_CALLSIGNS : PATROL_CALLSIGNS),
       };
     }
-    if (r.includes('heli') || r.includes('theft') || r.includes('stolen') || r.includes('grand theft')) {
+    if (r.includes('heli') || r.includes('theft') || r.includes('kradzie') || r.includes('stolen') || r.includes('grand theft')) {
       return {
         code: '10-60',
-        label: 'Grand theft auto reported',
+        label: 'Zgłoszono kradzież pojazdu',
         severity: 'alert',
         callsign: this.pickCallsign(PATROL_CALLSIGNS),
       };
     }
-    if (r.includes('police') || r.includes('officer') || r.includes('cruiser') || r.includes('lspd') || r.includes('swat')) {
+    if (r.includes('police') || r.includes('policj') || r.includes('officer') || r.includes('cruiser') || r.includes('lspd') || r.includes('swat')) {
       return {
         code: '10-32',
-        label: 'Officer under fire, requesting backup',
+        label: 'Policjant pod ostrzałem, potrzebne wsparcie',
         severity: 'priority',
         callsign: this.pickCallsign(SWAT_CALLSIGNS),
       };
     }
-    if (r.includes('crash') || r.includes('ram') || r.includes('hit') || r.includes('wreckless') || r.includes('reckless')) {
+    if (r.includes('crash') || r.includes('kolizj') || r.includes('ram') || r.includes('hit') || r.includes('wreckless') || r.includes('reckless')) {
       return {
         code: '10-50',
-        label: 'Major hit-and-run collision',
+        label: 'Poważna kolizja i ucieczka z miejsca zdarzenia',
         severity: 'alert',
         callsign: this.pickCallsign(PATROL_CALLSIGNS),
       };
@@ -235,14 +235,14 @@ export class PoliceScanner {
     if (r.includes('gang') || r.includes('turf') || r.includes('cartel')) {
       return {
         code: '10-16',
-        label: 'Gang gunfire reported',
+        label: 'Strzelanina gangów',
         severity: 'pursuit',
         callsign: this.pickCallsign(PATROL_CALLSIGNS),
       };
     }
     return {
       code: wantedLevel >= 3 ? '10-80' : '10-31',
-      label: wantedLevel >= 3 ? 'High-speed pursuit in progress' : 'Crime in progress',
+      label: wantedLevel >= 3 ? 'Pościg wysokiej prędkości w toku' : 'Przestępstwo w toku',
       severity: wantedLevel >= 3 ? 'pursuit' : 'alert',
       callsign: this.pickCallsign(PATROL_CALLSIGNS),
     };
@@ -255,21 +255,21 @@ export class PoliceScanner {
 
     const info = this.classifyCrime(reason, sc.wantedLevel);
     const loc = `${sc.streetName} / ${sc.crossStreet} (${sc.districtName})`;
-    const dirEn = formatHeadingEN(sc.heading);
+    const dirPl = formatHeadingPL(sc.heading);
     const modeDesc = sc.inAircraft
-      ? 'suspect airborne'
+      ? 'podejrzany w powietrzu'
       : sc.inVehicle
-        ? `suspect in vehicle, heading ${dirEn} at ${Math.round(sc.speedKmh)} km/h`
-        : 'suspect on foot';
+        ? `podejrzany w pojeździe, kierunek ${dirPl}, prędkość ${Math.round(sc.speedKmh)} kilometrów na godzinę`
+        : 'podejrzany pieszo';
 
     const groundCnt = Math.max(1, sc.policeCount);
-    let unitsNote = `${groundCnt === 1 ? '1 ground unit' : `${groundCnt} ground units`} en route`;
-    if (sc.wantedLevel >= 5) unitsNote = 'all units and dual air support choppers deployed';
-    else if (sc.wantedLevel >= 3) unitsNote = 'AIR-1 and tactical units dispatched';
-    else if (sc.wantedLevel >= 2) unitsNote = 'Code-3 backup and roadblocks deployed';
+    let unitsNote = `${groundCnt === 1 ? '1 patrol naziemny' : `${groundCnt} patrole naziemne`} w drodze`;
+    if (sc.wantedLevel >= 5) unitsNote = 'wszystkie jednostki i dwa śmigłowce wsparcia wysłane';
+    else if (sc.wantedLevel >= 3) unitsNote = 'śmigłowiec AIR-1 i oddziały taktyczne w drodze';
+    else if (sc.wantedLevel >= 2) unitsNote = 'wsparcie Kod 3 i blokady drogowe wysłane';
 
     const display = `${info.label} — ${loc}. ${unitsNote}.`;
-    const spoken = `All units, ${info.code}, ${info.label}, near ${sc.streetName} and ${sc.crossStreet}, ${sc.districtName}. ${modeDesc}. ${unitsNote}.`;
+    const spoken = `Uwaga wszystkie jednostki, ${info.code}, ${info.label}, rejon ${sc.streetName} i ${sc.crossStreet}, ${sc.districtName}. ${modeDesc}. ${unitsNote}.`;
 
     this.enqueue(info.code, info.callsign, info.severity, loc, display, spoken, sc.wantedLevel >= 3 || info.severity === 'priority');
     this.updateCooldown = 9.5 + Math.random() * 4.0;
@@ -280,11 +280,11 @@ export class PoliceScanner {
     const loc = `${sc.districtName}`;
     this.enqueue(
       'CODE-4',
-      'DISPATCH',
+      'CENTRALA',
       'clear',
       loc,
-      `Visual contact lost near ${sc.streetName}. Units returning to patrol.`,
-      `Code 4. Visual contact lost near ${sc.streetName}. All units resume normal patrol.`,
+      `Utracono kontakt wzrokowy w rejonie ${sc.streetName}. Patrole wracają do służby.`,
+      `Kod 4. Utracono kontakt wzrokowy w rejonie ${sc.streetName}. Wszystkie jednostki wznawiają normalny patrol.`,
       false,
     );
     this.ambientCooldown = 18;
@@ -299,8 +299,8 @@ export class PoliceScanner {
         'SWAT-1',
         'priority',
         loc,
-        'Silent alarm at Diamond Bank & Casino! Thermal drilling detected. SWAT en route.',
-        'Priority one, 10-90, silent alarm at Diamond Bank and Casino! All SWAT teams and air support respond Code 3.',
+        'Cichy alarm w Diamond Bank! Wykryto wiertło termiczne. SWAT w drodze.',
+        'Priorytet jeden, 10-90, cichy alarm w banku Diamond! Wszystkie oddziały SWAT i wsparcie z powietrza na Kod 3.',
         true,
       );
     } else if (phase === 'crack') {
@@ -309,8 +309,8 @@ export class PoliceScanner {
         'SWAT-4',
         'priority',
         loc,
-        'Suspects are breaching the main vault! Establish full perimeter immediately.',
-        '10-33 alert, suspects are cracking the main vault locks. Establish perimeter immediately.',
+        'Podejrzani forsują główny skarbiec! Natychmiast zamknąć kordon.',
+        'Alarm 10-33, podejrzani łamią zamki głównego skarbca. Natychmiast zamknąć kordon wokół budynku.',
         true,
       );
     } else if (phase === 'loot') {
@@ -319,8 +319,8 @@ export class PoliceScanner {
         'AIR-1',
         'priority',
         loc,
-        'Vault breached — armed crew loading gold bars! Block all exits.',
-        'Air-1 reports vault open. Armed suspects carrying gold bullion. Block all avenues.',
+        'Skarbiec otwarty — uzbrojona ekipa wynosi sztabki złota! Zablokować wyjazdy.',
+        'Air-1 zgłasza otwarty skarbiec. Uzbrojeni sprawcy wynoszą złoto. Zablokować wszystkie ulice wyjazdowe.',
         true,
       );
     } else if (phase === 'escape') {
@@ -329,8 +329,8 @@ export class PoliceScanner {
         'AIR-1',
         'priority',
         loc,
-        'Heist crew fleeing toward Ocean Beach Pier! High-speed pursuit.',
-        '10-80 pursuit! Heist crew fleeing toward Ocean Beach Pier. Intercept immediately!',
+        'Sprawcy uciekają w stronę molo Ocean Beach! Pościg wysokiej prędkości.',
+        'Pościg 10-80! Sprawcy napadu uciekają w kierunku molo Ocean Beach. Natychmiast przechwycić!',
         true,
       );
     }
@@ -339,22 +339,22 @@ export class PoliceScanner {
   public triggerManualCheckIn(sc: ScannerContext) {
     if (!this.enabled) return;
     if (sc.wantedLevel > 0) {
-      const dirEn = formatHeadingEN(sc.heading);
+      const dirPl = formatHeadingPL(sc.heading);
       const modeDesc = sc.inAircraft
-        ? 'in a Maverick helicopter'
+        ? 'w śmigłowcu Maverick'
         : sc.inVehicle
-          ? `in vehicle at ${Math.round(sc.speedKmh)} km/h`
-          : 'on foot';
+          ? `w pojeździe, ${Math.round(sc.speedKmh)} km/h`
+          : 'pieszo';
       const cs = sc.heliCount > 0 ? this.pickCallsign(AIR_CALLSIGNS) : this.pickCallsign(PATROL_CALLSIGNS);
       const loc = `${sc.streetName} / ${sc.crossStreet}`;
-      const text = `Suspect spotted ${modeDesc}, heading ${dirEn} at ${loc}. ${sc.policeCount} units pursuing.`;
-      const spoken = `${cs} to dispatch, suspect spotted ${modeDesc}, heading ${dirEn} on ${sc.streetName}. ${sc.policeCount} units closing in.`;
+      const text = `Namierzono podejrzanego ${modeDesc}, kierunek ${dirPl} na ${loc}. W pościgu: ${sc.policeCount} patroli.`;
+      const spoken = `${cs} do centrali, namierzono podejrzanego ${modeDesc}, kierunek ${dirPl} na ulicy ${sc.streetName}. ${sc.policeCount} jednostki zamykają pierścień.`;
       this.enqueue('10-20', cs, sc.wantedLevel >= 3 ? 'priority' : 'pursuit', loc, text, spoken, sc.wantedLevel >= 4);
     } else {
       const loc = `${sc.streetName} (${sc.districtName})`;
       const cs = this.pickCallsign(PATROL_CALLSIGNS);
-      const text = `Position check: ${loc}. Sector clear, CODE-4.`;
-      const spoken = `${cs} checking in near ${sc.streetName}, ${sc.districtName}. No active pursuits, Code 4.`;
+      const text = `Meldunek pozycji: ${loc}. Sektor czysty, KOD-4.`;
+      const spoken = `${cs} melduje się w rejonie ${sc.streetName}, ${sc.districtName}. Brak aktywnych pościgów, Kod 4.`;
       this.enqueue('10-20', cs, 'routine', loc, text, spoken, false);
     }
   }
@@ -431,8 +431,8 @@ export class PoliceScanner {
         this.pickCallsign(PATROL_CALLSIGNS),
         'alert',
         loc,
-        `Active gang firefight in ${sc.districtName}. Exercise caution and secure the perimeter.`,
-        `10-16, active gang firefight in ${sc.districtName}. All units use caution.`,
+        `Aktywna strzelanina gangów w dzielnicy ${sc.districtName}. Zachować ostrożność i zabezpieczyć teren.`,
+        `10-16, aktywna strzelanina gangów w dzielnicy ${sc.districtName}. Wszystkie patrole zachować ostrożność.`,
         false,
       );
     }
@@ -466,13 +466,13 @@ export class PoliceScanner {
         this.updateCooldown = 10.5 + Math.random() * 4.0;
         const loc = `${sc.streetName} / ${sc.crossStreet}`;
         const cs = sc.heliSpotted ? 'AIR-1' : sc.heliCount > 0 ? this.pickCallsign(AIR_CALLSIGNS) : this.pickCallsign(PATROL_CALLSIGNS);
-        const dirEn = formatHeadingEN(sc.heading);
-        const speedStr = sc.inAircraft ? 'airborne' : sc.inVehicle ? `${Math.round(sc.speedKmh)} km/h` : 'on foot';
-        const spotNote = sc.heliSpotted ? ' Spotlight locked on suspect!' : '';
-        const text = `Suspect ${speedStr}, ${dirEn} on ${sc.streetName}.${spotNote} ${sc.policeCount} cruisers, ${sc.heliCount} choppers.`;
+        const dirPl = formatHeadingPL(sc.heading);
+        const speedStr = sc.inAircraft ? 'w powietrzu' : sc.inVehicle ? `${Math.round(sc.speedKmh)} km/h` : 'pieszo';
+        const spotNote = sc.heliSpotted ? ' Reflektor na celu!' : '';
+        const text = `Podejrzany ${speedStr}, ${dirPl} na ${sc.streetName}.${spotNote} ${sc.policeCount} radiowozy, ${sc.heliCount} śmigłowce.`;
         const spoken = sc.heliSpotted
-          ? `Air-1 has visual under spotlight on ${sc.streetName}. Suspect moving ${dirEn}, ${speedStr}. Guiding ground units.`
-          : `${cs}, pursuit update. Suspect heading ${dirEn} on ${sc.streetName}, ${speedStr}.`;
+          ? `Air-1 ma cel w reflektorze na ulicy ${sc.streetName}. Podejrzany porusza się ${dirPl}, ${speedStr}. Naprowadzam jednostki naziemne.`
+          : `${cs}, aktualizacja pościgu. Podejrzany kieruje się ${dirPl} na ulicy ${sc.streetName}, ${speedStr}.`;
         this.enqueue(sc.heliSpotted ? '10-80' : '10-20', cs, sc.wantedLevel >= 3 ? 'pursuit' : 'alert', loc, text, spoken, false);
       }
     } else {
@@ -525,12 +525,12 @@ export class PoliceScanner {
         const synth = window.speechSynthesis;
         if (synth.speaking || synth.pending) synth.cancel();
         const utter = new SpeechSynthesisUtterance(spoken);
-        utter.lang = 'en-US';
-        utter.rate = priority ? 1.12 : 1.04;
+        utter.lang = 'pl-PL';
+        utter.rate = priority ? 1.1 : 1.03;
         utter.pitch = entry.callsign.startsWith('AIR') ? 0.9 : entry.callsign.startsWith('SWAT') ? 0.84 : 0.98;
         utter.volume = 0.78;
-        const enVoice = this.getEnVoice();
-        if (enVoice) utter.voice = enVoice;
+        const plVoice = this.getPlVoice();
+        if (plVoice) utter.voice = plVoice;
 
         utter.onend = () => {
           if (gen === this.speakGen && this.transmitting) {

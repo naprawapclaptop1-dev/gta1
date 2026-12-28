@@ -238,10 +238,10 @@ const KEYFRAMES: SkyKeyframe[] = [
 
 const WEATHER_ORDER: WeatherKind[] = ['clear', 'fog', 'rain', 'storm'];
 const WEATHER_LABELS: Record<WeatherKind, string> = {
-  clear: 'CLEAR',
-  fog: 'FOG',
-  rain: 'RAIN',
-  storm: 'TROPICAL STORM',
+  clear: 'POGODNIE',
+  fog: 'MGŁA',
+  rain: 'DESZCZ',
+  storm: 'BURZA TROPIKALNA',
 };
 
 const STORM_FOG_COLOR = new THREE.Color(0x283649);
@@ -1056,11 +1056,11 @@ export class EnvironmentController {
   public getState(): EnvironmentState {
     const h = Math.floor(this.timeOfDay) % 24;
     const m = Math.floor((this.timeOfDay - Math.floor(this.timeOfDay)) * 60);
-    let phase = 'NIGHT';
-    if (this.timeOfDay >= 5.0 && this.timeOfDay < 7.5) phase = 'DAWN';
-    else if (this.timeOfDay >= 7.5 && this.timeOfDay < 16.5) phase = 'DAY';
-    else if (this.timeOfDay >= 16.5 && this.timeOfDay < 18.6) phase = 'SUNSET';
-    else if (this.timeOfDay >= 18.6 && this.timeOfDay < 20.6) phase = 'DUSK';
+    let phase = 'NOC';
+    if (this.timeOfDay >= 5.0 && this.timeOfDay < 7.5) phase = 'ŚWIT';
+    else if (this.timeOfDay >= 7.5 && this.timeOfDay < 16.5) phase = 'DZIEŃ';
+    else if (this.timeOfDay >= 16.5 && this.timeOfDay < 18.6) phase = 'ZACHÓD';
+    else if (this.timeOfDay >= 18.6 && this.timeOfDay < 20.6) phase = 'ZMIERZCH';
     return {
       timeOfDay: this.timeOfDay,
       timeLabel: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${phase}`,

@@ -91,7 +91,7 @@ export interface HeistCallbacks {
 }
 
 export const HEIST_BANK_POS = { x: 156, z: -52 };
-export const HEIST_ESCAPE_POS = { x: 260, z: 0 };
+export const HEIST_ESCAPE_POS = { x: 269.8, z: 9.8 };
 
 function createCasinoSignTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -511,8 +511,8 @@ export class BankCasinoHeistManager {
 
     this.spawnCrew();
     this.spawnSwatWave(4);
-    cb.onRaiseWanted(4, 'BANK ALARM! SWAT TEAM DISPATCHED!');
-    cb.onBanner('HEIST STARTED: COVER THE THERMAL DRILL WITH VEX & KAI!', '#ffcf48', 3.8);
+    cb.onRaiseWanted(4, 'ALARM W BANKU! ODDZIAŁ SWAT W DRODZE!');
+    cb.onBanner('NAPAD ROZPOCZĘTY: OSŁANIAJ WIERTŁO TERMICZNE Z VEX I KAI!', '#ffcf48', 3.8);
   }
 
   public coolOrUnjamDrill(cb: HeistCallbacks): boolean {
@@ -521,7 +521,7 @@ export class BankCasinoHeistManager {
       this.drillJammed = false;
       this.drillHeat = Math.max(0.2, this.drillHeat - 0.55);
       cb.onPickupSound();
-      cb.onBanner('DRILL CLEARED! RESUMING BREACH', '#5ee68a', 1.8);
+      cb.onBanner('WIERTŁO ODBLOKOWANE! KONTYNUUJEMY WIERCENIE', '#5ee68a', 1.8);
       return true;
     }
     if (this.drillHeat > 0.25) {
@@ -545,16 +545,16 @@ export class BankCasinoHeistManager {
         this.phase = 'loot';
         this.drillRig.visible = false;
         this.lasersGroup.visible = false;
-        cb.onBanner('VAULT OPEN! GRAB ALL 4 GOLD PALLETS!', '#3dff9e', 3.4);
+        cb.onBanner('SKARBIEC OTWARTY! ZBIERZ WSZYSTKIE 4 PALETY ZŁOTA!', '#3dff9e', 3.4);
       } else {
         this.targetStart = 0.14 + Math.random() * 0.64;
         this.targetWidth = Math.max(0.11, 0.16 - this.pinsCracked * 0.02);
         this.dialSpeed = 0.72 + this.pinsCracked * 0.24;
-        cb.onBanner(`TUMBLER ${this.pinsCracked}/${this.totalPins} CRACKED!`, '#5ee68a', 1.5);
+        cb.onBanner(`ZAPADKA ${this.pinsCracked}/${this.totalPins} ZŁAMANA!`, '#5ee68a', 1.5);
       }
       return true;
     } else {
-      cb.onBanner('MISS! TRY AGAIN [SPACE]', '#ff5f6d', 1.2);
+      cb.onBanner('PUDŁO! SPRÓBUJ PONOWNIE [SPACJA]', '#ff5f6d', 1.2);
       this.spawnSwatWave(1);
       return false;
     }
@@ -646,7 +646,7 @@ export class BankCasinoHeistManager {
         if (this.drillHeat >= 0.98) {
           this.drillJammed = true;
           this.drillLedMat.color.setHex(0xff2233);
-          cb.onBanner('DRILL OVERHEATED! PRESS [R] OR [E] TO COOL!', '#ff5a5a', 2.8);
+          cb.onBanner('WIERTŁO PRZEGRZANE! NACIŚNIJ [R] LUB [E], ABY SCHŁODZIĆ!', '#ff5a5a', 2.8);
         }
       } else {
         this.drillLedMat.color.setHex(Math.floor(this.elapsed * 8) % 2 === 0 ? 0xff2233 : 0x440000);
@@ -655,7 +655,7 @@ export class BankCasinoHeistManager {
       if (this.drillProgress >= 1) {
         this.phase = 'crack';
         this.dialAngle = 0;
-        cb.onBanner('DRILLING COMPLETE! CRACK LOCK [SPACE] IN GREEN ZONE!', '#5ee68a', 3.4);
+        cb.onBanner('WIERCENIE UKOŃCZONE! ZŁAM ZAMEK [SPACJA] W ZIELONEJ STREFIE!', '#5ee68a', 3.4);
       }
     } else if (this.phase === 'crack' && isPlaying) {
       this.dialAngle = (this.dialAngle + dt * this.dialSpeed) % 1;
@@ -670,14 +670,14 @@ export class BankCasinoHeistManager {
           this.lootTaken += 1;
           this.lootValueSum += p.value;
           cb.onPickupSound();
-          cb.onBanner(`LOOT GRABBED: +$${p.value} (${this.lootTaken}/${this.goldPallets.length})`, '#ffdf5a', 2.0);
+          cb.onBanner(`ZEBRANO ŁUP: +$${p.value} (${this.lootTaken}/${this.goldPallets.length})`, '#ffdf5a', 2.0);
         }
       }
       if (this.lootTaken >= this.goldPallets.length) {
         this.phase = 'escape';
         this.escapeRing.visible = true;
         this.escapeBeacon.visible = true;
-        cb.onBanner('ALL GOLD SECURED! ESCAPE TO THE GREEN PIER MARKER!', '#3dff9e', 4.0);
+        cb.onBanner('CAŁE ZŁOTO ZABEZPIECZONE! UCIEKAJ DO ZIELONEGO ZNACZNIKA NA MOLO!', '#3dff9e', 4.0);
       }
     } else if (this.phase === 'escape' && isPlaying) {
       const p = 1 + 0.1 * Math.sin(this.elapsed * 4.5);
@@ -689,7 +689,7 @@ export class BankCasinoHeistManager {
         cb.onScore(2000);
         cb.onHeistCompleted(totalPayout);
         cb.onPickupSound();
-        cb.onBanner(`HEIST COMPLETE! PAYOUT: +$${totalPayout.toLocaleString('en-US')}`, '#3dff9e', 4.8);
+        cb.onBanner(`NAPAD ZAKOŃCZONY! WYPŁATA: +$${totalPayout.toLocaleString('pl-PL')}`, '#3dff9e', 4.8);
         this.reset();
         return;
       }
@@ -703,7 +703,7 @@ export class BankCasinoHeistManager {
         this.swatSpawnTimer = 11.5;
         this.swatWaveCount += 1;
         this.spawnSwatWave(3);
-        cb.onBanner(`SWAT WAVE INCOMING (${this.swatWaveCount}/6)!`, '#ff5a5a', 2.0);
+        cb.onBanner(`NADCHODZI FALA SWAT (${this.swatWaveCount}/6)!`, '#ff5a5a', 2.0);
       }
     }
 
@@ -829,16 +829,16 @@ export class BankCasinoHeistManager {
 
   public getHudState(): HeistHudState {
     const objMap: Record<HeistPhase, string> = {
-      idle: 'Press [E] at the entrance',
-      drill: this.drillJammed ? 'DRILL OVERHEATED! Press [R] / [E]' : 'Cover the drill with VEX & KAI',
-      crack: 'Press [SPACE] inside the green zone',
-      loot: `Grab vault gold (${this.lootTaken}/${this.goldPallets.length})`,
-      escape: 'Escape to the green marker on the pier!',
+      idle: 'Naciśnij [E] przy wejściu',
+      drill: this.drillJammed ? 'WIERTŁO PRZEGRZANE! Naciśnij [R] / [E]' : 'Osłaniaj wiertło razem z VEX i KAI',
+      crack: 'Naciśnij [SPACJĘ] w zielonej strefie',
+      loot: `Zbierz złoto ze skarbca (${this.lootTaken}/${this.goldPallets.length})`,
+      escape: 'Uciekaj do zielonego znacznika na molo!',
     };
     return {
       active: this.phase !== 'idle',
       phase: this.phase,
-      title: 'HEIST: DIAMOND BANK & CASINO',
+      title: 'NAPAD: DIAMOND BANK & CASINO',
       objective: objMap[this.phase],
       drillProgress: this.drillProgress,
       drillHeat: this.drillHeat,

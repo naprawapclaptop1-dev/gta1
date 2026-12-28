@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { snapOffRoadToSidewalk } from './city';
 
 export type PropertyCategory = 'safehouse' | 'garage' | 'business';
 
@@ -66,166 +67,166 @@ export const DAILY_CYCLE_SEC = 28;
 export const MAX_PROPERTY_LEVEL = 3;
 
 export const PROPERTIES_CATALOG: PropertyDef[] = [
-  // SAFEHOUSES
+  // KRYJÓWKI
   {
     id: 'prop_downtown',
-    name: 'Downtown Penthouse Suite',
+    name: 'Apartament Centrum',
     category: 'safehouse',
-    district: 'Financial District',
+    district: 'Dzielnica Finansowa',
     price: 4500,
     incomePerCycle: 450,
     carSlots: 2,
-    perkLabel: 'Save game, 100% heal & clear wanted ★',
+    perkLabel: 'Zapis gry, 100% zdrowia i zerowanie pościgu ★',
     upgradeBaseCost: 2200,
-    x: 52,
-    z: -52,
+    x: 61.8,
+    z: -42.2,
   },
   {
     id: 'prop_suburbs',
-    name: 'Rancho Suburban Villa',
+    name: 'Willa Przedmieścia Rancho',
     category: 'safehouse',
-    district: 'Rancho Suburbs',
+    district: 'Przedmieścia Rancho',
     price: 7500,
     incomePerCycle: 720,
     carSlots: 4,
-    perkLabel: 'Save game, armor refill & 4 car slots',
+    perkLabel: 'Zapis gry, pełny pancerz i 4 miejsca na auta',
     upgradeBaseCost: 3400,
-    x: -208,
-    z: -104,
+    x: -198.2,
+    z: -94.2,
   },
   {
     id: 'prop_beach',
-    name: 'Ocean Drive Penthouse',
+    name: 'Penthouse Ocean Drive',
     category: 'safehouse',
-    district: 'Ocean Drive / Beach',
+    district: 'Ocean Drive / Plaża',
     price: 11200,
     incomePerCycle: 1050,
     carSlots: 4,
-    perkLabel: 'Luxury save, full armor & VIP bonus',
+    perkLabel: 'Luksusowy zapis, pełny pancerz i bonus VIP',
     upgradeBaseCost: 4800,
-    x: 260,
-    z: 104,
+    x: 269.8,
+    z: 113.8,
   },
   {
     id: 'prop_bunker',
-    name: 'Southern Tactical Bunker',
+    name: 'Południowy Bunkier Taktyczny',
     category: 'safehouse',
-    district: 'Palm Bay',
+    district: 'Zatoka Palmowa',
     price: 9000,
     incomePerCycle: 860,
     carSlots: 3,
-    perkLabel: 'Tactical hideout, regen & instant ★ clear',
+    perkLabel: 'Kryjówka taktyczna, regeneracja i kasowanie ★',
     upgradeBaseCost: 3900,
-    x: -52,
-    z: 208,
+    x: -42.2,
+    z: 217.8,
   },
 
-  // GARAGES
+  // GARAŻE
   {
     id: 'gar_midtown',
-    name: 'Midtown Tuning Garage',
+    name: 'Garaż Tuningowy Midtown',
     category: 'garage',
-    district: 'Midtown Lofts',
+    district: 'Lofty Midtown',
     price: 5200,
     incomePerCycle: 500,
     carSlots: 6,
-    perkLabel: '+6 garage slots, auto-repair & -6% tuning',
+    perkLabel: '+6 miejsc w garażu, auto-naprawa i -6% tuning',
     upgradeBaseCost: 2600,
-    x: -104,
-    z: 104,
+    x: -94.2,
+    z: 113.8,
   },
   {
     id: 'gar_port',
-    name: 'Portside Custom Hangar',
+    name: 'Hangar Custom Portowy',
     category: 'garage',
-    district: 'Industrial Port',
+    district: 'Port Przemysłowy',
     price: 6600,
     incomePerCycle: 620,
     carSlots: 6,
-    perkLabel: '+6 garage slots, auto-repair & -7% tuning',
+    perkLabel: '+6 miejsc w garażu, auto-naprawa i -7% tuning',
     upgradeBaseCost: 3100,
-    x: 312,
-    z: -260,
+    x: 321.8,
+    z: -250.2,
   },
   {
     id: 'gar_vinewood',
-    name: 'Vinewood Collector Vault',
+    name: 'Skarbiec Kolekcjonera Vinewood',
     category: 'garage',
-    district: 'Vinewood Hills',
+    district: 'Wzgórza Vinewood',
     price: 8400,
     incomePerCycle: 780,
     carSlots: 8,
-    perkLabel: '+8 garage slots, auto-repair & -8% tuning',
+    perkLabel: '+8 miejsc w garażu, auto-naprawa i -8% tuning',
     upgradeBaseCost: 3800,
-    x: -572,
-    z: -312,
+    x: -562.2,
+    z: -302.2,
   },
   {
     id: 'gar_skyport',
-    name: 'Skyport Aviation Hangar',
+    name: 'Hangar Lotniczy Skyport',
     category: 'garage',
-    district: 'Skyport Logistics',
+    district: 'Logistyka Skyport',
     price: 10400,
     incomePerCycle: 940,
     carSlots: 10,
-    perkLabel: '+10 garage slots, auto-repair & -10% tuning',
+    perkLabel: '+10 miejsc w garażu, auto-naprawa i -10% tuning',
     upgradeBaseCost: 4600,
-    x: 676,
-    z: -624,
+    x: 685.8,
+    z: -614.2,
   },
 
-  // BUSINESSES
+  // BIZNESY
   {
     id: 'prop_docks',
-    name: 'Docks Contraband Warehouse',
+    name: 'Magazyn Kontrabandy Port',
     category: 'business',
-    district: 'Industrial Port',
+    district: 'Port Przemysłowy',
     price: 6200,
     incomePerCycle: 920,
     carSlots: 3,
-    perkLabel: '+12% cash payout on heists & deliveries',
+    perkLabel: '+12% gotówki z napadów i dostaw',
     upgradeBaseCost: 3200,
-    x: 156,
-    z: -208,
+    x: 165.8,
+    z: -198.2,
   },
   {
     id: 'biz_arcade',
-    name: 'Cyber-Arcade & Crypto Hub',
+    name: 'Cyber-Arcade i Krypto Hub',
     category: 'business',
-    district: 'Chinatown / Little Tokyo',
+    district: 'Chinatown / Małe Tokio',
     price: 8800,
     incomePerCycle: 1140,
     carSlots: 2,
-    perkLabel: '+50% safe capacity (up to 9 days banked)',
+    perkLabel: '+50% pojemności sejfu (do 9 dni dochodu)',
     upgradeBaseCost: 4200,
-    x: 156,
-    z: 0,
+    x: 165.8,
+    z: 9.8,
   },
   {
     id: 'biz_showroom',
-    name: 'LS Luxury Auto Showroom',
+    name: 'Salon Luksusowych Aut LS',
     category: 'business',
-    district: 'Cyber Strip / Downtown',
+    district: 'Aleja Cyber / Centrum',
     price: 10500,
     incomePerCycle: 1320,
     carSlots: 5,
-    perkLabel: '-15% paint & performance parts at LS Customs',
+    perkLabel: '-15% na lakier i tuning w LS Customs',
     upgradeBaseCost: 4900,
-    x: -52,
-    z: -104,
+    x: -42.2,
+    z: -94.2,
   },
   {
     id: 'biz_club',
-    name: 'Malibu XR Nightclub',
+    name: 'Klub Nocny Malibu XR',
     category: 'business',
-    district: 'Ocean Drive / Coast',
+    district: 'Ocean Drive / Wybrzeże',
     price: 12800,
     incomePerCycle: 1650,
     carSlots: 2,
-    perkLabel: '+15% daily empire income across all assets',
+    perkLabel: '+15% dziennego dochodu ze wszystkich biznesów',
     upgradeBaseCost: 5800,
-    x: 780,
-    z: 52,
+    x: 789.8,
+    z: 61.8,
   },
 ];
 
@@ -246,23 +247,23 @@ function getCategoryColors(category: PropertyCategory, owned: boolean): { primar
     return {
       primary: owned ? 0xffca3a : 0xff9f1c,
       badge: owned ? '#ffca3a' : '#ff9f1c',
-      unownedTag: 'GARAGE • FOR SALE',
-      ownedTag: 'GARAGE • OWNED',
+      unownedTag: 'GARAŻ • NA SPRZEDAŻ',
+      ownedTag: 'GARAŻ • TWÓJ',
     };
   }
   if (category === 'business') {
     return {
       primary: owned ? 0xff42cb : 0x26e6ff,
       badge: owned ? '#ff42cb' : '#26e6ff',
-      unownedTag: 'BUSINESS • FOR SALE',
-      ownedTag: 'BUSINESS • ACTIVE',
+      unownedTag: 'BIZNES • NA SPRZEDAŻ',
+      ownedTag: 'BIZNES • AKTYWNY',
     };
   }
   return {
     primary: owned ? 0xffca3a : 0x38e36f,
     badge: owned ? '#ffca3a' : '#5ee68a',
-    unownedTag: 'SAFEHOUSE • FOR SALE',
-    ownedTag: 'SAFEHOUSE • OWNED',
+    unownedTag: 'KRYJÓWKA • NA SPRZEDAŻ',
+    ownedTag: 'KRYJÓWKA • TWOJA',
   };
 }
 
@@ -280,7 +281,7 @@ function createPropertySign(def: PropertyDef, owned: boolean, level: number): TH
   ctx.fillStyle = meta.badge;
   ctx.font = 'bold 31px "Segoe UI", Arial, sans-serif';
   ctx.textAlign = 'center';
-  const tierTxt = owned && level > 1 ? ` (TIER ${level})` : '';
+  const tierTxt = owned && level > 1 ? ` (POZIOM ${level})` : '';
   ctx.fillText((owned ? meta.ownedTag : meta.unownedTag) + tierTxt, 256, 46);
   ctx.fillStyle = '#eef3fa';
   ctx.font = 'bold 25px "Segoe UI", Arial, sans-serif';
@@ -305,19 +306,22 @@ export class PropertyManager {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x202733, roughness: 0.42, metalness: 0.85 });
 
     for (const def of PROPERTIES_CATALOG) {
+      const snapped = snapOffRoadToSidewalk(def.x, def.z);
+      def.x = snapped.x;
+      def.z = snapped.z;
       const g = new THREE.Group();
       const meta = getCategoryColors(def.category, this.ownedIds.has(def.id));
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(2.4, 3.25, 32).rotateX(-Math.PI / 2),
+        new THREE.RingGeometry(1.15, 1.5, 28).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: meta.primary, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
       );
-      ring.position.y = 0.09;
+      ring.position.y = 0.06;
 
       const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.65, 0.92, 18, 14, 1, true),
+        new THREE.CylinderGeometry(0.32, 0.56, 12, 14, 1, true),
         new THREE.MeshBasicMaterial({ color: meta.primary, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
       );
-      beam.position.y = 9;
+      beam.position.y = 6;
 
       const trimMat = new THREE.MeshStandardMaterial({
         color: meta.primary,
@@ -326,16 +330,16 @@ export class PropertyManager {
         roughness: 0.25,
       });
 
-      // Composite drive-in arch canopy customized by category
-      for (const sx of [-4.9, 4.9]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.6, 0.38), steelMat);
-        post.position.set(sx, 2.3, 0);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.8, 0.42), trimMat);
-        strip.position.set(sx > 0 ? sx - 0.19 : sx + 0.19, 2.3, 0);
+      // Sleek sidewalk storefront portal arch (never blocks streets!)
+      for (const sx of [-1.7, 1.7]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.6, 0.24), steelMat);
+        post.position.set(sx, 1.8, 0);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.1, 0.28), trimMat);
+        strip.position.set(sx > 0 ? sx - 0.12 : sx + 0.12, 1.8, 0);
         g.add(post, strip);
       }
-      const header = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.34, 0.46), steelMat);
-      header.position.set(0, 4.6, 0);
+      const header = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.26, 0.34), steelMat);
+      header.position.set(0, 3.6, 0);
       g.add(header);
 
       const signTex = createPropertySign(def, this.ownedIds.has(def.id), this.getLevel(def.id));
@@ -347,20 +351,20 @@ export class PropertyManager {
         roughness: 0.35,
       });
       const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(5.8, 1.28, 0.22),
+        new THREE.BoxGeometry(3.35, 0.78, 0.18),
         [steelMat, steelMat, steelMat, steelMat, signMat, signMat],
       );
       sign.name = 'safehouseSign';
-      sign.position.set(0, 4.82, 0);
+      sign.position.set(0, 3.85, 0);
       g.add(sign);
 
       // Distinct floating 3D emblem per real estate category
       const iconGeo: THREE.BufferGeometry =
         def.category === 'business'
-          ? new THREE.OctahedronGeometry(0.86, 0)
+          ? new THREE.OctahedronGeometry(0.54, 0)
           : def.category === 'garage'
-            ? new THREE.BoxGeometry(1.1, 0.85, 1.1)
-            : new THREE.ConeGeometry(0.9, 1.1, 4);
+            ? new THREE.BoxGeometry(0.72, 0.56, 0.72)
+            : new THREE.ConeGeometry(0.58, 0.74, 4);
       const icon = new THREE.Mesh(
         iconGeo,
         new THREE.MeshStandardMaterial({
@@ -371,10 +375,10 @@ export class PropertyManager {
           metalness: def.category === 'business' ? 0.45 : 0.2,
         }),
       );
-      icon.position.y = 3.1;
+      icon.position.y = 2.35;
 
       g.add(ring, beam, icon);
-      g.position.set(def.x, 0, def.z);
+      g.position.set(def.x, 0.24, def.z);
       this.group.add(g);
       this.nodes.push({ def, group: g, ring, beam, icon, trimMat });
     }

@@ -58,7 +58,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'vice',
     name: 'VICE',
-    tagline: 'Coastline, neon lights, and fast rides',
+    tagline: 'Wybrzeże, neony i szybkie auta',
     skinColor: 0xd8a882,
     outfitStyle: 'jacket',
     shirtColor: 0x28b8c9,
@@ -78,7 +78,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'street',
     name: 'GROVE',
-    tagline: 'Neighborhood classic with pure street style',
+    tagline: 'Klasyk dzielnicy w czystym stylu ulicy',
     skinColor: 0x8f5b3a,
     outfitStyle: 'street',
     shirtColor: 0x2c6e49,
@@ -98,7 +98,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'outlaw',
     name: 'OUTLAW',
-    tagline: 'Heavy temper and zero rules',
+    tagline: 'Ciężki charakter i zero zasad',
     skinColor: 0xf0cbb0,
     outfitStyle: 'jacket',
     shirtColor: 0xb8292f,
@@ -118,7 +118,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'don',
     name: 'EL DON',
-    tagline: 'Tailored suit, ice cold, big heists',
+    tagline: 'Garnitur na miarę, zimna krew, wielkie napady',
     skinColor: 0xc08860,
     outfitStyle: 'suit',
     shirtColor: 0x1d232f,
@@ -138,7 +138,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'tactical',
     name: 'NOOSE',
-    tagline: 'Tactical vest and full combat readiness',
+    tagline: 'Kamizelka taktyczna i pełna gotowość bojowa',
     skinColor: 0xd8a882,
     outfitStyle: 'vest',
     shirtColor: 0x2c3440,
@@ -158,7 +158,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'racer',
     name: 'DRIFT',
-    tagline: 'Midnight racing and neon drift style',
+    tagline: 'Nocne wyścigi i neonowy drift',
     skinColor: 0xf0cbb0,
     outfitStyle: 'jacket',
     shirtColor: 0xff477e,
@@ -197,7 +197,7 @@ export function randomizeCharacter(): CharacterCustomization {
   return {
     skinId: 'custom',
     name: base.name,
-    tagline: 'Custom Los Santos street style',
+    tagline: 'Własny styl ulic Los Santos',
     skinColor: pick(SKIN_TONES),
     outfitStyle: pick(outfits),
     shirtColor: shirt,

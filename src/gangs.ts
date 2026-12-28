@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { snapOffRoadToSidewalk } from './city';
 import type { WeaponId } from './types';
 
 export type GangFaction =
@@ -185,7 +186,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1200,
     initialDefenders: 4,
     perkId: 'cash_boost',
-    perkLabel: '+25% TURF CUT',
+    perkLabel: '+25% HARACZU',
     perkIcon: '$',
     weaponDrop: 'smg',
   },
@@ -202,13 +203,13 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1500,
     initialDefenders: 3,
     perkId: 'hp_regen',
-    perkLabel: 'HP REGEN',
+    perkLabel: 'REGEN. HP',
     perkIcon: '+',
     weaponDrop: 'shotgun',
   },
   {
     id: 'east_ls',
-    name: 'EAST LOS SANTOS',
+    name: 'WSCHODNIE LOS SANTOS',
     faction: 'vagos',
     factionLabel: 'VAGOS',
     colorHex: 0xffbe24,
@@ -219,13 +220,13 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1800,
     initialDefenders: 4,
     perkId: 'fast_reload',
-    perkLabel: 'FAST RELOAD',
+    perkLabel: 'SZYBKIE PRZEŁAD.',
     perkIcon: 'R',
     weaponDrop: 'smg',
   },
   {
     id: 'vinewood',
-    name: 'SOUTH VINEWOOD',
+    name: 'POŁUDNIOWE VINEWOOD',
     faction: 'families',
     factionLabel: 'FAMILIES',
     colorHex: 0x3ee07a,
@@ -236,15 +237,15 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2000,
     initialDefenders: 4,
     perkId: 'armor_regen',
-    perkLabel: 'ARMOR +25%/35s',
+    perkLabel: 'PANCERZ +25%/35s',
     perkIcon: 'A',
     weaponDrop: 'rifle',
   },
   {
     id: 'downtown_cartel',
-    name: 'DOWNTOWN CORE',
+    name: 'SERCE CENTRUM',
     faction: 'cartel',
-    factionLabel: 'CARTEL',
+    factionLabel: 'KARTEL',
     colorHex: 0xff3f4a,
     colorCss: '#ff3f4a',
     x: 0,
@@ -253,15 +254,15 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2500,
     initialDefenders: 4,
     perkId: 'wanted_decay',
-    perkLabel: 'FASTER EVASION ★',
+    perkLabel: 'SZYBSZA UCIECZKA ★',
     perkIcon: '★',
     weaponDrop: 'rifle',
   },
   {
     id: 'chinatown',
-    name: 'CHINATOWN BAY',
+    name: 'ZATOKA CHINATOWN',
     faction: 'triad',
-    factionLabel: 'TRIAD',
+    factionLabel: 'TRIADA',
     colorHex: 0x2ee4ff,
     colorCss: '#2ee4ff',
     x: 208,
@@ -287,13 +288,13 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2800,
     initialDefenders: 4,
     perkId: 'damage_boost',
-    perkLabel: 'DAMAGE +20%',
+    perkLabel: 'OBRAŻENIA +20%',
     perkIcon: '⚔',
     weaponDrop: 'katana',
   },
   {
     id: 'industrial_docks',
-    name: 'INDUSTRIAL DOCKS',
+    name: 'DOKI PRZEMYSŁOWE',
     faction: 'lost',
     factionLabel: 'LOST MC',
     colorHex: 0xff7b29,
@@ -304,13 +305,13 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3200,
     initialDefenders: 5,
     perkId: 'vehicle_armor',
-    perkLabel: 'CAR ARMOR +30%',
+    perkLabel: 'PANCERZ AUTA +30%',
     perkIcon: 'V',
     weaponDrop: 'shotgun',
   },
   {
     id: 'westside_canyon',
-    name: 'WESTSIDE CANYON',
+    name: 'ZACHODNI KANION',
     faction: 'marabunta',
     factionLabel: 'MARABUNTA',
     colorHex: 0x3b82f6,
@@ -321,15 +322,15 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2700,
     initialDefenders: 4,
     perkId: 'mag_boost',
-    perkLabel: 'MAG SIZE +30%',
+    perkLabel: 'MAGAZYNEK +30%',
     perkIcon: 'M',
     weaponDrop: 'rifle',
   },
   {
     id: 'vinewood_hills',
-    name: 'VINEWOOD HILLS',
+    name: 'WZGÓRZA VINEWOOD',
     faction: 'syndicate',
-    factionLabel: 'SYNDICATE',
+    factionLabel: 'SYNDYKAT',
     colorHex: 0xe2e8f0,
     colorCss: '#e2e8f0',
     x: -676,
@@ -338,13 +339,13 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3600,
     initialDefenders: 5,
     perkId: 'garage_discount',
-    perkLabel: 'GARAGE -30%',
+    perkLabel: 'GARAŻ -30%',
     perkIcon: 'G',
     weaponDrop: 'rpg',
   },
   {
     id: 'rancho_south',
-    name: 'RANCHO SOUTH',
+    name: 'POŁUDNIOWE RANCHO',
     faction: 'aztecas',
     factionLabel: 'AZTECAS',
     colorHex: 0x14b8a6,
@@ -355,7 +356,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2900,
     initialDefenders: 4,
     perkId: 'ammo_drop',
-    perkLabel: 'FASTER DROPS',
+    perkLabel: 'SZYBSZE ZRZUTY',
     perkIcon: '📦',
     weaponDrop: 'shotgun',
   },
@@ -372,15 +373,15 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3100,
     initialDefenders: 5,
     perkId: 'damage_boost',
-    perkLabel: 'DAMAGE +15%',
+    perkLabel: 'OBRAŻENIA +15%',
     perkIcon: '⚔',
     weaponDrop: 'rpg',
   },
   {
     id: 'ocean_drive_strip',
-    name: 'OCEAN DRIVE STRIP',
+    name: 'PAS OCEAN DRIVE',
     faction: 'coast',
-    factionLabel: 'COAST KINGS',
+    factionLabel: 'KRÓLOWIE WYBRZEŻA',
     colorHex: 0xf472b6,
     colorCss: '#f472b6',
     x: 780,
@@ -389,7 +390,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3800,
     initialDefenders: 5,
     perkId: 'cash_boost',
-    perkLabel: 'PROTECTION +$500',
+    perkLabel: 'HARACZ +$500',
     perkIcon: '$',
     weaponDrop: 'rifle',
   },
@@ -445,6 +446,9 @@ export class GangTerritoryManager {
 
   private buildTerritories() {
     for (const def of TERRITORY_DEFS) {
+      const snapped = snapOffRoadToSidewalk(def.x, def.z);
+      def.x = snapped.x;
+      def.z = snapped.z;
       const ringGeo = new THREE.RingGeometry(def.radius - 0.9, def.radius, 48);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
@@ -491,8 +495,8 @@ export class GangTerritoryManager {
       pulseRingMesh.position.set(def.x, 1.5, def.z);
       this.group.add(pulseRingMesh);
 
-      // Vertical translucent beacon column signaling territory center from afar
-      const beaconGeo = new THREE.CylinderGeometry(1.05, 1.35, 38, 16, 1, true);
+      // Vertical translucent beacon column signaling territory center from afar (always off streets!)
+      const beaconGeo = new THREE.CylinderGeometry(0.65, 0.92, 30, 16, 1, true);
       const beaconMat = new THREE.MeshBasicMaterial({
         color: def.colorHex,
         transparent: true,
@@ -502,12 +506,12 @@ export class GangTerritoryManager {
         side: THREE.DoubleSide,
       });
       const beaconMesh = new THREE.Mesh(beaconGeo, beaconMat);
-      beaconMesh.position.set(def.x, 19, def.z);
+      beaconMesh.position.set(def.x, 15.24, def.z);
       this.group.add(beaconMesh);
 
-      // Central faction flag totem on a small concrete plinth
+      // Central faction flag totem on a small concrete plinth (stands cleanly on the sidewalk/park)
       const poleGroup = new THREE.Group();
-      poleGroup.position.set(def.x + 8.5, 0, def.z - 8.5);
+      poleGroup.position.set(def.x, 0.24, def.z);
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.15, 0.35, 10), this.poleMat);
       plinth.position.y = 0.175;
       poleGroup.add(plinth);
@@ -1087,7 +1091,7 @@ export class GangTerritoryManager {
                 tr.def.weaponDrop,
                 tr.def.x + (Math.random() - 0.5) * 6,
                 tr.def.z + (Math.random() - 0.5) * 6,
-                `TURF SUPPLY (${tr.def.name})`,
+                `ZRZUT ZAOPATRZENIA (${tr.def.name})`,
               );
             }
           }

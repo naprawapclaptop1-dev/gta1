@@ -13,15 +13,15 @@ export interface WeaponWheelSlotSpec {
 }
 
 export const WEAPON_WHEEL_SLOTS: WeaponWheelSlotSpec[] = [
-  { id: 'pistol', label: '9MM PISTOL', key: '4', cat: 'PISTOL', accent: '#ffca3a', accentHex: 0xffca3a },
+  { id: 'pistol', label: 'PISTOLET 9MM', key: '4', cat: 'PISTOL', accent: '#ffca3a', accentHex: 0xffca3a },
   { id: 'smg', label: 'MAC-10 SMG', key: '5', cat: 'SMG', accent: '#ffca3a', accentHex: 0xffca3a },
-  { id: 'shotgun', label: 'SPAS-12', key: '6', cat: 'SHOTGUN', accent: '#ff9f43', accentHex: 0xff9f43 },
-  { id: 'rifle', label: 'M4 RIFLE', key: '7', cat: 'RIFLE', accent: '#ff9f43', accentHex: 0xff9f43 },
-  { id: 'grenade', label: 'M67 GRENADE', key: '9', cat: 'EXPLOSIVE', accent: '#ff6b35', accentHex: 0xff6b35 },
-  { id: 'rpg', label: 'RPG-7 LAUNCHER', key: '8', cat: 'ROCKET', accent: '#ff4d5a', accentHex: 0xff4d5a },
+  { id: 'shotgun', label: 'STRZELBA SPAS-12', key: '6', cat: 'SHOTGUN', accent: '#ff9f43', accentHex: 0xff9f43 },
+  { id: 'rifle', label: 'KARABIN M4', key: '7', cat: 'RIFLE', accent: '#ff9f43', accentHex: 0xff9f43 },
+  { id: 'grenade', label: 'GRANAT M67', key: '9', cat: 'EXPLOSIVE', accent: '#ff6b35', accentHex: 0xff6b35 },
+  { id: 'rpg', label: 'WYRZUTNIA RPG-7', key: '8', cat: 'ROCKET', accent: '#ff4d5a', accentHex: 0xff4d5a },
   { id: 'katana', label: 'KATANA', key: '3', cat: 'MELEE', accent: '#3ec6ff', accentHex: 0x3ec6ff },
-  { id: 'bat', label: 'BASEBALL BAT', key: '2', cat: 'MELEE', accent: '#3ec6ff', accentHex: 0x3ec6ff },
-  { id: 'unarmed', label: 'KNUCKLES', key: '1', cat: 'MELEE', accent: '#5ee68a', accentHex: 0x5ee68a },
+  { id: 'bat', label: 'KIJ BASEBALLOWY', key: '2', cat: 'MELEE', accent: '#3ec6ff', accentHex: 0x3ec6ff },
+  { id: 'unarmed', label: 'PIĘŚCI', key: '1', cat: 'MELEE', accent: '#5ee68a', accentHex: 0x5ee68a },
 ];
 
 function wrapWheelAngle(angle: number): number {

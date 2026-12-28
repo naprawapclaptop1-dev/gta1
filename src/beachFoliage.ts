@@ -5,6 +5,7 @@ import { attachInstancedFoliageWind, palmWindUniforms, vehicleEnvUniforms } from
 export interface BeachFoliageResult {
   group: THREE.Group;
   extraPalmPositions: Array<{ x: number; y: number; z: number; scale: number }>;
+  updateLod: (px: number, pz: number, highDist: number, farDist: number) => void;
 }
 
 interface DuneMound {
@@ -867,10 +868,14 @@ export function buildCoastalBeachFoliage(
     });
     duneInst.receiveShadow = true;
     duneInst.castShadow = false;
-    duneInst.frustumCulled = false;
     duneInst.computeBoundingSphere();
+    duneInst.frustumCulled = true;
+    duneInst.matrixAutoUpdate = false;
     group.add(duneInst);
   }
+  const detailGroup = new THREE.Group();
+  detailGroup.matrixAutoUpdate = false;
+  group.add(detailGroup);
 
   // 2) Dramatic wind-swept ocean-leaning beach coconut palms (3 custom silhouettes, 9 draw calls)
   const palmMats = createBeachPalmMaterials(textures);
@@ -942,15 +947,12 @@ export function buildCoastalBeachFoliage(
     const tInst = new THREE.InstancedMesh(geos.trunkGeo, palmMats.trunkMat, list.length);
     const nInst = new THREE.InstancedMesh(geos.nutGeo, palmMats.nutMat, list.length);
     const fInst = new THREE.InstancedMesh(geos.frondGeo, palmMats.leafMat, list.length);
-    tInst.castShadow = true;
+    tInst.castShadow = false;
     tInst.receiveShadow = true;
     nInst.castShadow = false;
-    nInst.receiveShadow = true;
+    nInst.receiveShadow = false;
     fInst.castShadow = false;
     fInst.receiveShadow = true;
-    tInst.frustumCulled = false;
-    nInst.frustumCulled = false;
-    fInst.frustumCulled = false;
 
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
@@ -973,6 +975,12 @@ export function buildCoastalBeachFoliage(
     tInst.computeBoundingSphere();
     nInst.computeBoundingSphere();
     fInst.computeBoundingSphere();
+    tInst.frustumCulled = true;
+    nInst.frustumCulled = true;
+    fInst.frustumCulled = true;
+    tInst.matrixAutoUpdate = false;
+    nInst.matrixAutoUpdate = false;
+    fInst.matrixAutoUpdate = false;
     group.add(tInst, nInst, fInst);
   }
 
@@ -1005,8 +1013,6 @@ export function buildCoastalBeachFoliage(
     ftInst.receiveShadow = true;
     ffInst.castShadow = false;
     ffInst.receiveShadow = true;
-    ftInst.frustumCulled = false;
-    ffInst.frustumCulled = false;
     fanSpots.forEach((sp, i) => {
       _p.set(sp.x, sp.y, sp.z);
       _q.setFromAxisAngle(_yAxis, sp.yaw);
@@ -1020,6 +1026,10 @@ export function buildCoastalBeachFoliage(
     if (ffInst.instanceColor) ffInst.instanceColor.needsUpdate = true;
     ftInst.computeBoundingSphere();
     ffInst.computeBoundingSphere();
+    ftInst.frustumCulled = true;
+    ffInst.frustumCulled = true;
+    ftInst.matrixAutoUpdate = false;
+    ffInst.matrixAutoUpdate = false;
     group.add(ftInst, ffInst);
   }
 
@@ -1078,10 +1088,11 @@ export function buildCoastalBeachFoliage(
     });
     sgInst.receiveShadow = true;
     sgInst.castShadow = false;
-    sgInst.frustumCulled = false;
     if (sgInst.instanceColor) sgInst.instanceColor.needsUpdate = true;
     sgInst.computeBoundingSphere();
-    group.add(sgInst);
+    sgInst.frustumCulled = true;
+    sgInst.matrixAutoUpdate = false;
+    detailGroup.add(sgInst);
   }
 
   // 5) Fiery Bird-of-Paradise / Heliconia tropical clumps tucked beneath palms & near cabanas
@@ -1121,12 +1132,14 @@ export function buildCoastalBeachFoliage(
       blInst.setMatrixAt(i, _m);
       bfInst.setMatrixAt(i, _m);
     });
-    blInst.frustumCulled = false;
-    bfInst.frustumCulled = false;
     blInst.receiveShadow = true;
     blInst.computeBoundingSphere();
     bfInst.computeBoundingSphere();
-    group.add(blInst, bfInst);
+    blInst.frustumCulled = true;
+    bfInst.frustumCulled = true;
+    blInst.matrixAutoUpdate = false;
+    bfInst.matrixAutoUpdate = false;
+    detailGroup.add(blInst, bfInst);
   }
 
   // 6) Weathered driftwood logs & porous coral limestone dune rocks (high-roughness contrast)
@@ -1155,9 +1168,10 @@ export function buildCoastalBeachFoliage(
     });
     driftInst.receiveShadow = true;
     driftInst.castShadow = false;
-    driftInst.frustumCulled = false;
     driftInst.computeBoundingSphere();
-    group.add(driftInst);
+    driftInst.frustumCulled = true;
+    driftInst.matrixAutoUpdate = false;
+    detailGroup.add(driftInst);
   }
 
   const rockGeo = buildCoastalRockGeo();
@@ -1195,10 +1209,11 @@ export function buildCoastalBeachFoliage(
     });
     rockInst.receiveShadow = true;
     rockInst.castShadow = false;
-    rockInst.frustumCulled = false;
     if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
     rockInst.computeBoundingSphere();
-    group.add(rockInst);
+    rockInst.frustumCulled = true;
+    rockInst.matrixAutoUpdate = false;
+    detailGroup.add(rockInst);
   }
 
   // 7) Fallen coconuts & sun-dried fronds grounding the bases of leaning beach palm groves
@@ -1220,10 +1235,19 @@ export function buildCoastalBeachFoliage(
       litInst.setMatrixAt(i, _m);
     });
     litInst.receiveShadow = true;
-    litInst.frustumCulled = false;
     litInst.computeBoundingSphere();
-    group.add(litInst);
+    litInst.frustumCulled = true;
+    litInst.matrixAutoUpdate = false;
+    detailGroup.add(litInst);
   }
 
-  return { group, extraPalmPositions };
+  const updateLod = (px: number, _pz: number, highDist: number, farDist: number) => {
+    const distFromCoast = Math.abs(px - beachStartX);
+    group.visible = distFromCoast <= farDist;
+    detailGroup.visible = distFromCoast <= highDist;
+  };
+  // Hidden by default while player is inland downtown
+  updateLod(0, 0, 220, 480);
+
+  return { group, extraPalmPositions, updateLod };
 }

@@ -318,8 +318,8 @@ export interface WeaponConfig {
 export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   unarmed: {
     id: 'unarmed',
-    name: 'FISTS',
-    shortName: 'FIST',
+    name: 'PIĘŚCI',
+    shortName: 'PIĘŚCI',
     key: '1',
     kind: 'melee',
     category: 'melee',
@@ -333,8 +333,8 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   bat: {
     id: 'bat',
-    name: 'BASEBALL BAT',
-    shortName: 'BAT',
+    name: 'KIJ BASEBALLOWY',
+    shortName: 'KIJ',
     key: '2',
     kind: 'melee',
     category: 'melee',
@@ -348,7 +348,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   katana: {
     id: 'katana',
-    name: 'YAKUZA KATANA',
+    name: 'KATANA YAKUZY',
     shortName: 'KATANA',
     key: '3',
     kind: 'melee',
@@ -363,7 +363,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   pistol: {
     id: 'pistol',
-    name: 'BREN 10 (9MM)',
+    name: 'PISTOLET BREN 10 (9MM)',
     shortName: '9MM',
     key: '4',
     kind: 'firearm',
@@ -395,7 +395,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   shotgun: {
     id: 'shotgun',
-    name: 'SPAS-12 SHOTGUN',
+    name: 'STRZELBA SPAS-12',
     shortName: 'SPAS',
     key: '6',
     kind: 'firearm',
@@ -411,7 +411,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   rifle: {
     id: 'rifle',
-    name: 'M4 CARBINE',
+    name: 'KARABIN M4',
     shortName: 'M4',
     key: '7',
     kind: 'firearm',
@@ -426,7 +426,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   rpg: {
     id: 'rpg',
-    name: 'RPG-7 LAUNCHER',
+    name: 'WYRZUTNIA RPG-7',
     shortName: 'RPG',
     key: '8',
     kind: 'firearm',
@@ -442,7 +442,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   grenade: {
     id: 'grenade',
-    name: 'M67 GRENADE',
+    name: 'GRANAT M67',
     shortName: 'GRN',
     key: '9',
     kind: 'explosive',

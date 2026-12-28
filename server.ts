@@ -490,7 +490,7 @@ async function startServer() {
       `Player current Los Santos location: ${district} near ${streetName} (current wanted level: ${currentWanted}★).`,
       districtInstruction,
       `Suggested heistObjectiveType: "${suggestedObjective}". Suggested complicationModifier: "${suggestedComplication}".`,
-      themeHint ? `Player custom scenario twist: "${themeHint}". Match the language of this twist if clear, otherwise use crisp GTA-style English.` : 'Use crisp, punchy GTA Los Santos crime-thriller English for all mission copy.',
+      themeHint ? `Player custom scenario twist: "${themeHint}". Always write ALL titles, descriptions, roles, objectives, dialogues, and bonus conditions in natural, punchy Polish (język polski).` : 'Use crisp, punchy GTA-style Polish (język polski) for ALL mission copy, titles, objectives, dialogues, and fixer lines.',
       `Entropy seed: ${entropySeed}.`,
       `CRITICAL: Generate 3 to 5 sequential, playable "checkpoints" in the checkpoints array:`,
       `- For "heist" (vault_breach/cyber_extract): e.g. [hold (breach bank/server vault), goto (relay/getaway checkpoint), evade_wanted (shake LSPD heat), goto (safehouse dropoff)].`,
@@ -499,8 +499,8 @@ async function startServer() {
       `- For "delivery": e.g. [hold (load contraband crate), goto (express relay 1), goto (express relay 2), goto (final drop zone in Los Santos)].`,
       `- For "getaway": e.g. [hold (grab crew bag), evade_wanted (lose police pursuit), goto (checkpoint rally), goto (safehouse extraction)].`,
       `- For "race": 4 to 5 "goto" checkpoints across distinct Los Santos districts forming a high-speed illegal street circuit.`,
-      `Give every checkpoint a unique Los Santos landmark/street name, matching districtHint, crisp 1-line objective, radio dialogue, timeBonusSec (10-30), and cashBonus ($150-$${tier.cpPayMax}).`,
-      `Fill rewardSummary with a stylish codename, reputationBonus (600-2400), armorRefill/nitroRefill booleans, and a clear bonusCondition.`,
+      `Give every checkpoint a unique Los Santos landmark/street name, matching districtHint, crisp 1-line objective in Polish, radio dialogue in Polish, timeBonusSec (10-30), and cashBonus ($150-$${tier.cpPayMax}).`,
+      `Fill rewardSummary with a stylish Polish codename, reputationBonus (600-2400), armorRefill/nitroRefill booleans, and a clear bonusCondition in Polish.`,
     ].join('\n');
 
     let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
@@ -511,7 +511,7 @@ async function startServer() {
           model: 'gemini-helium',
           input: prompt,
           system_instruction:
-            'You are a Los Santos open-world crime mission director generating structured multi-checkpoint GTA contracts (heists, illegal street races, high-stakes deliveries, assassinations, and getaways) grounded in Los Santos districts. Output strictly valid JSON matching the schema.',
+            'You are a Los Santos open-world crime mission director generating structured multi-checkpoint GTA contracts in Polish (język polski). All user-visible strings (title, npcRole, brief, description, objectives, dialogues, codename, bonusCondition) MUST be in Polish. Output strictly valid JSON matching the schema.',
           generation_config: {
             thinking_level: 'low',
           },

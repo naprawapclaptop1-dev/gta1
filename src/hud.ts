@@ -782,48 +782,48 @@ export class GameHud {
       padding: 6px 12px;
       border-radius: 6px;
     `;
-    this.camBtn = this.makeMiniBtn('CAM [C]', callbacks.onCycleCamera);
-    this.cinemaBtn = this.makeMiniBtn('CINEMA [F6]', () => callbacks.onToggleCinematic?.());
-    this.cinemaBtn.title = 'Dynamic cinematic camera • [F8] switch angle';
+    this.camBtn = this.makeMiniBtn('KAMERA [C]', callbacks.onCycleCamera);
+    this.cinemaBtn = this.makeMiniBtn('KINO [F6]', () => callbacks.onToggleCinematic?.());
+    this.cinemaBtn.title = 'Dynamiczna kamera filmowa • [F8] zmień ujęcie';
     this.cinemaBtn.style.borderColor = 'rgba(255, 210, 63, 0.58)';
     this.cinemaBtn.style.color = '#ffd23f';
     this.fpBtn = this.makeMiniBtn('1P / 3P', () => callbacks.onToggleFirstPerson?.());
     this.fpBtn.style.borderColor = 'rgba(38, 230, 255, 0.55)';
     this.fpBtn.style.color = '#6de8ff';
-    this.muteBtn = this.makeMiniBtn('AUDIO', callbacks.onToggleMute);
+    this.muteBtn = this.makeMiniBtn('DŹWIĘK', callbacks.onToggleMute);
     this.timeBtn = this.makeMiniBtn('17:30 [U]', callbacks.onCycleTime);
-    this.weatherBtn = this.makeMiniBtn('CLEAR [V]', callbacks.onCycleWeather);
-    this.perfBtn = this.makeMiniBtn('PERF: BAL', () => callbacks.onCyclePerfMode?.());
-    this.perfBtn.title = 'Performance mode: ECO / BAL / HIGH';
+    this.weatherBtn = this.makeMiniBtn('POGODNIE [V]', callbacks.onCycleWeather);
+    this.perfBtn = this.makeMiniBtn('WYDAJNOŚĆ: BAL', () => callbacks.onCyclePerfMode?.());
+    this.perfBtn.title = 'Tryb wydajności: ECO / BAL / HIGH';
     this.perfBtn.style.borderColor = 'rgba(56, 189, 248, 0.65)';
     this.perfBtn.style.color = '#7dd3fc';
-    this.contractsBtn = this.makeMiniBtn('MISSIONS [J]', () => this.toggleContractDrawer());
+    this.contractsBtn = this.makeMiniBtn('MISJE [J]', () => this.toggleContractDrawer());
     this.contractsBtn.style.borderColor = 'rgba(255, 202, 58, 0.55)';
     this.contractsBtn.style.color = '#ffd23f';
-    this.aiQuickBtn = this.makeMiniBtn('⚡ AI MISSION [⇧J]', () => callbacks.onQuickLaunchGeminiMission?.());
-    this.aiQuickBtn.title = 'Generate & launch a dynamic Gemini AI mission (Shift+J)';
+    this.aiQuickBtn = this.makeMiniBtn('⚡ MISJA AI [⇧J]', () => callbacks.onQuickLaunchGeminiMission?.());
+    this.aiQuickBtn.title = 'Wygeneruj i uruchom dynamiczną misję Gemini AI (Shift+J)';
     this.aiQuickBtn.style.borderColor = 'rgba(192, 132, 252, 0.72)';
     this.aiQuickBtn.style.color = '#e9d5ff';
     this.aiQuickBtn.style.background = 'rgba(56, 24, 92, 0.88)';
-    this.phoneBtn = this.makeMiniBtn('PHONE [F3]', () => this.togglePhoneDrawer());
+    this.phoneBtn = this.makeMiniBtn('TELEFON [F3]', () => this.togglePhoneDrawer());
     this.phoneBtn.style.borderColor = 'rgba(34, 211, 238, 0.72)';
     this.phoneBtn.style.color = '#67e8f9';
-    this.garageBtn = this.makeMiniBtn('GARAGE [L]', () => this.toggleGarageDrawer());
+    this.garageBtn = this.makeMiniBtn('GARAŻ [L]', () => this.toggleGarageDrawer());
     this.garageBtn.style.borderColor = 'rgba(255, 140, 26, 0.6)';
     this.garageBtn.style.color = '#ffad42';
-    const fleetBtn = this.makeMiniBtn('TRANSIT', () => {
+    const fleetBtn = this.makeMiniBtn('KOMUNIKACJA', () => {
       this.setMenuOpen(false);
       this.openGarageTab('transit');
     });
     fleetBtn.style.borderColor = 'rgba(38, 230, 255, 0.62)';
     fleetBtn.style.color = '#5ee6ff';
-    this.propsBtn = this.makeMiniBtn('PROPERTIES [P]', () => {
+    this.propsBtn = this.makeMiniBtn('NIERUCHOMOŚCI [P]', () => {
       this.setMenuOpen(false);
       this.togglePropertiesDrawer();
     });
     this.propsBtn.style.borderColor = 'rgba(94, 230, 138, 0.55)';
     this.propsBtn.style.color = '#5ee68a';
-    this.charBtn = this.makeMiniBtn('CHARACTER [K]', () => {
+    this.charBtn = this.makeMiniBtn('POSTAĆ [K]', () => {
       this.setMenuOpen(false);
       callbacks.onOpenCharacterMenu();
     });
@@ -832,13 +832,13 @@ export class GameHud {
     this.radioBtn = this.makeMiniBtn('RADIO [Y]', () => this.toggleRadioWheel());
     this.radioBtn.style.borderColor = 'rgba(255, 94, 196, 0.62)';
     this.radioBtn.style.color = '#ff8ed4';
-    const replayBtn = this.makeMiniBtn('REPLAY [I]', () => {
+    const replayBtn = this.makeMiniBtn('POWTÓRKA [I]', () => {
       this.setMenuOpen(false);
       callbacks.onOpenReplay?.();
     });
     replayBtn.style.borderColor = 'rgba(255, 72, 118, 0.66)';
     replayBtn.style.color = '#ff8ca8';
-    const droneBtn = this.makeMiniBtn('DRONE [F2]', () => {
+    const droneBtn = this.makeMiniBtn('DRON [F2]', () => {
       this.setMenuOpen(false);
       callbacks.onToggleDrone?.();
     });
@@ -854,7 +854,7 @@ export class GameHud {
     this.menuBtn = this.makeMiniBtn('MENU ▾', () => this.setMenuOpen(!this.menuOpen));
     this.menuBtn.style.borderColor = 'rgba(148, 163, 184, 0.55)';
     this.menuBtn.style.color = '#e2e8f0';
-    this.menuBtn.title = 'World, Camera, Online, Properties & AI Tools';
+    this.menuBtn.title = 'Świat, kamera, online, nieruchomości i narzędzia AI';
 
     this.menuPopover = document.createElement('div');
     this.menuPopover.style.cssText = `
@@ -1086,7 +1086,7 @@ export class GameHud {
     const gHead = document.createElement('div');
     gHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;';
     const gTitle = document.createElement('div');
-    gTitle.textContent = 'LS CUSTOMS — TUNING GARAGE';
+    gTitle.textContent = 'LS CUSTOMS — GARAŻ TUNINGOWY';
     gTitle.style.cssText = 'font-size:11px;font-weight:900;letter-spacing:0.08em;color:#ffad42;';
     const gClose = this.makeMiniBtn('✕', () => this.toggleGarageDrawer());
     gClose.style.padding = '2px 7px';
@@ -1180,7 +1180,7 @@ export class GameHud {
     const pHead = document.createElement('div');
     pHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;';
     const pTitle = document.createElement('div');
-    pTitle.textContent = 'PROPERTY EMPIRE';
+    pTitle.textContent = 'IMPERIUM NIERUCHOMOŚCI';
     pTitle.style.cssText = 'font-size:11px;font-weight:800;letter-spacing:0.08em;color:#5ee68a;';
     const pClose = this.makeMiniBtn('✕', () => this.togglePropertiesDrawer());
     pClose.style.padding = '2px 7px';
@@ -1247,7 +1247,7 @@ export class GameHud {
     const drHead = document.createElement('div');
     drHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;';
     const drTitle = document.createElement('div');
-    drTitle.textContent = 'STORY MISSIONS & CONTRACTS';
+    drTitle.textContent = 'MISJE FABULARNE I KONTRAKTY';
     drTitle.style.cssText = 'font-size:11px;font-weight:800;letter-spacing:0.09em;color:#ff9f1c;';
     const drClose = this.makeMiniBtn('✕', () => this.toggleContractDrawer());
     drClose.style.padding = '2px 7px';
@@ -1256,14 +1256,14 @@ export class GameHud {
     this.contractTabsEl = document.createElement('div');
     this.contractTabsEl.style.cssText = 'display:flex;gap:4px;margin-bottom:7px;flex-wrap:wrap;';
     const tabDefs: Array<{ id: GameHud['contractFilter']; label: string }> = [
-      { id: 'all', label: 'ALL' },
-      { id: 'story', label: 'STORY' },
-      { id: 'heist', label: 'HEISTS' },
-      { id: 'assassination', label: 'HITS' },
-      { id: 'delivery', label: 'DELIVERY' },
-      { id: 'race', label: 'RACES' },
-      { id: 'getaway', label: 'GETAWAY' },
-      { id: 'side', label: 'SIDE' },
+      { id: 'all', label: 'WSZYSTKIE' },
+      { id: 'story', label: 'FABUŁA' },
+      { id: 'heist', label: 'NAPADY' },
+      { id: 'assassination', label: 'ZLECENIA' },
+      { id: 'delivery', label: 'DOSTAWY' },
+      { id: 'race', label: 'WYŚCIGI' },
+      { id: 'getaway', label: 'UCIECZKI' },
+      { id: 'side', label: 'POBOCZNE' },
       { id: 'ai', label: 'AI GEMINI' },
     ];
     for (const td of tabDefs) {
@@ -1316,19 +1316,19 @@ export class GameHud {
     const aiHead = document.createElement('div');
     aiHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
     aiHead.innerHTML = `
-      <span style="font-size:10px;font-weight:900;color:#d8b4fe;letter-spacing:0.06em;">⚡ LOS SANTOS AI GENERATOR (GEMINI)</span>
-      <span style="font-size:8px;font-weight:800;color:#22d3ee;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.35);padding:1px 5px;border-radius:4px;">LIVE DISPATCH</span>
+      <span style="font-size:10px;font-weight:900;color:#d8b4fe;letter-spacing:0.06em;">⚡ GENERATOR MISJI AI (GEMINI)</span>
+      <span style="font-size:8px;font-weight:800;color:#22d3ee;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.35);padding:1px 5px;border-radius:4px;">NA ŻYWO</span>
     `;
 
     const aiKindRow = document.createElement('div');
     aiKindRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:3px;';
     const aiKindDefs: Array<{ id: GameHud['aiGenKind']; label: string }> = [
-      { id: 'any', label: 'RANDOM' },
-      { id: 'heist', label: 'HEIST' },
-      { id: 'assassination', label: 'HIT' },
-      { id: 'delivery', label: 'DELIVERY' },
-      { id: 'race', label: 'RACE' },
-      { id: 'getaway', label: 'GETAWAY' },
+      { id: 'any', label: 'LOSOWA' },
+      { id: 'heist', label: 'NAPAD' },
+      { id: 'assassination', label: 'ZLECENIE' },
+      { id: 'delivery', label: 'DOSTAWA' },
+      { id: 'race', label: 'WYŚCIG' },
+      { id: 'getaway', label: 'UCIECZKA' },
     ];
     for (const kd of aiKindDefs) {
       const b = document.createElement('button');
@@ -1362,9 +1362,9 @@ export class GameHud {
     const aiDiffRow = document.createElement('div');
     aiDiffRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:3px;';
     const aiDiffDefs: Array<{ id: GameHud['aiGenDiff']; label: string; col: string }> = [
-      { id: 'street', label: 'STREET ($)', col: '#5ee68a' },
+      { id: 'street', label: 'ULICZNA ($)', col: '#5ee68a' },
       { id: 'pro', label: 'PRO ($$)', col: '#38bdf8' },
-      { id: 'legendary', label: 'LEGENDARY ($$$)', col: '#f472b6' },
+      { id: 'legendary', label: 'LEGENDA ($$$)', col: '#f472b6' },
     ];
     for (const dd of aiDiffDefs) {
       const b = document.createElement('button');
@@ -1399,8 +1399,8 @@ export class GameHud {
     const aiDistRow = document.createElement('div');
     aiDistRow.style.cssText = 'display:flex;gap:3px;flex-wrap:wrap;';
     const aiDistDefs: Array<{ id: string; label: string }> = [
-      { id: 'any', label: 'ALL LS' },
-      { id: 'downtown', label: 'DOWNTOWN' },
+      { id: 'any', label: 'CAŁE MIASTO' },
+      { id: 'downtown', label: 'CENTRUM' },
       { id: 'vinewood', label: 'VINEWOOD' },
       { id: 'coastal', label: 'OCEAN DR' },
       { id: 'industrial', label: 'PORT LS' },
@@ -1442,7 +1442,7 @@ export class GameHud {
     this.aiGenInputEl = document.createElement('input');
     this.aiGenInputEl.type = 'text';
     this.aiGenInputEl.maxLength = 100;
-    this.aiGenInputEl.placeholder = 'Los Santos theme (e.g. Vinewood heist, Ocean Dr race, delivery)...';
+    this.aiGenInputEl.placeholder = 'Temat misji (np. napad Vinewood, wyścig Ocean Dr, dostawa)...';
     this.aiGenInputEl.style.cssText = `
       flex: 1;
       min-width: 0;
@@ -1456,8 +1456,8 @@ export class GameHud {
     `;
     this.aiGenBtn = document.createElement('button');
     this.aiGenBtn.type = 'button';
-    this.aiGenBtn.textContent = 'ADD';
-    this.aiGenBtn.title = 'Generate Gemini contract and add to board';
+    this.aiGenBtn.textContent = 'DODAJ';
+    this.aiGenBtn.title = 'Wygeneruj kontrakt Gemini i dodaj do tablicy';
     this.aiGenBtn.style.cssText = `
       padding: 5px 8px;
       border-radius: 5px;
@@ -1473,7 +1473,7 @@ export class GameHud {
     this.aiGenLaunchBtn = document.createElement('button');
     this.aiGenLaunchBtn.type = 'button';
     this.aiGenLaunchBtn.textContent = '⚡ START';
-    this.aiGenLaunchBtn.title = 'Generate dynamic Gemini mission and start immediately';
+    this.aiGenLaunchBtn.title = 'Wygeneruj dynamiczną misję Gemini i uruchom od razu';
     this.aiGenLaunchBtn.style.cssText = `
       padding: 5px 9px;
       border-radius: 5px;
@@ -1507,8 +1507,8 @@ export class GameHud {
       this.aiGenStatusEl.style.border = '1px solid rgba(168, 85, 247, 0.45)';
       this.aiGenStatusEl.style.color = '#e9d5ff';
       this.aiGenStatusEl.textContent = autoStart
-        ? 'Gemini API is generating objectives, checkpoints & rewards — launching...'
-        : 'Gemini API is creating unique objectives, checkpoints & rewards...';
+        ? 'Gemini AI generuje cele, punkty kontrolne i nagrody — uruchamianie...'
+        : 'Gemini AI tworzy unikalne cele, trasę i nagrody...';
       try {
         const res = await callbacks.onGenerateGeminiMission({
           kind: this.aiGenKind,
@@ -1525,8 +1525,8 @@ export class GameHud {
           this.aiGenStatusEl.style.color = '#fecaca';
           this.aiGenStatusEl.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span>${escHtml(res.error ?? 'Failed to generate mission via Gemini API.')}</span>
-              <button type="button" data-airetry="1" style="padding:3px 6px;border-radius:4px;border:none;background:#ef4444;color:#fff;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">RETRY</button>
+              <span>${escHtml(res.error ?? 'Nie udało się wygenerować misji przez Gemini API.')}</span>
+              <button type="button" data-airetry="1" style="padding:3px 6px;border-radius:4px;border:none;background:#ef4444;color:#fff;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">PONÓW</button>
             </div>`;
         } else {
           this.aiGenInputEl.value = '';
@@ -1546,17 +1546,17 @@ export class GameHud {
             return;
           }
           const kindLabels: Record<string, string> = {
-            heist: 'HEIST',
-            race: 'RACE',
-            delivery: 'DELIVERY',
-            assassination: 'HIT',
-            getaway: 'GETAWAY',
+            heist: 'NAPAD',
+            race: 'WYŚCIG',
+            delivery: 'DOSTAWA',
+            assassination: 'ZLECENIE',
+            getaway: 'UCIECZKA',
           };
-          const kindLabel = kindLabels[res.kind ?? ''] ?? 'MISSION';
-          const titleLabel = escHtml(res.title ?? 'New contract');
+          const kindLabel = kindLabels[res.kind ?? ''] ?? 'MISJA';
+          const titleLabel = escHtml(res.title ?? 'Nowy kontrakt');
           const cpLabel =
             typeof res.checkpointCount === 'number' && res.checkpointCount > 0
-              ? ` • <span style="color:#67e8f9;">${res.checkpointCount} CP</span>`
+              ? ` • <span style="color:#67e8f9;">${res.checkpointCount} PKT</span>`
               : '';
           const rewardLabel =
             typeof res.reward === 'number' && res.reward > 0
@@ -1581,7 +1581,7 @@ export class GameHud {
         this.aiGenLaunchBtn.disabled = false;
         this.aiGenBtn.style.opacity = '1';
         this.aiGenLaunchBtn.style.opacity = '1';
-        this.aiGenBtn.textContent = 'ADD';
+        this.aiGenBtn.textContent = 'DODAJ';
         this.aiGenLaunchBtn.textContent = '⚡ START';
       }
     };
@@ -1675,7 +1675,7 @@ export class GameHud {
     phoneBezelTop.innerHTML = `
       <span style="font-size:9px;font-weight:900;letter-spacing:0.08em;color:#22d3ee;">📱 VICEPHONE OS</span>
       <span style="width:46px;height:4px;border-radius:99px;background:rgba(148,163,184,0.38);"></span>
-      <span style="font-size:8.5px;font-weight:800;color:#5ee68a;">5G • ENCRYPTED</span>
+      <span style="font-size:8.5px;font-weight:800;color:#5ee68a;">5G • SZYFROWANE</span>
     `;
     const phoneClose = this.makeMiniBtn('✕', () => this.togglePhoneDrawer(false));
     phoneClose.style.padding = '2px 7px';
@@ -1755,8 +1755,8 @@ export class GameHud {
       this.phoneStatusEl.style.color = '#a5f3fc';
       this.phoneStatusEl.textContent =
         opts.channel === 'street'
-          ? '📡 Scanning Los Santos streets via Gemini AI...'
-          : `📞 Encrypted call with ${opts.fixerId ? opts.fixerId.toUpperCase() : 'FIXER'} (Gemini AI)...`;
+          ? '📡 Skanowanie ulic Los Santos przez Gemini AI...'
+          : `📞 Szyfrowane połączenie z ${opts.fixerId ? opts.fixerId.toUpperCase() : 'ZLECENIODAWCĄ'} (Gemini AI)...`;
       this.phoneRenderedHash = '';
       if (this.lastSnapshot) this.renderPhoneDrawer(this.lastSnapshot);
       try {
@@ -1767,8 +1767,8 @@ export class GameHud {
           this.phoneStatusEl.style.color = '#fecaca';
           this.phoneStatusEl.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span>${res.error ?? 'Connection to fixer failed.'}</span>
-              <button type="button" data-phretry="1" style="padding:3px 7px;border-radius:5px;border:none;background:#ef4444;color:#fff;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">RETRY</button>
+              <span>${res.error ?? 'Brak połączenia ze zleceniodawcą.'}</span>
+              <button type="button" data-phretry="1" style="padding:3px 7px;border-radius:5px;border:none;background:#ef4444;color:#fff;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">PONÓW</button>
             </div>`;
         } else {
           this.phoneHint = '';
@@ -1778,8 +1778,8 @@ export class GameHud {
           this.phoneStatusEl.style.color = '#bbf7d0';
           this.phoneStatusEl.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span>✓ ${res.title ?? 'New contract ready!'}</span>
-              ${res.contractId ? `<button type="button" data-phaccept="${res.contractId}" style="padding:3px 8px;border-radius:5px;border:none;background:#22c55e;color:#052e16;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">ACCEPT</button>` : ''}
+              <span>✓ ${res.title ?? 'Nowy kontrakt gotowy!'}</span>
+              ${res.contractId ? `<button type="button" data-phaccept="${res.contractId}" style="padding:3px 8px;border-radius:5px;border:none;background:#22c55e;color:#052e16;font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">AKCEPTUJ</button>` : ''}
             </div>`;
         }
       } finally {
@@ -1885,7 +1885,7 @@ export class GameHud {
     this.radioGenreEl.style.cssText = 'font-size: 9px; font-weight: 700; color: #9ab0c9; letter-spacing: 0.06em; flex-shrink: 0; font-variant-numeric: tabular-nums;';
     this.radioGenreEl.textContent = 'SYNTHWAVE';
     radioLeft.style.cursor = 'pointer';
-    radioLeft.title = 'Open Vice City Radio selector [Y]';
+    radioLeft.title = 'Otwórz radio Vice City [Y]';
     radioLeft.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleRadioWheel();
@@ -1895,7 +1895,7 @@ export class GameHud {
     const radioTopRight = document.createElement('div');
     radioTopRight.style.cssText = 'display: flex; align-items: center; gap: 7px; flex-shrink: 0;';
     const sigWrap = document.createElement('div');
-    sigWrap.title = 'FM Signal Strength';
+    sigWrap.title = 'Siła sygnału FM';
     sigWrap.style.cssText = 'display: flex; align-items: flex-end; gap: 1.5px; height: 10px;';
     for (let i = 0; i < 4; i++) {
       const sd = document.createElement('div');
@@ -1904,7 +1904,7 @@ export class GameHud {
       sigWrap.appendChild(sd);
     }
     const eqWrap = document.createElement('div');
-    eqWrap.title = 'Live Spectrum EQ';
+    eqWrap.title = 'Korektor na żywo';
     eqWrap.style.cssText = 'display: flex; align-items: flex-end; gap: 2px; height: 16px; flex-shrink: 0; padding: 1px 4px; border-radius: 4px; background: rgba(255,255,255,0.04);';
     for (let i = 0; i < 8; i++) {
       const bar = document.createElement('div');
@@ -1921,7 +1921,7 @@ export class GameHud {
     trackInfo.style.cssText = 'min-width: 0; flex: 1;';
     this.radioTrackEl = document.createElement('div');
     this.radioTrackEl.style.cssText = 'font-size: 12px; font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-    this.radioTrackEl.textContent = 'Sunset Highway';
+    this.radioTrackEl.textContent = 'Autostrada o Zachodzie';
     this.radioArtistEl = document.createElement('div');
     this.radioArtistEl.style.cssText = 'font-size: 10px; font-weight: 600; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     this.radioArtistEl.textContent = 'Midnight Pulse';
@@ -1954,11 +1954,11 @@ export class GameHud {
       });
       return b;
     };
-    const rPrev = makeRadioBtn('◀', 'Previous station ([)', callbacks.onRadioPrev);
-    const rNext = makeRadioBtn('▶', 'Next station (Q / ])', callbacks.onRadioNext);
-    const rPrevTr = makeRadioBtn('⏮', 'Previous track (Shift+T)', callbacks.onRadioPrevTrack);
-    const rSkip = makeRadioBtn('⏭', 'Next track (T)', callbacks.onRadioNextTrack);
-    const rDial = makeRadioBtn('📻', 'Radio station selector [Y]', () => this.toggleRadioWheel());
+    const rPrev = makeRadioBtn('◀', 'Poprzednia stacja ([)', callbacks.onRadioPrev);
+    const rNext = makeRadioBtn('▶', 'Następna stacja (Q / ])', callbacks.onRadioNext);
+    const rPrevTr = makeRadioBtn('⏮', 'Poprzedni utwór (Shift+T)', callbacks.onRadioPrevTrack);
+    const rSkip = makeRadioBtn('⏭', 'Następny utwór (T)', callbacks.onRadioNextTrack);
+    const rDial = makeRadioBtn('📻', 'Wybór stacji radiowej [Y]', () => this.toggleRadioWheel());
     rBtns.append(rPrev, rNext, rPrevTr, rSkip, rDial);
     radioMid.append(trackInfo, rBtns);
 
@@ -1974,7 +1974,7 @@ export class GameHud {
 
     this.radioAcousticReadoutEl = document.createElement('div');
     this.radioAcousticReadoutEl.style.cssText = 'font-size: 8.5px; font-weight: 700; color: #94a3b8; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-    this.radioAcousticReadoutEl.textContent = '114 BPM · CABIN BASS';
+    this.radioAcousticReadoutEl.textContent = '114 BPM · BAS W KABINIE';
 
     this.radioDjTickerEl = document.createElement('div');
     this.radioDjTickerEl.style.cssText = `
@@ -1996,7 +1996,7 @@ export class GameHud {
     miniVolRow.style.cssText = 'display:flex;align-items:center;gap:6px;padding-top:1px;';
     this.radioMiniMuteBtn = document.createElement('button');
     this.radioMiniMuteBtn.textContent = '🔊';
-    this.radioMiniMuteBtn.title = 'Mute / unmute radio';
+    this.radioMiniMuteBtn.title = 'Wycisz / włącz radio';
     this.radioMiniMuteBtn.style.cssText = `
       width: 20px;
       height: 18px;
@@ -2021,7 +2021,7 @@ export class GameHud {
     this.radioMiniVolSlider.min = '0';
     this.radioMiniVolSlider.max = '100';
     this.radioMiniVolSlider.value = '80';
-    this.radioMiniVolSlider.title = 'Radio volume';
+    this.radioMiniVolSlider.title = 'Głośność radia';
     this.radioMiniVolSlider.style.cssText = 'flex:1;height:12px;accent-color:#ff5ec4;cursor:pointer;';
     this.radioMiniVolSlider.addEventListener('input', (e) => {
       e.stopPropagation();
@@ -2036,8 +2036,8 @@ export class GameHud {
     this.radioMiniVolValEl.textContent = '80%';
     this.radioMiniVolValEl.style.cssText = 'width:26px;text-align:right;font-size:8.5px;font-weight:800;color:#cbd5e1;font-variant-numeric:tabular-nums;flex-shrink:0;';
     this.radioSpatialPillBtn = document.createElement('button');
-    this.radioSpatialPillBtn.textContent = '🎧 3D ON FOOT';
-    this.radioSpatialPillBtn.title = 'Toggle 3D spatial mode (Headphones on foot / Parked car audio)';
+    this.radioSpatialPillBtn.textContent = '🎧 3D PIESZO';
+    this.radioSpatialPillBtn.title = 'Przełącz tryb 3D (słuchawki pieszo / dźwięk z zaparkowanego auta)';
     this.radioSpatialPillBtn.style.cssText = `
       height: 19px;
       padding: 0 6px;
@@ -2088,25 +2088,25 @@ export class GameHud {
     this.radioSynthPresetBtn = makePresetBtn(
       '⚡ SYNTHWAVE',
       '#ff5ec4',
-      'Switch to Synthwave stations (VICE FM 98.3 / RADIO X-TREAM 107.9 / RADIO MIRROR)',
+      'Przełącz na stacje Synthwave (VICE FM 98.3 / RADIO X-TREAM 107.9 / RADIO MIRROR)',
       () => callbacks.onRadioTuneGenre?.('SYNTHWAVE'),
     );
     this.radioHipHopPresetBtn = makePresetBtn(
       '🎤 HIP-HOP',
       '#ffb830',
-      'Switch to Hip-Hop stations (WEST COAST BEATS 93.5 / SOUTHSIDE 808 / NIGHT TRAP)',
+      'Przełącz na stacje Hip-Hop (WEST COAST BEATS 93.5 / SOUTHSIDE 808 / NIGHT TRAP)',
       () => callbacks.onRadioTuneGenre?.('HIP-HOP'),
     );
     this.radioTrapPresetBtn = makePresetBtn(
       '🔥 TRAP 808',
       '#a855f7',
-      'Switch to Trap stations (SOUTHSIDE 808 96.7 / NIGHT TRAP 99.9)',
+      'Przełącz na stacje Trap (SOUTHSIDE 808 96.7 / NIGHT TRAP 99.9)',
       () => callbacks.onRadioTuneGenre?.('TRAP'),
     );
     const radioAllBtn = makePresetBtn(
-      '📻 STATIONS [Y]',
+      '📻 STACJE [Y]',
       '#38bdf8',
-      'Open full FM tuner, Synthwave/Hip-Hop & playlist [Y]',
+      'Otwórz pełny tuner FM, playlisty i studio [Y]',
       () => this.toggleRadioWheel(),
     );
     presetRow.append(this.radioSynthPresetBtn, this.radioHipHopPresetBtn, this.radioTrapPresetBtn, radioAllBtn);
@@ -2125,7 +2125,7 @@ export class GameHud {
 
     this.radioWrap.append(radioTop, presetRow, radioMid, this.radioTrackPillsEl, radioFoot, this.radioAcousticReadoutEl, miniVolRow, this.radioDjTickerEl);
     this.radioWrap.style.width = '312px';
-    this.radioWrap.title = 'Mouse wheel: tune FM • [Q]/[[]/[]] station • [T] next track • [Y] full tuner';
+    this.radioWrap.title = 'Kółko myszy: strojenie FM • [Q]/[[]/[]] stacja • [T] następny utwór • [Y] pełny tuner';
     this.radioWrap.addEventListener('wheel', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -2203,10 +2203,10 @@ export class GameHud {
       });
       return b;
     };
-    const scScanBtn = makeScBtn('SCAN', 'Request dispatch location check-in', callbacks.onScannerCheckIn);
-    this.scannerVoiceBtn = makeScBtn('🎙', 'Toggle dispatch voice audio', callbacks.onScannerToggleVoice);
-    this.scannerPwrBtn = makeScBtn('ON', 'Toggle scanner power', callbacks.onScannerToggle);
-    this.scannerExpandBtn = makeScBtn('▾', 'Expand/collapse dispatch log [N]', () => this.toggleScannerExpanded());
+    const scScanBtn = makeScBtn('SKAN', 'Wywołaj meldunek dyspozytorni', callbacks.onScannerCheckIn);
+    this.scannerVoiceBtn = makeScBtn('🎙', 'Włącz / wyłącz głos dyspozytorni', callbacks.onScannerToggleVoice);
+    this.scannerPwrBtn = makeScBtn('WŁ', 'Włącz / wyłącz skaner policyjny', callbacks.onScannerToggle);
+    this.scannerExpandBtn = makeScBtn('▾', 'Rozwiń / zwiń dziennik nasłuchu [N]', () => this.toggleScannerExpanded());
     scBtns.append(scScanBtn, this.scannerVoiceBtn, this.scannerPwrBtn, this.scannerExpandBtn);
     scTop.append(scLeft, scBtns);
 
@@ -2218,7 +2218,7 @@ export class GameHud {
 
     this.scannerActiveEl = document.createElement('div');
     this.scannerActiveEl.style.cssText = 'font-size:9px;font-weight:700;color:#cbd5e1;line-height:1.3;min-height:12px;';
-    this.scannerActiveEl.textContent = 'DISPATCH: Monitoring Los Santos channels.';
+    this.scannerActiveEl.textContent = 'CENTRALA: Nasłuch kanałów Los Santos.';
 
     this.scannerBodyEl = document.createElement('div');
     this.scannerBodyEl.style.cssText = 'display:none;flex-direction:column;gap:5px;border-top:1px solid rgba(56,189,248,0.18);padding-top:5px;';
@@ -2308,7 +2308,7 @@ export class GameHud {
     ammuHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,59,74,0.3);padding-bottom:8px;';
     const ammuTitleWrap = document.createElement('div');
     ammuTitleWrap.innerHTML = `<div style="font-size:16px;font-weight:900;letter-spacing:0.12em;color:#ff3b4a;">AMMU-NATION</div>
-      <div style="font-size:9.5px;font-weight:700;color:#ffbe3b;letter-spacing:0.08em;">TACTICAL ATTACHMENTS &amp; ARMORY</div>`;
+      <div style="font-size:9.5px;font-weight:700;color:#ffbe3b;letter-spacing:0.08em;">DODATKI TAKTYCZNE I ZBROJOWNIA</div>`;
     const ammuRight = document.createElement('div');
     ammuRight.style.cssText = 'display:flex;align-items:center;gap:10px;';
     this.ammuCashEl = document.createElement('div');
@@ -2399,7 +2399,7 @@ export class GameHud {
       font-variant-numeric: tabular-nums;
     `;
     this.radioOnAirPill = document.createElement('div');
-    this.radioOnAirPill.textContent = '● ON AIR';
+    this.radioOnAirPill.textContent = '● NA ANTENIE';
     this.radioOnAirPill.style.cssText = `
       font-size: 9px;
       font-weight: 900;
@@ -2411,7 +2411,7 @@ export class GameHud {
       color: #5ee68a;
     `;
     this.radioWheelSpatialPill = document.createElement('div');
-    this.radioWheelSpatialPill.textContent = '3D SPATIAL';
+    this.radioWheelSpatialPill.textContent = 'DŹWIĘK 3D';
     this.radioWheelSpatialPill.style.cssText = `
       font-size: 9px;
       font-weight: 900;
@@ -2464,8 +2464,8 @@ export class GameHud {
     const rHeadRight = document.createElement('div');
     rHeadRight.style.cssText = 'display: flex; align-items: center; gap: 6px;';
     this.radioPortableBtn = document.createElement('button');
-    this.radioPortableBtn.textContent = '🎧 PORTABLE';
-    this.radioPortableBtn.title = 'Keep playing radio outside vehicles';
+    this.radioPortableBtn.textContent = '🎧 PRZENOŚNE';
+    this.radioPortableBtn.title = 'Słuchaj radia także pieszo poza pojazdem';
     this.radioPortableBtn.style.cssText = `
       font-size: 9px;
       font-weight: 800;
@@ -2483,7 +2483,7 @@ export class GameHud {
     });
     const rClose = document.createElement('button');
     rClose.textContent = '✕';
-    rClose.title = 'Close [Y / ESC]';
+    rClose.title = 'Zamknij [Y / ESC]';
     rClose.style.cssText = `
       width: 26px;
       height: 24px;
@@ -2761,7 +2761,7 @@ export class GameHud {
       this.refreshRadioWheel(this.radioWheelHovered);
     });
     this.radioDeckTabBtn = document.createElement('button');
-    this.radioDeckTabBtn.textContent = '🎛 MIX STUDIO';
+    this.radioDeckTabBtn.textContent = '🎛 STUDIO MIKSU';
     this.radioDeckTabBtn.style.cssText = `
       font-size: 9px;
       font-weight: 900;
@@ -2821,7 +2821,7 @@ export class GameHud {
 
     this.radioDjSpeakBtn = document.createElement('button');
     this.radioDjSpeakBtn.textContent = '🎙 DJ';
-    this.radioDjSpeakBtn.title = 'Play DJ voice snippet [D]';
+    this.radioDjSpeakBtn.title = 'Odtwórz wejście DJ-a [D]';
     this.radioDjSpeakBtn.style.cssText = `
       font-size: 9.5px;
       font-weight: 900;
@@ -2844,7 +2844,7 @@ export class GameHud {
     this.radioPlaylistWrap = document.createElement('div');
     this.radioPlaylistWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
     const trLabel = document.createElement('div');
-    trLabel.textContent = 'PLAYLIST — CLICK TRACK • ✎ EDIT • ✕ DELETE';
+    trLabel.textContent = 'PLAYLISTA — KLIKNIJ UTWÓR • ✎ EDYTUJ • ✕ USUŃ';
     trLabel.style.cssText = 'font-size:8.5px;font-weight:800;letter-spacing:0.12em;color:#64748b;margin-top:2px;';
     this.radioTrackListEl = document.createElement('div');
     this.radioTrackListEl.style.cssText = 'display:flex;flex-direction:column;gap:5px;max-height:228px;overflow-y:auto;padding-right:2px;';
@@ -2926,8 +2926,8 @@ export class GameHud {
     const volWrap = document.createElement('div');
     volWrap.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;color:#94a3b8;';
     const volIcon = document.createElement('button');
-    volIcon.textContent = 'VOL';
-    volIcon.title = 'Mute / unmute radio';
+    volIcon.textContent = 'GŁOŚN.';
+    volIcon.title = 'Wycisz / włącz radio';
     volIcon.style.cssText = 'background:transparent;border:none;padding:0;color:#cbd5e1;font-size:9px;font-weight:800;cursor:pointer;';
     volIcon.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2972,7 +2972,7 @@ export class GameHud {
       letter-spacing: 0.06em;
       color: #64748b;
     `;
-    rFooter.innerHTML = '<span>[Y] CLOSE &nbsp;•&nbsp; [Q]/[ [ ]/[ ] ] STATION &nbsp;•&nbsp; [-]/[=] MHz &nbsp;•&nbsp; [T] TRACK &nbsp;•&nbsp; [D] DJ</span><span>CLICK STATION OR TRACK</span>';
+    rFooter.innerHTML = '<span>[Y] ZAMKNIJ &nbsp;•&nbsp; [Q]/[ [ ]/[ ] ] STACJA &nbsp;•&nbsp; [-]/[=] MHz &nbsp;•&nbsp; [T] UTWÓR &nbsp;•&nbsp; [D] DJ</span><span>KLIKNIJ STACJĘ LUB UTWÓR</span>';
 
     card.append(rHeader, rFmTuner, rBody, rFooter);
     this.radioWheelOverlay.addEventListener('click', (e) => {
@@ -3004,7 +3004,7 @@ export class GameHud {
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
     `;
     this.wantedStarsLabelEl = document.createElement('span');
-    this.wantedStarsLabelEl.textContent = 'WANTED';
+    this.wantedStarsLabelEl.textContent = 'POŚCIG';
     this.wantedStarsLabelEl.style.cssText = `
       display: none;
       font-size: 9px;
@@ -3065,10 +3065,10 @@ export class GameHud {
     const wantedHeadRow = document.createElement('div');
     wantedHeadRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;';
     this.wantedBarLabel = document.createElement('div');
-    this.wantedBarLabel.textContent = 'LSPD PURSUIT';
+    this.wantedBarLabel.textContent = 'POŚCIG POLICJI';
     this.wantedBarLabel.style.cssText = 'font-size: 9.5px; font-weight: 900; letter-spacing: 0.08em; color: #ff8c8c;';
     this.wantedBadgeEl = document.createElement('span');
-    this.wantedBadgeEl.textContent = 'SPOTTED';
+    this.wantedBadgeEl.textContent = 'NAMIERZONY';
     this.wantedBadgeEl.style.cssText = 'font-size: 8px; font-weight: 900; letter-spacing: 0.07em; padding: 1px 5px; border-radius: 4px; background: rgba(255,59,74,0.22); border: 1px solid rgba(255,59,74,0.55); color: #ff6b78; white-space: nowrap;';
     wantedHeadRow.append(this.wantedBarLabel, this.wantedBadgeEl);
 
@@ -3101,7 +3101,7 @@ export class GameHud {
     this.missionTitleEl.style.cssText = 'font-size:10px;font-weight:800;letter-spacing:0.06em;color:#ffd23f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     mTitleGroup.append(this.missionAiBadgeEl, this.missionTitleEl);
     const mCancel = this.makeMiniBtn('✕', callbacks.onCancelContract);
-    mCancel.title = 'Cancel contract';
+    mCancel.title = 'Anuluj kontrakt';
     mCancel.style.padding = '1px 5px';
     mCancel.style.fontSize = '9px';
     mHead.append(mTitleGroup, mCancel);
@@ -3194,7 +3194,7 @@ export class GameHud {
       padding: 4px 8px;
       font-variant-numeric: tabular-nums;
     `;
-    this.stuntBadgeEl.textContent = 'JUMPS: 0/8';
+    this.stuntBadgeEl.textContent = 'SKOKI: 0/8';
 
     // Live Online Player List & Active Cooperative Heist Crew HUD (docked cleanly under topRight)
     this.mpRosterWrap = document.createElement('div');
@@ -3228,8 +3228,8 @@ export class GameHud {
     const rosterBtns = document.createElement('div');
     rosterBtns.style.cssText = 'display:flex;align-items:center;gap:3px;flex-shrink:0;';
     const rosterGangsBtn = document.createElement('button');
-    rosterGangsBtn.textContent = 'GANGS';
-    rosterGangsBtn.title = 'Open online gangs panel [F4]';
+    rosterGangsBtn.textContent = 'GANGI';
+    rosterGangsBtn.title = 'Otwórz panel gangów online [F4]';
     rosterGangsBtn.style.cssText = 'padding:2px 5px;border-radius:4px;border:1px solid rgba(255,94,196,0.55);background:rgba(255,94,196,0.16);color:#ff8ed4;font-size:7.5px;font-weight:900;cursor:pointer;';
     rosterGangsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3238,7 +3238,7 @@ export class GameHud {
     });
     this.mpRosterToggleBtn = document.createElement('button');
     this.mpRosterToggleBtn.textContent = '−';
-    this.mpRosterToggleBtn.title = 'Collapse / expand online player list';
+    this.mpRosterToggleBtn.title = 'Zwiń / rozwiń listę graczy online';
     this.mpRosterToggleBtn.style.cssText = 'width:18px;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:rgba(24,32,46,0.9);color:#cbd5e1;font-size:10px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;';
     this.mpRosterToggleBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3595,7 +3595,7 @@ export class GameHud {
       return btn;
     };
 
-    this.mapOrientBtn = makeRimBtn('H', 'Toggle Heading-Up / North-Up Radar', () => {
+    this.mapOrientBtn = makeRimBtn('H', 'Przełącz radar: Kierunek / Północ w górę', () => {
       this.mapNorthUp = !this.mapNorthUp;
       this.mapOrientBtn.textContent = this.mapNorthUp ? 'N' : 'H';
       this.mapOrientBtn.style.color = this.mapNorthUp ? '#26e6ff' : '#f8e8ff';
@@ -3604,18 +3604,18 @@ export class GameHud {
         : 'rgba(255, 46, 196, 0.45)';
       this.lastMinimapDrawMs = 0;
     });
-    const zoomInBtn = makeRimBtn('+', 'Zoom In Radar', () => {
+    const zoomInBtn = makeRimBtn('+', 'Przybliż radar', () => {
       this.mapZoom = Math.min(1.85, this.mapZoom + 0.18);
       this.lastMinimapDrawMs = 0;
     });
-    const zoomOutBtn = makeRimBtn('−', 'Zoom Out Radar', () => {
+    const zoomOutBtn = makeRimBtn('−', 'Oddal radar', () => {
       this.mapZoom = Math.max(0.22, this.mapZoom - 0.18);
       this.lastMinimapDrawMs = 0;
     });
-    const expandBtn = makeRimBtn('M', 'Expand / Collapse Interactive Vice City Map [M]', () => {
+    const expandBtn = makeRimBtn('M', 'Rozwiń / zwiń interaktywną mapę [M]', () => {
       this.toggleMapExpanded();
     });
-    this.mapClearGpsBtn = makeRimBtn('✕', 'Clear Active GPS Waypoint', () => {
+    this.mapClearGpsBtn = makeRimBtn('✕', 'Wyczyść punkt GPS', () => {
       callbacks.onSetWaypoint(null);
       this.lastMinimapDrawMs = 0;
     });
@@ -3668,7 +3668,7 @@ export class GameHud {
     `;
 
     this.mapRadarStatusEl = document.createElement('div');
-    this.mapRadarStatusEl.textContent = '0 TRAFFIC · M MAP';
+    this.mapRadarStatusEl.textContent = '0 RUCH · M MAPA';
     this.mapRadarStatusEl.style.cssText = `
       font-size: 8.5px;
       font-weight: 700;
@@ -3760,7 +3760,7 @@ export class GameHud {
       this.mapHoverWorld = w;
       const distM = Math.round(Math.hypot(w.x - s.playerX, w.z - s.playerZ));
       const dName = getDistrictName(w.x, w.z);
-      this.mapHoverTipEl.textContent = `${dName} · ${distM}m · CLICK GPS`;
+      this.mapHoverTipEl.textContent = `${dName} · ${distM}m · KLIKNIJ GPS`;
       this.mapHoverTipEl.style.display = 'block';
     });
     this.mapWrap.addEventListener('mouseleave', () => {
@@ -4075,13 +4075,13 @@ export class GameHud {
     ammoRow.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:6px;`;
     const ammoHintLbl = document.createElement('div');
     ammoHintLbl.style.cssText = 'font-size:8.5px;font-weight:800;letter-spacing:0.06em;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-    ammoHintLbl.textContent = '[1-9] SELECT • [LMB] FIRE • [R] RELOAD';
+    ammoHintLbl.textContent = '[1-9] WYBÓR • [LPM] STRZAŁ • [R] PRZEŁADUJ';
     const wActWrap = document.createElement('div');
     wActWrap.style.cssText = 'display:flex;gap:4px;align-items:center;flex-shrink:0;';
     const swapBtn = document.createElement('button');
     this.quickSwapBtn = swapBtn;
     swapBtn.textContent = '⇄ [`]';
-    swapBtn.title = 'Quick swap to previous weapon [` / MMB]';
+    swapBtn.title = 'Szybka zamiana na poprzednią broń [` / ŚPM]';
     swapBtn.style.cssText = `
       background: rgba(62, 198, 255, 0.16);
       color: #7dd3fc;
@@ -4103,8 +4103,8 @@ export class GameHud {
       }
     });
     const wheelBtn = document.createElement('button');
-    wheelBtn.textContent = 'WHEEL [TAB]';
-    wheelBtn.title = 'Open interactive weapon wheel [TAB]';
+    wheelBtn.textContent = 'KOŁO [TAB]';
+    wheelBtn.title = 'Otwórz koło wyboru broni [TAB]';
     wheelBtn.style.cssText = `
       background: rgba(255, 202, 58, 0.16);
       color: #ffca3a;
@@ -4122,7 +4122,7 @@ export class GameHud {
     });
     const relBtn = document.createElement('button');
     relBtn.textContent = 'R';
-    relBtn.title = 'Reload / Refill [R]';
+    relBtn.title = 'Przeładuj / uzupełnij [R]';
     relBtn.style.cssText = `
       background: rgba(255,255,255,0.12);
       color: #fff;
@@ -4187,7 +4187,7 @@ export class GameHud {
       text-transform: uppercase;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
     `;
-    wheelModeBadge.textContent = 'ON-FOOT ARSENAL • PISTOL • SMG • RPG-7 • BAT';
+    wheelModeBadge.textContent = 'ARSENAŁ PIESZY • PISTOLET • SMG • RPG-7 • KIJ';
 
     const slowMoWrap = document.createElement('div');
     slowMoWrap.style.cssText = `
@@ -4211,7 +4211,7 @@ export class GameHud {
     slowMoWrap.append(this.wheelSlowMoText, smTrack);
 
     this.wheelCustomToggleBtn = document.createElement('button');
-    this.wheelCustomToggleBtn.textContent = '⚙ CUSTOMIZE';
+    this.wheelCustomToggleBtn.textContent = '⚙ DOSTOSUJ';
     this.wheelCustomToggleBtn.style.cssText = `
       pointer-events: auto;
       padding: 4px 10px;
@@ -4255,14 +4255,14 @@ export class GameHud {
     const wheelPresetRow = document.createElement('div');
     wheelPresetRow.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;';
     const presetLbl = document.createElement('span');
-    presetLbl.textContent = 'LOADOUT:';
+    presetLbl.textContent = 'ZESTAW:';
     presetLbl.style.cssText = 'font-size:8px;font-weight:900;color:#cbd5e1;letter-spacing:0.08em;';
     wheelPresetRow.appendChild(presetLbl);
     const wheelPresets: Array<{ label: string; ids: WeaponId[] }> = [
-      { label: 'ALL (9)', ids: WEAPON_WHEEL_SLOTS.map((s) => s.id) },
-      { label: 'HEAVY (M4/RPG/SMG)', ids: ['rifle', 'rpg', 'smg', 'shotgun', 'grenade'] },
-      { label: 'STREET', ids: ['pistol', 'smg', 'rifle', 'katana', 'bat'] },
-      { label: 'DRIVE-BY', ids: ['pistol', 'smg', 'grenade'] },
+      { label: 'WSZYSTKIE (9)', ids: WEAPON_WHEEL_SLOTS.map((s) => s.id) },
+      { label: 'CIĘŻKI (M4/RPG/SMG)', ids: ['rifle', 'rpg', 'smg', 'shotgun', 'grenade'] },
+      { label: 'ULICZNY', ids: ['pistol', 'smg', 'rifle', 'katana', 'bat'] },
+      { label: 'Z AUTA', ids: ['pistol', 'smg', 'grenade'] },
     ];
     for (const pr of wheelPresets) {
       const b = document.createElement('button');
@@ -4280,7 +4280,7 @@ export class GameHud {
     }
     const moveLeftBtn = document.createElement('button');
     moveLeftBtn.textContent = '◄';
-    moveLeftBtn.title = 'Move selected weapon counter-clockwise';
+    moveLeftBtn.title = 'Przesuń wybraną broń w lewo';
     moveLeftBtn.style.cssText = 'margin-left:auto;font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.14);color:#7dd3fc;cursor:pointer;';
     moveLeftBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4288,7 +4288,7 @@ export class GameHud {
     });
     const moveRightBtn = document.createElement('button');
     moveRightBtn.textContent = '►';
-    moveRightBtn.title = 'Move selected weapon clockwise';
+    moveRightBtn.title = 'Przesuń wybraną broń w prawo';
     moveRightBtn.style.cssText = 'font-size:9px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.14);color:#7dd3fc;cursor:pointer;';
     moveRightBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4323,7 +4323,7 @@ export class GameHud {
     const themeRow = document.createElement('div');
     themeRow.style.cssText = 'display:flex;align-items:center;gap:5px;';
     const themeLbl = document.createElement('span');
-    themeLbl.textContent = 'WHEEL COLOR:';
+    themeLbl.textContent = 'KOLOR KOŁA:';
     themeLbl.style.cssText = 'font-size:8px;font-weight:900;color:#cbd5e1;letter-spacing:0.08em;';
     themeRow.appendChild(themeLbl);
     const wheelThemes = ['#ffca3a', '#ff5ec4', '#3ec6ff', '#5ee68a', '#ff4d5a'];
@@ -4338,7 +4338,7 @@ export class GameHud {
       themeRow.appendChild(sw);
     }
     const resetWheelBtn = document.createElement('button');
-    resetWheelBtn.textContent = 'RESET';
+    resetWheelBtn.textContent = 'RESETUJ';
     resetWheelBtn.style.cssText = 'margin-left:auto;font-size:8px;font-weight:900;padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);color:#cbd5e1;cursor:pointer;';
     resetWheelBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4467,7 +4467,7 @@ export class GameHud {
         color: ${isDriveBy ? '#5eead4' : '#94a3b8'};
         display: ${isDriveBy ? 'block' : 'none'};
       `;
-      dbBadge.textContent = isDriveBy ? 'DRIVE-BY' : 'ON FOOT';
+      dbBadge.textContent = isDriveBy ? 'Z AUTA' : 'PIESZO';
       this.wheelAmmoEls[spec.id] = ammoTxt;
       this.wheelAmmoFills[spec.id] = ammoBarFill;
       this.wheelDriveByBadges[spec.id] = dbBadge;
@@ -4496,14 +4496,14 @@ export class GameHud {
     const quickBar = document.createElement('div');
     quickBar.style.cssText = 'display: flex; align-items: center; gap: 5px; flex-wrap: wrap;';
     const quickSpecs: Array<{ label: string; wid: WeaponId; accent: string }> = [
-      { label: 'BAT [2]', wid: 'bat', accent: '#3ec6ff' },
+      { label: 'KIJ [2]', wid: 'bat', accent: '#3ec6ff' },
       { label: 'KATANA [3]', wid: 'katana', accent: '#3ec6ff' },
-      { label: 'PISTOL [4]', wid: 'pistol', accent: '#ffca3a' },
+      { label: 'PISTOLET [4]', wid: 'pistol', accent: '#ffca3a' },
       { label: 'SMG [5]', wid: 'smg', accent: '#ffca3a' },
-      { label: 'SHOTGUN [6]', wid: 'shotgun', accent: '#ff9f43' },
-      { label: 'RIFLE [7]', wid: 'rifle', accent: '#ff9f43' },
+      { label: 'STRZELBA [6]', wid: 'shotgun', accent: '#ff9f43' },
+      { label: 'KARABIN [7]', wid: 'rifle', accent: '#ff9f43' },
       { label: 'RPG-7 [8]', wid: 'rpg', accent: '#ff4d5a' },
-      { label: 'GRENADE [9]', wid: 'grenade', accent: '#ff6b35' },
+      { label: 'GRANAT [9]', wid: 'grenade', accent: '#ff6b35' },
     ];
     this.wheelQuickCatBtns = [];
     for (const qs of quickSpecs) {
@@ -4530,7 +4530,7 @@ export class GameHud {
       quickBar.appendChild(qb);
     }
     this.wheelQuickSwapBtn = document.createElement('button');
-    this.wheelQuickSwapBtn.textContent = '⇄ SWAP [`]';
+    this.wheelQuickSwapBtn.textContent = '⇄ ZAMIEŃ [`]';
     this.wheelQuickSwapBtn.style.cssText = `
       margin-left: auto;
       background: rgba(62, 198, 255, 0.14);
@@ -4568,8 +4568,8 @@ export class GameHud {
     const hubActions = document.createElement('div');
     hubActions.style.cssText = 'display: flex; align-items: center; gap: 6px;';
     const previewSfxBtn = document.createElement('button');
-    previewSfxBtn.textContent = '🔊 TEST AUDIO';
-    previewSfxBtn.title = 'Preview weapon sound';
+    previewSfxBtn.textContent = '🔊 TEST DŹWIĘKU';
+    previewSfxBtn.title = 'Odsłuchaj dźwięk broni';
     previewSfxBtn.style.cssText = `
       background: rgba(62, 198, 255, 0.16);
       color: #7dd3fc;
@@ -4587,8 +4587,8 @@ export class GameHud {
     });
     const reloadWheelBtn = document.createElement('button');
     this.wheelReloadBtn = reloadWheelBtn;
-    reloadWheelBtn.textContent = '↻ RELOAD [R]';
-    reloadWheelBtn.title = 'Reload weapon [R]';
+    reloadWheelBtn.textContent = '↻ PRZEŁADUJ [R]';
+    reloadWheelBtn.title = 'Przeładuj broń [R]';
     reloadWheelBtn.style.cssText = `
       background: rgba(94, 230, 138, 0.14);
       color: #5ee68a;
@@ -4607,7 +4607,7 @@ export class GameHud {
       this.refreshWheelVisuals();
     });
     const equipBtn = document.createElement('button');
-    equipBtn.textContent = 'EQUIP [ENTER]';
+    equipBtn.textContent = 'WYBIERZ [ENTER]';
     equipBtn.style.cssText = `
       background: rgba(255, 202, 58, 0.2);
       color: #ffca3a;
@@ -4641,9 +4641,9 @@ export class GameHud {
       wrap.append(l, tr, val);
       return [wrap, fl, val];
     };
-    const [dmgRow, dmgFill, dmgVal] = makeStatLine('DMG', '#ff6b6b');
-    const [rateRow, rateFill, rateVal] = makeStatLine('ROF', '#ffca3a');
-    const [rngRow, rngFill, rngVal] = makeStatLine('RNG', '#3ec6ff');
+    const [dmgRow, dmgFill, dmgVal] = makeStatLine('OBR', '#ff6b6b');
+    const [rateRow, rateFill, rateVal] = makeStatLine('SZY', '#ffca3a');
+    const [rngRow, rngFill, rngVal] = makeStatLine('ZAS', '#3ec6ff');
     this.wheelStatDmg = dmgFill;
     this.wheelStatRate = rateFill;
     this.wheelStatRng = rngFill;
@@ -4653,7 +4653,7 @@ export class GameHud {
     statsRow.append(dmgRow, rateRow, rngRow);
 
     const wheelHint = document.createElement('div');
-    wheelHint.textContent = 'HOLD / TAP [TAB] • SCROLL / WASD / [1–9] • CLICK OR RELEASE [TAB] • [`] SWAP • [R] RELOAD';
+    wheelHint.textContent = 'PRZYTRZYMAJ / KLIKNIJ [TAB] • KÓŁKO / WASD / [1–9] • KLIKNIJ LUB PUŚĆ [TAB] • [`] ZAMIEŃ • [R] PRZEŁADUJ';
     wheelHint.style.cssText = `
       font-size: 8.5px;
       font-weight: 800;
@@ -4740,10 +4740,10 @@ export class GameHud {
     this.tireRowEl = document.createElement('div');
     this.tireRowEl.style.cssText = 'display:none;align-items:center;gap:4px;margin-top:6px;';
     const tireLbl = document.createElement('span');
-    tireLbl.textContent = 'TIRES';
+    tireLbl.textContent = 'OPONY';
     tireLbl.style.cssText = 'font-size:8px;font-weight:900;color:#ff8c8c;letter-spacing:0.08em;margin-right:2px;';
     this.tireRowEl.appendChild(tireLbl);
-    const tireNames = ['FL', 'FR', 'RL', 'RR'];
+    const tireNames = ['PL', 'PP', 'TL', 'TP'];
     this.tireChips = [];
     for (const tn of tireNames) {
       const chip = document.createElement('span');
@@ -4791,7 +4791,7 @@ export class GameHud {
       text-align: center;
     `;
     const bustTitle = document.createElement('div');
-    bustTitle.textContent = 'POLICE ARE ARRESTING YOU!';
+    bustTitle.textContent = 'POLICJA CIĘ ARESZTUJE!';
     bustTitle.style.cssText = `font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: #ff6b6b; margin-bottom: 4px;`;
     const [bRow, bFill] = this.makeBar('#ff3b3b', '#331111', 8);
     this.bustFill = bFill;
@@ -4957,7 +4957,7 @@ export class GameHud {
     this.heistHeatWrap = document.createElement('div');
     this.heistHeatWrap.style.cssText = 'display:none;flex-direction:column;gap:2px;';
     const hLbl = document.createElement('div');
-    hLbl.textContent = 'DRILL HEAT ([R]/[E] COOL)';
+    hLbl.textContent = 'TEMP. WIERTŁA ([R]/[E] CHŁODZENIE)';
     hLbl.style.cssText = 'font-size:9px;font-weight:800;color:#ffaa66;';
     const heatTrack = document.createElement('div');
     heatTrack.style.cssText = 'width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,0.12);overflow:hidden;';
@@ -5028,7 +5028,7 @@ export class GameHud {
       text-align: center;
       line-height: 1.35;
     `;
-    hints.textContent = 'WASD Move • E/F Enter/Exit • 1-9 / TAB Weapons • C Camera (1P/3P) • LMB Fire • RMB / X Aim • R Reload • Q Radio • M Map • Gamepad Supported';
+    hints.textContent = 'WASD Ruch • E/F Wsiądź/Wysiądź • 1-9 / TAB Broń • C Kamera (1P/3P) • LPM Strzał • PPM / X Celuj • R Przeładuj • Q Radio • M Mapa • Obsługa pada';
     // Live Gang Recruitment & Co-op Activity Ticker Strip (stacked neatly above key hints)
     this.mpTickerWrap = document.createElement('div');
     this.mpTickerWrap.id = 'mp-gang-recruitment-ticker';
@@ -5047,7 +5047,7 @@ export class GameHud {
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
     `;
     this.mpTickerBadgeEl = document.createElement('span');
-    this.mpTickerBadgeEl.textContent = '● GANGS LIVE';
+    this.mpTickerBadgeEl.textContent = '● GANGI NA ŻYWO';
     this.mpTickerBadgeEl.style.cssText = 'font-size:8px;font-weight:900;letter-spacing:0.08em;padding:2px 6px;border-radius:4px;background:rgba(255,94,196,0.2);border:1px solid rgba(255,94,196,0.58);color:#ff8ed4;white-space:nowrap;flex-shrink:0;';
 
     this.mpTickerTextEl = document.createElement('div');
@@ -5076,7 +5076,7 @@ export class GameHud {
     const tickNext = makeTickNavBtn('▶', 1);
 
     this.mpTickerActionBtn = document.createElement('button');
-    this.mpTickerActionBtn.textContent = '★ CREATE GANG';
+    this.mpTickerActionBtn.textContent = '★ ZAŁÓŻ GANG';
     this.mpTickerActionBtn.style.cssText = 'padding:3px 8px;border-radius:4px;border:none;background:#ff5ec4;color:#0b111a;font-size:8.5px;font-weight:900;letter-spacing:0.04em;cursor:pointer;white-space:nowrap;';
     this.mpTickerActionBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -5148,7 +5148,7 @@ export class GameHud {
       color: #e2e8f0;
     `;
     const restartBtn = document.createElement('button');
-    restartBtn.textContent = 'PLAY AGAIN';
+    restartBtn.textContent = 'ZAGRAJ PONOWNIE';
     restartBtn.style.cssText = `
       margin-top: 8px;
       background: #ffca3a;
@@ -5199,7 +5199,7 @@ export class GameHud {
       z-index: 44;
     `;
     this.cinemaTag = document.createElement('div');
-    this.cinemaTag.title = 'Click or press [F8] to switch cinematic angle';
+    this.cinemaTag.title = 'Kliknij lub naciśnij [F8], aby zmienić ujęcie filmowe';
     this.cinemaTag.style.cssText = `
       position: fixed;
       right: 22px;
@@ -5224,7 +5224,7 @@ export class GameHud {
     });
 
     this.actionReplayBtn = document.createElement('button');
-    this.actionReplayBtn.textContent = '▶ ACTION REPLAY [I]';
+    this.actionReplayBtn.textContent = '▶ POWTÓRKA AKCJI [I]';
     this.actionReplayBtn.style.cssText = `
       display: none;
       position: fixed;
@@ -5284,7 +5284,7 @@ export class GameHud {
     this.charHeroSub = document.createElement('div');
     this.charHeroSub.style.cssText = 'font-size:14px;font-weight:600;color:#dbe7f7;text-shadow:0 2px 10px rgba(0,0,0,0.9);margin-top:2px;';
     const dragHint = document.createElement('div');
-    dragHint.textContent = 'Drag mouse to rotate character preview';
+    dragHint.textContent = 'Przeciągnij myszą, aby obrócić podgląd postaci';
     dragHint.style.cssText = 'font-size:11px;font-weight:600;color:rgba(219,231,247,0.78);margin-top:10px;letter-spacing:0.04em;';
     leftHero.append(heroEyebrow, this.charHeroTitle, this.charHeroSub, dragHint);
 
@@ -5311,9 +5311,9 @@ export class GameHud {
     const pHeader = document.createElement('div');
     pHeader.style.cssText = 'display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:8px;';
     const pHText = document.createElement('div');
-    pHText.textContent = 'CHARACTER CREATOR';
+    pHText.textContent = 'KREATOR POSTACI';
     pHText.style.cssText = 'font-size:13px;font-weight:900;letter-spacing:0.14em;color:#ffd23f;';
-    const randBtn = this.makeMiniBtn('RANDOMIZE', () => {
+    const randBtn = this.makeMiniBtn('LOSUJ', () => {
       this.currentCharCfg = randomizeCharacter();
       this.renderCharSelectUI();
       this.charChangeCb(cloneCharacterConfig(this.currentCharCfg));
@@ -5324,7 +5324,7 @@ export class GameHud {
     this.charPanelBody.style.cssText = 'flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:11px;padding-right:4px;';
 
     const spawnBtn = document.createElement('button');
-    spawnBtn.textContent = 'ENTER LOS SANTOS  ▶';
+    spawnBtn.textContent = 'WEJDŹ DO LOS SANTOS  ▶';
     spawnBtn.style.cssText = `
       width: 100%;
       padding: 13px 16px;
@@ -5376,7 +5376,7 @@ export class GameHud {
     };
 
     // 1. Skin Presets (3x2 grid)
-    const skinSec = section('CHARACTER / SKIN');
+    const skinSec = section('POSTAĆ / SKIN');
     const skinGrid = document.createElement('div');
     skinGrid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;';
     for (const preset of CHARACTER_SKINS) {
@@ -5407,14 +5407,14 @@ export class GameHud {
     this.charPanelBody.appendChild(skinSec);
 
     // 2. Outfit Style
-    const outSec = section('OUTFIT');
+    const outSec = section('STRÓJ');
     const outRow = document.createElement('div');
     outRow.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:5px;';
     const outfits: Array<{ id: OutfitStyle; label: string }> = [
-      { id: 'street', label: 'STREET' },
-      { id: 'jacket', label: 'JACKET' },
-      { id: 'vest', label: 'VEST' },
-      { id: 'suit', label: 'SUIT' },
+      { id: 'street', label: 'ULICA' },
+      { id: 'jacket', label: 'KURTKA' },
+      { id: 'vest', label: 'KAMIZELKA' },
+      { id: 'suit', label: 'GARNITUR' },
     ];
     for (const o of outfits) {
       const active = cfg.outfitStyle === o.id;
@@ -5453,20 +5453,20 @@ export class GameHud {
       this.charPanelBody.appendChild(sec);
     };
 
-    makeSwatchRow('SKIN TONE', SKIN_TONES, cfg.skinColor, (c) => apply({ skinColor: c, skinId: 'custom' }));
-    makeSwatchRow('TOP COLOR', TOP_SWATCHES, cfg.shirtColor, (c) => apply({ shirtColor: c, hatColor: c, bandanaColor: c, skinId: 'custom' }));
-    makeSwatchRow('PANTS COLOR', PANTS_SWATCHES, cfg.pantsColor, (c) => apply({ pantsColor: c, skinId: 'custom' }));
-    makeSwatchRow('HAIR COLOR', HAIR_SWATCHES, cfg.hairColor, (c) => apply({ hairColor: c, skinId: 'custom' }));
+    makeSwatchRow('KARNACJA', SKIN_TONES, cfg.skinColor, (c) => apply({ skinColor: c, skinId: 'custom' }));
+    makeSwatchRow('KOLOR GÓRY', TOP_SWATCHES, cfg.shirtColor, (c) => apply({ shirtColor: c, hatColor: c, bandanaColor: c, skinId: 'custom' }));
+    makeSwatchRow('KOLOR SPODNI', PANTS_SWATCHES, cfg.pantsColor, (c) => apply({ pantsColor: c, skinId: 'custom' }));
+    makeSwatchRow('KOLOR WŁOSÓW', HAIR_SWATCHES, cfg.hairColor, (c) => apply({ hairColor: c, skinId: 'custom' }));
 
     // 3. Headgear
-    const hatSec = section('HEADGEAR');
+    const hatSec = section('NAKRYCIE GŁOWY');
     const hatRow = document.createElement('div');
     hatRow.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:5px;';
     const hats: Array<{ id: HatStyle; label: string }> = [
-      { id: 'none', label: 'NONE' },
-      { id: 'cap', label: 'CAP' },
+      { id: 'none', label: 'BRAK' },
+      { id: 'cap', label: 'CZAPKA' },
       { id: 'beanie', label: 'BEANIE' },
-      { id: 'fedora', label: 'FEDORA' },
+      { id: 'fedora', label: 'KAPELUSZ' },
     ];
     for (const h of hats) {
       const active = cfg.hatStyle === h.id;
@@ -5485,15 +5485,15 @@ export class GameHud {
     this.charPanelBody.appendChild(hatSec);
 
     // 4. Accessories toggles
-    const accSec = section('ACCESSORIES');
+    const accSec = section('AKCESORIA');
     const accGrid = document.createElement('div');
     accGrid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;';
     const toggles: Array<{ label: string; active: boolean; toggle: () => void }> = [
-      { label: 'SHADES', active: cfg.hasSunglasses, toggle: () => apply({ hasSunglasses: !cfg.hasSunglasses, skinId: 'custom' }) },
+      { label: 'OKULARY', active: cfg.hasSunglasses, toggle: () => apply({ hasSunglasses: !cfg.hasSunglasses, skinId: 'custom' }) },
       { label: 'BANDANA', active: cfg.hasBandana, toggle: () => apply({ hasBandana: !cfg.hasBandana, skinId: 'custom' }) },
-      { label: 'CHAIN', active: cfg.hasChain, toggle: () => apply({ hasChain: !cfg.hasChain, skinId: 'custom' }) },
-      { label: 'BACKPACK', active: cfg.hasBackpack, toggle: () => apply({ hasBackpack: !cfg.hasBackpack, skinId: 'custom' }) },
-      { label: 'BEARD', active: cfg.hasBeard, toggle: () => apply({ hasBeard: !cfg.hasBeard, skinId: 'custom' }) },
+      { label: 'ŁAŃCUCH', active: cfg.hasChain, toggle: () => apply({ hasChain: !cfg.hasChain, skinId: 'custom' }) },
+      { label: 'PLECAK', active: cfg.hasBackpack, toggle: () => apply({ hasBackpack: !cfg.hasBackpack, skinId: 'custom' }) },
+      { label: 'BRODA', active: cfg.hasBeard, toggle: () => apply({ hasBeard: !cfg.hasBeard, skinId: 'custom' }) },
     ];
     for (const tg of toggles) {
       const b = document.createElement('button');
@@ -5511,13 +5511,13 @@ export class GameHud {
     this.charPanelBody.appendChild(accSec);
 
     // 5. Build
-    const bSec = section('BUILD');
+    const bSec = section('SYLWETKA');
     const bRow = document.createElement('div');
     bRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;';
     const builds: Array<{ id: BuildSize; label: string }> = [
-      { id: 'slim', label: 'SLIM' },
+      { id: 'slim', label: 'SZCZUPŁA' },
       { id: 'standard', label: 'STANDARD' },
-      { id: 'heavy', label: 'HEAVY' },
+      { id: 'heavy', label: 'MASYWNA' },
     ];
     for (const bl of builds) {
       const active = cfg.build === bl.id;
@@ -5608,13 +5608,13 @@ export class GameHud {
       this.lastHintMode = hintKey;
       if (hintKey === 'pad_car') {
         this.controlsHintEl.textContent =
-          `🎮 ${s.gamepadName || 'PAD'}: LS Steer • RS Camera • RT Gas • LT Brake • A Handbrake • B Nitro • Y Exit • RB Drive-By • LB Weapon • D-Pad Radio/Map`;
+          `🎮 ${s.gamepadName || 'PAD'}: LS Skręt • RS Kamera • RT Gaz • LT Hamulec • A Ręczny • B Nitro • Y Wyjdź • RB Z auta • LB Broń • Krzyżak Radio/Mapa`;
       } else if (hintKey === 'pad_foot') {
         this.controlsHintEl.textContent =
-          `🎮 ${s.gamepadName || 'PAD'}: LS Move • RS Camera • A Sprint • RT Fire • LT Aim • X Reload • Y Enter • LB Weapon Wheel • Back Camera • D-Pad ↓ Map`;
+          `🎮 ${s.gamepadName || 'PAD'}: LS Ruch • RS Kamera • A Sprint • RT Strzał • LT Celuj • X Przeładuj • Y Wsiądź • LB Koło broni • Back Kamera • Krzyżak ↓ Mapa`;
       } else {
         this.controlsHintEl.textContent =
-          'WASD Move • E/F Enter/Exit • 1-9 / TAB Weapons • C Camera (1P/3P) • LMB Fire • RMB / X Aim • R Reload • Q Radio • M Map • Gamepad Supported';
+          'WASD Ruch • E/F Wsiądź/Wyjdź • 1-9 / TAB Broń • C Kamera (1P/3P) • LPM Strzał • PPM / X Celuj • R Przeładuj • Q Radio • M Mapa • Obsługa pada';
       }
     }
 
@@ -5624,9 +5624,9 @@ export class GameHud {
     const cinOn = !!s.cinematicModeActive;
     this.cinemaBtn.style.background = cinOn ? 'rgba(255, 210, 63, 0.24)' : 'rgba(14, 18, 26, 0.84)';
     this.cinemaBtn.style.borderColor = cinOn ? '#ffd23f' : 'rgba(255, 210, 63, 0.58)';
-    this.cinemaBtn.textContent = cinOn ? 'CINEMA: ON [F6]' : 'CINEMA [F6]';
+    this.cinemaBtn.textContent = cinOn ? 'KINO: WŁ [F6]' : 'KINO [F6]';
     if (showBars && s.cinematicLabel) {
-      this.cinemaTag.textContent = cinOn ? `${s.cinematicLabel} • [F8] ANGLE` : s.cinematicLabel;
+      this.cinemaTag.textContent = cinOn ? `${s.cinematicLabel} • [F8] UJĘCIE` : s.cinematicLabel;
       this.cinemaTag.style.opacity = '1';
       this.cinemaTag.style.pointerEvents = cinOn ? 'auto' : 'none';
       this.cinemaTag.style.borderColor = s.slowMoActive ? 'rgba(62,198,255,0.65)' : 'rgba(255,210,63,0.55)';
@@ -5736,35 +5736,35 @@ export class GameHud {
     if (s.mode === 'playing' && (s.wantedLevel > 0 || curHeat >= 18)) {
       this.wantedBarWrap.style.display = 'block';
       const tierLabels = [
-        'PURSUIT RISK',
-        '★ LSPD PATROL',
-        '★★ ROADBLOCKS',
-        '★★★ SPIKES & HELICOPTER',
-        '★★★★ HEAVY SWAT BLOCKS',
-        '★★★★★ FULL MANHUNT',
+        'RYZYKO POŚCIGU',
+        '★ PATROL POLICJI',
+        '★★ BLOKADY DRÓG',
+        '★★★ KOLCZATKI I ŚMIGŁOWIEC',
+        '★★★★ CIĘŻKIE BLOKADY SWAT',
+        '★★★★★ PEŁNA OBŁAWA',
       ];
       this.wantedBarLabel.textContent = tierLabels[Math.min(5, Math.max(0, s.wantedLevel))];
       if (s.wantedLevel === 0) {
         this.wantedBarWrap.style.borderColor = 'rgba(255, 173, 66, 0.45)';
         this.wantedBarLabel.style.color = '#ffbe3b';
-        this.wantedBadgeEl.textContent = 'LSPD WARNING';
+        this.wantedBadgeEl.textContent = 'OSTRZEŻENIE POLICJI';
         this.wantedBadgeEl.style.color = '#ffbe3b';
         this.wantedBadgeEl.style.background = 'rgba(255, 173, 66, 0.16)';
         this.wantedBadgeEl.style.borderColor = 'rgba(255, 173, 66, 0.5)';
         this.wantedUnitsEl.textContent = s.inVehicle
-          ? 'Patrol nearby • Slow down or stop drifting'
-          : 'Patrol nearby • Holster weapon to avoid 1★';
+          ? 'Patrol w pobliżu • Zwolnij lub przestań driftować'
+          : 'Patrol w pobliżu • Schowaj broń, aby uniknąć 1★';
         this.wantedBarFill.style.background = '#ff9f43';
         this.wantedBarFill.style.width = `${Math.min(100, curHeat)}%`;
       } else if (s.wantedFlashing) {
         this.wantedBarWrap.style.borderColor = 'rgba(86, 200, 255, 0.48)';
         this.wantedBarLabel.style.color = '#7dd3fc';
-        this.wantedBadgeEl.textContent = 'EVADING...';
+        this.wantedBadgeEl.textContent = 'UCIECZKA...';
         this.wantedBadgeEl.style.color = '#7dd3fc';
         this.wantedBadgeEl.style.background = 'rgba(56, 189, 248, 0.18)';
         this.wantedBadgeEl.style.borderColor = 'rgba(56, 189, 248, 0.5)';
         const units = `🚓 ${s.wantedCruiserCount ?? 0}  •  🚧 ${s.wantedRoadblockCount ?? 0}  •  🚁 ${s.wantedHeliCount ?? 0}`;
-        this.wantedUnitsEl.textContent = `${units} • ${s.wantedTacticalNote ?? 'Stay out of sight'}`;
+        this.wantedUnitsEl.textContent = `${units} • ${s.wantedTacticalNote ?? 'Pozostań poza zasięgiem wzroku'}`;
         this.wantedBarFill.style.background = '#56c8ff';
         this.wantedBarFill.style.width = `${Math.min(100, Math.max(4, s.evadeProgress * 100))}%`;
       } else {
@@ -5772,7 +5772,7 @@ export class GameHud {
         this.wantedBarWrap.style.borderColor = `${spottedCol}77`;
         this.wantedBarLabel.style.color = '#fca5a5';
         const nextStarSuffix = s.wantedLevel < 5 && s.wantedSpotted ? ` • ${Math.round(curHeat)}%→★` : '';
-        this.wantedBadgeEl.textContent = `${s.wantedSpotted ? 'SPOTTED' : 'WANTED'}${nextStarSuffix}`;
+        this.wantedBadgeEl.textContent = `${s.wantedSpotted ? 'NAMIERZONY' : 'POSZUKIWANY'}${nextStarSuffix}`;
         this.wantedBadgeEl.style.color = spottedCol;
         this.wantedBadgeEl.style.background = s.wantedSpotted ? 'rgba(255,59,74,0.22)' : 'rgba(255,159,67,0.18)';
         this.wantedBadgeEl.style.borderColor = `${spottedCol}88`;
@@ -5810,7 +5810,7 @@ export class GameHud {
         this.driftBadgeEl.style.display = 'block';
         this.driftBadgeEl.style.borderColor = '#46f09e';
         this.driftBadgeEl.style.color = '#46f09e';
-        this.driftBadgeEl.textContent = `+${s.driftBanked} DRIFT BOOST!`;
+        this.driftBadgeEl.textContent = `+${s.driftBanked} BONUS DRIFTU!`;
       } else if (s.drifting && (s.driftScore ?? 0) >= 15 && s.mode === 'playing') {
         const mult = s.driftMultiplier ?? 1;
         this.driftBadgeEl.style.display = 'block';
@@ -5822,7 +5822,7 @@ export class GameHud {
         this.driftBadgeEl.style.display = 'block';
         this.driftBadgeEl.style.borderColor = warnFlash ? '#ff3b4a' : '#ff9f43';
         this.driftBadgeEl.style.color = warnFlash ? '#ff6b78' : '#ffd23f';
-        this.driftBadgeEl.textContent = '⚠ BLOWN TIRES';
+        this.driftBadgeEl.textContent = '⚠ PRZEBITE OPONY';
       } else {
         this.driftBadgeEl.style.display = 'none';
       }
@@ -5843,7 +5843,7 @@ export class GameHud {
       this.speedWrap.style.opacity = '0.35';
       this.speedNum.textContent = '—';
       this.gearEl.textContent = '';
-      this.carNameEl.textContent = 'ON FOOT';
+      this.carNameEl.textContent = 'PIESZO';
       this.rpmFill.style.width = '0%';
       this.rpmFill.style.boxShadow = 'none';
       this.nitroFill.style.width = '0%';
@@ -5879,7 +5879,7 @@ export class GameHud {
       this.eventBadgeEl.style.top = topCenterOccupied ? '108px' : '16px';
       this.eventBadgeEl.style.borderColor = '#ffbe3b';
       this.eventBadgeEl.style.color = '#ffe082';
-      this.eventBadgeEl.textContent = `🎯 AMMU-NATION RANGE • ${rc.timeLeft.toFixed(1)}s • ${rc.hits} HITS (BEST ${rc.bestHits})`;
+      this.eventBadgeEl.textContent = `🎯 STRZELNICA AMMU-NATION • ${rc.timeLeft.toFixed(1)}s • ${rc.hits} TRAFIEŃ (REKORD ${rc.bestHits})`;
     } else if (s.mode === 'playing' && s.worldEvent) {
       const we = s.worldEvent;
       this.eventBadgeEl.style.display = 'flex';
@@ -5898,13 +5898,13 @@ export class GameHud {
       this.turfWarWrap.style.display = 'flex';
       this.turfWarWrap.style.borderColor = tw.underAttack ? '#ff2e44' : tw.color;
       this.turfWarTitleEl.textContent = tw.underAttack
-        ? `DEFENSE: ${tw.name} (${tw.faction})!`
-        : `TURF WAR: ${tw.name} (${tw.faction})`;
+        ? `OBRONA: ${tw.name} (${tw.faction})!`
+        : `WOJNA O DZIELNICĘ: ${tw.name} (${tw.faction})`;
       this.turfWarTitleEl.style.color = tw.underAttack ? '#ff5c6c' : tw.color;
       const bossTag = tw.bossAlive ? ' • BOSS!' : '';
       this.turfWarMetaEl.textContent = tw.underAttack
-        ? `ENEMIES: ${tw.enemiesAlive}${bossTag} • ${tw.defenseTimer ?? 0}s`
-        : `ENEMIES: ${tw.enemiesAlive}${bossTag} • WAVE ${tw.wave}/${tw.maxWaves} • ${pct}%`;
+        ? `WROGOWIE: ${tw.enemiesAlive}${bossTag} • ${tw.defenseTimer ?? 0}s`
+        : `WROGOWIE: ${tw.enemiesAlive}${bossTag} • FALA ${tw.wave}/${tw.maxWaves} • ${pct}%`;
       this.turfWarFillEl.style.width = `${pct}%`;
       this.turfWarFillEl.style.background = tw.underAttack
         ? '#ff2e44'
@@ -5913,8 +5913,8 @@ export class GameHud {
           : tw.color;
       const dropName = tw.weaponDrop ? (WEAPON_PRESETS[tw.weaponDrop]?.name ?? tw.weaponDrop.toUpperCase()) : '';
       this.turfWarPerkEl.textContent = tw.underAttack
-        ? 'DEFEND TERRITORY TO KEEP PERK & TRIBUTE!'
-        : `PERK: ${tw.perkLabel ?? ''}  •  DROP: ${dropName}  •  +$${(tw.reward ?? 0).toLocaleString('en-US')}`;
+        ? 'OBROŃ DZIELNICĘ, ABY ZACHOWAĆ BONUS I HARACZ!'
+        : `BONUS: ${tw.perkLabel ?? ''}  •  ŁUP: ${dropName}  •  +$${(tw.reward ?? 0).toLocaleString('en-US')}`;
     } else {
       this.turfWarWrap.style.display = 'none';
     }
@@ -5928,12 +5928,12 @@ export class GameHud {
       this.territoryEmpireEl.replaceChildren();
       const head = document.createElement('span');
       head.style.color = '#3dff9e';
-      head.textContent = `TERRITORIES: ${owned}/${total}`;
+      head.textContent = `TERYTORIA: ${owned}/${total}`;
       this.territoryEmpireEl.appendChild(head);
       if (perks.length === 0) {
         const hint = document.createElement('span');
         hint.style.color = '#a6b8d0';
-        hint.textContent = '• CLICK A ZONE ON MAP TO SET GPS';
+        hint.textContent = '• KLIKNIJ STREFĘ NA MAPIE, ABY USTAWIĆ GPS';
         this.territoryEmpireEl.appendChild(hint);
       } else {
         for (const pk of perks.slice(0, 6)) {
@@ -5958,30 +5958,30 @@ export class GameHud {
       this.skyBadgeEl.style.display = 'block';
       const alt = Math.round(s.altitudeM ?? 0);
       if (s.inHelicopter) {
-        const spotTxt = s.heliSpotlightOn ? 'SPOTLIGHT: ON' : 'SPOTLIGHT: OFF';
+        const spotTxt = s.heliSpotlightOn ? 'SZPERACZ: WŁ' : 'SZPERACZ: WYŁ';
         const ap = s.aerialPursuit;
         if (ap && ap.active) {
           const pct = Math.round(ap.lockProgress * 100);
-          const lockLabel = ap.lockedOn ? `LOCKED ON ${pct}%` : `SEARCHING (${pct}%)`;
-          this.skyBadgeEl.textContent = `${s.inPoliceHeli ? 'POLICE AIR' : 'MAVERICK'} • ${alt}m • ${ap.targetName} ${ap.distM}m • ${lockLabel} • ${ap.timeLeft}s  |  [L] ${spotTxt} • [O] CANCEL`;
+          const lockLabel = ap.lockedOn ? `NAMIERZONY ${pct}%` : `SZUKANIE (${pct}%)`;
+          this.skyBadgeEl.textContent = `${s.inPoliceHeli ? 'LOTNICTWO POLICJI' : 'MAVERICK'} • ${alt}m • ${ap.targetName} ${ap.distM}m • ${lockLabel} • ${ap.timeLeft}s  |  [L] ${spotTxt} • [O] ANULUJ`;
           this.skyBadgeEl.style.borderColor = ap.lockedOn ? 'rgba(255, 107, 53, 0.9)' : 'rgba(56, 189, 248, 0.8)';
           this.skyBadgeEl.style.color = ap.lockedOn ? '#ffb385' : '#9ee8ff';
         } else {
-          this.skyBadgeEl.textContent = `${s.inPoliceHeli ? 'POLICE AIR UNIT' : 'MAVERICK'} • ${alt}m  |  [L] ${spotTxt} • [O] AERIAL PURSUIT • [F] PARACHUTE`;
+          this.skyBadgeEl.textContent = `${s.inPoliceHeli ? 'ŚMIGŁOWIEC POLICJI' : 'MAVERICK'} • ${alt}m  |  [L] ${spotTxt} • [O] POŚCIG POWIETRZNY • [F] SPADOCHRON`;
           this.skyBadgeEl.style.borderColor = s.inPoliceHeli ? 'rgba(56, 189, 248, 0.75)' : 'rgba(38, 230, 255, 0.6)';
           this.skyBadgeEl.style.color = s.inPoliceHeli ? '#b8ecff' : '#8ceeff';
         }
       } else if (s.parachuteOpen) {
-        this.skyBadgeEl.textContent = `PARACHUTE • ${alt}m  |  WASD: STEER`;
+        this.skyBadgeEl.textContent = `SPADOCHRON • ${alt}m  |  WASD: STEROWANIE`;
         this.skyBadgeEl.style.borderColor = 'rgba(94, 230, 138, 0.65)';
         this.skyBadgeEl.style.color = '#7df7a6';
       } else if (s.skydiving) {
-        this.skyBadgeEl.textContent = `FREEFALL • ${alt}m  |  SPACE: OPEN PARACHUTE`;
+        this.skyBadgeEl.textContent = `SWOBODNY SPADEK • ${alt}m  |  SPACJA: OTWÓRZ SPADOCHRON`;
         this.skyBadgeEl.style.borderColor = 'rgba(255, 196, 61, 0.7)';
         this.skyBadgeEl.style.color = '#ffd770';
       } else {
-        const chuteLabel = s.hasParachute ? ' • PARACHUTE READY' : '';
-        this.skyBadgeEl.textContent = `HELIPAD • ${alt}m${chuteLabel}`;
+        const chuteLabel = s.hasParachute ? ' • SPADOCHRON GOTOWY' : '';
+        this.skyBadgeEl.textContent = `LĄDOWISKO • ${alt}m${chuteLabel}`;
         this.skyBadgeEl.style.borderColor = 'rgba(38, 230, 255, 0.42)';
         this.skyBadgeEl.style.color = '#9deeff';
       }
@@ -5995,7 +5995,7 @@ export class GameHud {
       this.heistWrap.style.display = 'flex';
       this.heistTitleEl.textContent = `◆ ${hs.title}`;
       this.heistObjEl.textContent = hs.objective;
-      this.heistMetaEl.textContent = `CREW: ${hs.crewAlive}/2 • SWAT: ${hs.enemiesAlive} • LOOT: ${hs.lootTaken}/${hs.lootTotal}`;
+      this.heistMetaEl.textContent = `EKIPA: ${hs.crewAlive}/2 • SWAT: ${hs.enemiesAlive} • ŁUP: ${hs.lootTaken}/${hs.lootTotal}`;
       if (hs.phase === 'drill') {
         this.heistBarFill.style.width = `${Math.round(hs.drillProgress * 100)}%`;
         this.heistBarFill.style.background = hs.drillJammed ? '#ff3b4a' : '#ffcf48';
@@ -6053,14 +6053,14 @@ export class GameHud {
         : sc.transmitting
           ? '0 0 10px #ff4d5a'
           : '0 0 6px #38bdf8';
-      this.scannerPwrBtn.textContent = sc.enabled ? 'ON' : 'OFF';
+      this.scannerPwrBtn.textContent = sc.enabled ? 'WŁ' : 'WYŁ';
       this.scannerPwrBtn.style.color = sc.enabled ? '#5ee68a' : '#94a3b8';
       this.scannerVoiceBtn.textContent = sc.voiceEnabled ? '🎙' : '🔇';
       this.scannerVoiceBtn.style.opacity = sc.voiceEnabled ? '1' : '0.5';
 
       this.scannerActiveEl.textContent = sc.enabled
         ? `[${sc.activeCode}] ${sc.activeCallsign}: ${sc.activeTranscript}`
-        : 'SCANNER OFF';
+        : 'SKANER WYŁĄCZONY';
       this.scannerActiveEl.style.color = sc.transmitting ? '#f8fafc' : '#94a3b8';
 
       // Draw live radio oscilloscope waveform (~24 Hz cap when visible)
@@ -6089,7 +6089,7 @@ export class GameHud {
       this.scannerBodyEl.style.display = this.scannerExpanded ? 'flex' : 'none';
       this.scannerExpandBtn.textContent = this.scannerExpanded ? '▴' : '▾';
       if (this.scannerExpanded) {
-        this.scannerUnitsEl.textContent = `UNITS: ${sc.policeCount}  •  AIR: ${sc.heliCount}  •  BLOCKS: ${sc.roadblockCount}`;
+        this.scannerUnitsEl.textContent = `JEDNOSTKI: ${sc.policeCount}  •  ŚMIGŁOWCE: ${sc.heliCount}  •  BLOKADY: ${sc.roadblockCount}`;
         const hash = sc.entries.map((e) => e.id).join(',');
         if (hash !== this.scannerRenderedHash) {
           this.scannerRenderedHash = hash;
@@ -6144,14 +6144,14 @@ export class GameHud {
       this.stuntPopupWrap.style.boxShadow = `0 14px 36px rgba(0,0,0,0.62), 0 0 28px ${col}44`;
       this.stuntPopupTitle.textContent = sp.landed
         ? `${sp.tier} — ${sp.title}`
-        : `AIR TIME • ${sp.camAngleLabel}`;
+        : `W POWIETRZU • ${sp.camAngleLabel}`;
       this.stuntPopupTitle.style.color = col;
       this.stuntPopupTitle.style.textShadow = `0 0 12px ${col}70`;
       this.stuntPopupSub.textContent = sp.landed
         ? sp.isUnique
-          ? `★ UNIQUE STUNT BONUS  •  ${sp.flipLabel || 'CLEAN LANDING'}`
-          : sp.flipLabel || 'CLEAN LANDING'
-        : 'W/S: FLIP  •  A/D: BARREL ROLL';
+          ? `★ BONUS ZA UNIKALNY SKOK  •  ${sp.flipLabel || 'CZYSTE LĄDOWANIE'}`
+          : sp.flipLabel || 'CZYSTE LĄDOWANIE'
+        : 'W/S: SALTO  •  A/D: BECZKA';
       const flipCount = sp.flips + sp.rolls;
       const airTxt = sp.airtime.toFixed(1);
       const distTxt = sp.distance.toFixed(1);
@@ -6165,14 +6165,14 @@ export class GameHud {
             <div style="font-size:13px;font-weight:900;color:${accent};font-variant-numeric:tabular-nums;">${val}</div>
           </div>`;
         this.stuntPopupStats.innerHTML =
-          cell('AIRTIME', `${airTxt}s`, '#67e8f9') +
-          cell('DIST', `${distTxt}m`, '#fde047') +
-          cell('HEIGHT', `${heightTxt}m`, '#c084fc') +
-          cell('FLIPS', `${flipCount}×`, flipCount > 0 ? '#ff6ec7' : '#e2e8f0');
+          cell('LOT', `${airTxt}s`, '#67e8f9') +
+          cell('DYSTANS', `${distTxt}m`, '#fde047') +
+          cell('WYSOKOŚĆ', `${heightTxt}m`, '#c084fc') +
+          cell('OBROTY', `${flipCount}×`, flipCount > 0 ? '#ff6ec7' : '#e2e8f0');
       }
       this.stuntPopupReward.textContent = sp.landed
-        ? `+${sp.score.toLocaleString()} PTS   •   +$${sp.cash.toLocaleString()}`
-        : `EST. +${sp.score.toLocaleString()} PTS   •   +$${sp.cash.toLocaleString()}`;
+        ? `+${sp.score.toLocaleString()} PKT   •   +$${sp.cash.toLocaleString()}`
+        : `SZAC. +${sp.score.toLocaleString()} PKT   •   +$${sp.cash.toLocaleString()}`;
       this.stuntPopupReward.style.color = sp.landed ? '#5ee68a' : '#ffbe3b';
     } else {
       this.stuntPopupWrap.style.opacity = '0';
@@ -6197,44 +6197,44 @@ export class GameHud {
               </div>
               <div style="font-size:9.5px;color:#94a3b8;margin-top:2px;">${a.desc}</div>
             </div>
-            <button data-ammu="${a.id}" ${has ? 'disabled' : ''} style="flex-shrink:0;padding:6px 10px;border-radius:6px;font-size:10px;font-weight:900;cursor:${has ? 'default' : 'pointer'};border:1px solid ${has ? a.accent : canAfford ? '#ffbe3b' : '#475569'};background:${has ? `${a.accent}26` : canAfford ? 'rgba(255,190,59,0.2)' : 'rgba(51,65,85,0.4)'};color:${has ? a.accent : canAfford ? '#ffd97a' : '#64748b'};">${has ? 'INSTALLED' : `$${a.price}`}</button>
+            <button data-ammu="${a.id}" ${has ? 'disabled' : ''} style="flex-shrink:0;padding:6px 10px;border-radius:6px;font-size:10px;font-weight:900;cursor:${has ? 'default' : 'pointer'};border:1px solid ${has ? a.accent : canAfford ? '#ffbe3b' : '#475569'};background:${has ? `${a.accent}26` : canAfford ? 'rgba(255,190,59,0.2)' : 'rgba(51,65,85,0.4)'};color:${has ? a.accent : canAfford ? '#ffd97a' : '#64748b'};">${has ? 'ZAMONTOWANO' : `$${a.price}`}</button>
           </div>`;
         }).join('');
         const supplies = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);">
-          <button data-ammu="ammo" style="padding:8px;border-radius:8px;font-size:10.5px;font-weight:900;cursor:pointer;border:1px solid rgba(255,190,59,0.55);background:rgba(255,190,59,0.14);color:#ffd97a;">REFILL ALL AMMO — $${AMMO_REFILL_PRICE}</button>
-          <button data-ammu="armor" style="padding:8px;border-radius:8px;font-size:10.5px;font-weight:900;cursor:pointer;border:1px solid rgba(56,189,248,0.55);background:rgba(56,189,248,0.14);color:#7dd3fc;">BODY ARMOR 100% — $${ARMOR_VEST_PRICE}</button>
+          <button data-ammu="ammo" style="padding:8px;border-radius:8px;font-size:10.5px;font-weight:900;cursor:pointer;border:1px solid rgba(255,190,59,0.55);background:rgba(255,190,59,0.14);color:#ffd97a;">UZUPEŁNIJ AMUNICJĘ — $${AMMO_REFILL_PRICE}</button>
+          <button data-ammu="armor" style="padding:8px;border-radius:8px;font-size:10.5px;font-weight:900;cursor:pointer;border:1px solid rgba(56,189,248,0.55);background:rgba(56,189,248,0.14);color:#7dd3fc;">KAMIZELKA 100% — $${ARMOR_VEST_PRICE}</button>
         </div>`;
         this.ammuBodyEl.innerHTML = rows + supplies;
       }
     }
 
     // Mute / Camera button text
-    this.muteBtn.textContent = s.muted ? 'MUTED' : 'AUDIO';
+    this.muteBtn.textContent = s.muted ? 'WYCISZONY' : 'DŹWIĘK';
     const camNames: Record<HudSnapshot['cameraMode'], string> = {
-      chase: 'CAM [C]',
-      fps: '1ST PERSON [C]',
-      far: 'FAR [C]',
-      hood: 'HOOD [C]',
-      cockpit: 'COCKPIT [C]',
-      top: 'TOP [C]',
-      cinematic: 'CINEMA [C]',
+      chase: 'KAMERA [C]',
+      fps: '1. OSOBA [C]',
+      far: 'DALEKA [C]',
+      hood: 'MASKA [C]',
+      cockpit: 'KOKPIT [C]',
+      top: 'Z GÓRY [C]',
+      cinematic: 'KINOWA [C]',
     };
     this.camBtn.textContent = camNames[s.cameraMode];
     const inFirstPerson = s.cameraMode === 'fps' || s.cameraMode === 'cockpit';
-    this.fpBtn.textContent = inFirstPerson ? 'VIEW: 1P' : 'VIEW: 3P';
+    this.fpBtn.textContent = inFirstPerson ? 'WIDOK: 1P' : 'WIDOK: 3P';
     this.fpBtn.style.background = inFirstPerson ? 'rgba(38, 230, 255, 0.22)' : 'rgba(14, 18, 26, 0.86)';
 
     // Busted / Wasted Overlay
     if (s.mode === 'busted') {
       this.overlayEl.style.display = 'flex';
-      this.overlayTitle.textContent = 'BUSTED';
+      this.overlayTitle.textContent = 'ZŁAPANY';
       this.overlayTitle.style.color = '#48a6ff';
-      this.overlaySub.textContent = `Fine paid • Heists: ${s.heistsDone} • Score: ${s.score}`;
+      this.overlaySub.textContent = `Mandat opłacony • Napady: ${s.heistsDone} • Wynik: ${s.score}`;
     } else if (s.mode === 'wasted') {
       this.overlayEl.style.display = 'flex';
-      this.overlayTitle.textContent = 'WASTED';
+      this.overlayTitle.textContent = 'ZGON';
       this.overlayTitle.style.color = '#ff3b3b';
-      this.overlaySub.textContent = `Hospital bill charged • Heists: ${s.heistsDone} • Score: ${s.score}`;
+      this.overlaySub.textContent = `Rachunek ze szpitala • Napady: ${s.heistsDone} • Wynik: ${s.score}`;
     } else {
       this.overlayEl.style.display = 'none';
     }
@@ -6291,7 +6291,7 @@ export class GameHud {
     this.ammoEl.style.color = s.weapon === 'unarmed' ? '#cbd5e1' : stateCol;
 
     if (activeCfg.kind === 'melee') {
-      this.ammoModeTagEl.textContent = 'MELEE';
+      this.ammoModeTagEl.textContent = 'WRĘCZ';
       this.ammoModeTagEl.style.color = stateCol;
       this.ammoCountEl.textContent = '∞';
       this.ammoCountEl.style.color = stateCol;
@@ -6299,19 +6299,19 @@ export class GameHud {
       this.ammoMagEl.textContent = '';
       this.reloadTrack.style.display = 'none';
     } else {
-      const dbTag = s.inCar && s.driveByActive ? `DRIVE-BY [${s.driveBySide ?? 'R'}]` : s.inCar && activeCfg.driveBy ? 'DRIVE-BY' : '';
+      const dbTag = s.inCar && s.driveByActive ? `Z AUTA [${s.driveBySide ?? 'P'}]` : s.inCar && activeCfg.driveBy ? 'Z AUTA' : '';
       const modeText = dbTag
         ? dbTag
         : activeCfg.id === 'rpg'
-          ? 'ROCKET'
+          ? 'RAKIETA'
           : activeCfg.id === 'grenade'
-            ? 'GRENADE'
+            ? 'GRANAT'
             : activeCfg.id === 'shotgun'
-              ? 'BUCK ×8'
+              ? 'ŚRUT ×8'
               : activeCfg.auto
                 ? 'AUTO'
-                : 'SEMI';
-      this.ammoModeTagEl.textContent = s.reloading ? 'RELOADING' : modeText;
+                : 'POJEDYNCZY';
+      this.ammoModeTagEl.textContent = s.reloading ? 'PRZEŁADOWANIE' : modeText;
       this.ammoModeTagEl.style.color = s.reloading ? '#ff9f43' : s.driveByActive ? '#5eead4' : '#cbd5e1';
 
       this.ammoCountEl.textContent = s.reloading ? '••' : String(s.ammo);
@@ -6388,7 +6388,7 @@ export class GameHud {
       this.targetLabelEl.style.color = col;
       this.targetHpFill.style.width = `${Math.round(ct.hpRatio * 100)}%`;
       this.targetHpFill.style.background = ct.locked ? '#ff3b4a' : '#ffca3a';
-      this.targetDistEl.textContent = `${ct.dist}m${ct.inRange ? '' : ' • FAR'}`;
+      this.targetDistEl.textContent = `${ct.dist}m${ct.inRange ? '' : ' • DALEKO'}`;
       this.targetDistEl.style.color = ct.inRange ? '#ffca3a' : '#94a3b8';
     } else {
       this.targetReticleEl.style.display = 'none';
@@ -6402,13 +6402,13 @@ export class GameHud {
         const ammoEl = this.wheelAmmoEls[wid];
         if (ammoEl) {
           if (cfg.kind === 'melee') {
-            ammoEl.textContent = 'MELEE • ∞';
+            ammoEl.textContent = 'WRĘCZ • ∞';
             ammoEl.style.color = '#7dd3fc';
           } else if (s.reloading && s.weapon === wid) {
-            ammoEl.textContent = 'RELOAD...';
+            ammoEl.textContent = 'PRZEŁAD...';
             ammoEl.style.color = '#ff9f43';
           } else if (curAmmo <= 0) {
-            ammoEl.textContent = `0/${maxAmmo} EMPTY`;
+            ammoEl.textContent = `0/${maxAmmo} BRAK`;
             ammoEl.style.color = '#ff5c5c';
           } else {
             ammoEl.textContent = wid === 'grenade' ? `×${curAmmo}/${maxAmmo}` : `${curAmmo}/${maxAmmo}`;
@@ -6439,23 +6439,23 @@ export class GameHud {
     }
     const sig = s.radioOff ? 0 : (s.radioSignal ?? 1);
     const mhzStr = s.radioMhz && s.radioMhz > 0 ? `${s.radioMhz.toFixed(1)} FM` : (s.radioFrequency ?? '98.3 FM');
-    this.radioStationEl.textContent = !s.radioOff && sig < 0.72 ? `TUNING • ${s.radioStation}` : s.radioStation;
+    this.radioStationEl.textContent = !s.radioOff && sig < 0.72 ? `STROJENIE • ${s.radioStation}` : s.radioStation;
     this.radioFreqEl.textContent = mhzStr;
     this.radioFreqEl.style.color = s.radioColor;
     const spMode = s.radioSpatialMode ?? (s.radioActive ? 'dashboard' : s.radioPortable ? 'portable_3d' : 'off');
     this.radioGenreEl.textContent = s.radioOff
       ? s.radioGenre
       : sig < 0.72
-        ? 'STATIC'
+        ? 'SZUMY'
         : spMode === 'car_exterior_3d'
-          ? `${s.radioGenre} • CAR 3D`
+          ? `${s.radioGenre} • AUTO 3D`
           : s.radioActive
             ? `${s.radioGenre} • ${s.radioTrackIndexLabel}`
             : s.radioPortable
-              ? `${s.radioGenre} • ON FOOT 3D`
+              ? `${s.radioGenre} • PIESZO 3D`
               : `${s.radioGenre} • [Y]`;
-    this.radioTrackEl.textContent = !s.radioOff && sig < 0.45 ? 'Searching FM carrier...' : s.radioTrack;
-    this.radioArtistEl.textContent = !s.radioOff && sig < 0.45 ? 'Scroll or press [-] / [+] / [Y] to lock' : s.radioArtist;
+    this.radioTrackEl.textContent = !s.radioOff && sig < 0.45 ? 'Szukanie sygnału FM...' : s.radioTrack;
+    this.radioArtistEl.textContent = !s.radioOff && sig < 0.45 ? 'Przewiń lub naciśnij [-] / [+] / [Y]' : s.radioArtist;
     this.radioDot.style.background = s.radioColor;
     this.radioDot.style.boxShadow = s.radioOff ? 'none' : `0 0 8px ${s.radioColor}`;
     for (let i = 0; i < this.radioSignalDots.length; i++) {
@@ -6466,34 +6466,34 @@ export class GameHud {
     this.radioProgressFill.style.width = `${Math.round(s.radioProgress * 100)}%`;
 
     if (s.radioOff) {
-      this.radioAcousticReadoutEl.textContent = 'Radio off · Auto-plays on vehicle entry';
+      this.radioAcousticReadoutEl.textContent = 'Radio wyłączone · Włącza się po wejściu do auta';
       this.radioAcousticReadoutEl.style.color = '#64748b';
     } else {
       const bpmPart = s.radioBpm ? `${s.radioBpm} BPM` : '';
-      const cabinPart = s.radioCabinBass ? 'Cabin Bass' : s.radioActive ? 'Open Cockpit' : spMode === 'car_exterior_3d' ? 'Exterior 3D' : 'Portable 3D';
+      const cabinPart = s.radioCabinBass ? 'Bas kabiny' : s.radioActive ? 'Otwarty kokpit' : spMode === 'car_exterior_3d' ? 'Zewnętrzne 3D' : 'Przenośne 3D';
       const spdPct = Math.round((s.radioSpeedFx ?? 0) * 100);
-      const spdPart = s.radioActive && spdPct > 4 ? `Speed FX +${spdPct}%` : '';
+      const spdPart = s.radioActive && spdPct > 4 ? `Efekt prędkości +${spdPct}%` : '';
       this.radioAcousticReadoutEl.textContent = [bpmPart, cabinPart, spdPart].filter(Boolean).join(' · ');
       this.radioAcousticReadoutEl.style.color = spdPct > 45 ? '#38bdf8' : s.radioCabinBass ? '#e2e8f0' : '#94a3b8';
     }
 
     if (spMode === 'dashboard') {
-      this.radioSpatialPillBtn.textContent = '🚗 3D CABIN';
+      this.radioSpatialPillBtn.textContent = '🚗 KABINA 3D';
       this.radioSpatialPillBtn.style.borderColor = 'rgba(56, 189, 248, 0.55)';
       this.radioSpatialPillBtn.style.background = 'rgba(56, 189, 248, 0.16)';
       this.radioSpatialPillBtn.style.color = '#7dd3fc';
     } else if (spMode === 'car_exterior_3d') {
-      this.radioSpatialPillBtn.textContent = s.radioSpatialHint || '🔊 CAR 3D';
+      this.radioSpatialPillBtn.textContent = s.radioSpatialHint || '🔊 AUTO 3D';
       this.radioSpatialPillBtn.style.borderColor = 'rgba(255, 202, 58, 0.65)';
       this.radioSpatialPillBtn.style.background = 'rgba(255, 202, 58, 0.18)';
       this.radioSpatialPillBtn.style.color = '#ffe066';
     } else if (s.radioPortable) {
-      this.radioSpatialPillBtn.textContent = '🎧 3D ON FOOT';
+      this.radioSpatialPillBtn.textContent = '🎧 PIESZO 3D';
       this.radioSpatialPillBtn.style.borderColor = 'rgba(94, 230, 138, 0.6)';
       this.radioSpatialPillBtn.style.background = 'rgba(94, 230, 138, 0.18)';
       this.radioSpatialPillBtn.style.color = '#8ff5ae';
     } else {
-      this.radioSpatialPillBtn.textContent = '🔇 CAR ONLY';
+      this.radioSpatialPillBtn.textContent = '🔇 TYLKO AUTO';
       this.radioSpatialPillBtn.style.borderColor = 'rgba(148, 163, 184, 0.35)';
       this.radioSpatialPillBtn.style.background = 'rgba(30, 41, 59, 0.72)';
       this.radioSpatialPillBtn.style.color = '#94a3b8';
@@ -6516,18 +6516,18 @@ export class GameHud {
     if (pillsKey !== this.radioTrackPillsHash) {
       this.radioTrackPillsHash = pillsKey;
       if (s.radioOff || trCount <= 1) {
-        this.radioTrackPillsEl.innerHTML = `<span style="font-size:8px;font-weight:800;color:#64748b;letter-spacing:0.06em;">${s.radioOff ? 'SELECT STATION ABOVE' : 'SINGLE CHANNEL'}</span>`;
+        this.radioTrackPillsEl.innerHTML = `<span style="font-size:8px;font-weight:800;color:#64748b;letter-spacing:0.06em;">${s.radioOff ? 'WYBIERZ STACJĘ POWYŻEJ' : 'POJEDYNCZY KANAŁ'}</span>`;
       } else {
         const btnsHtml = Array.from({ length: trCount }, (_, idx) => {
           const act = idx === trIdxNow;
-          return `<button data-tp-idx="${idx}" title="Play track ${idx + 1}" style="
+          return `<button data-tp-idx="${idx}" title="Odtwórz utwór ${idx + 1}" style="
             min-width:20px;height:17px;padding:0 5px;border-radius:4px;cursor:pointer;
             font-size:8.5px;font-weight:900;font-variant-numeric:tabular-nums;
             border:1px solid ${act ? s.radioColor : 'rgba(255,255,255,0.16)'};
             background:${act ? `${s.radioColor}38` : 'rgba(24,32,46,0.85)'};
             color:${act ? '#fff' : '#94a3b8'};">${idx + 1}</button>`;
         }).join('');
-        this.radioTrackPillsEl.innerHTML = `<span style="font-size:8px;font-weight:900;color:#94a3b8;letter-spacing:0.06em;margin-right:2px;">TRACK:</span>${btnsHtml}<span style="margin-left:auto;font-size:8px;font-weight:800;color:#64748b;">[T]</span>`;
+        this.radioTrackPillsEl.innerHTML = `<span style="font-size:8px;font-weight:900;color:#94a3b8;letter-spacing:0.06em;margin-right:2px;">UTWÓR:</span>${btnsHtml}<span style="margin-left:auto;font-size:8px;font-weight:800;color:#64748b;">[T]</span>`;
       }
     }
     if ((s.radioDjSpeaking || (s.radioIsTalk && s.radioActive && !s.radioOff)) && s.radioDjLine) {
@@ -6595,21 +6595,21 @@ export class GameHud {
     if (pMode !== this.lastPerfBtnMode) {
       this.lastPerfBtnMode = pMode;
       if (pMode === 'eco') {
-        this.perfBtn.textContent = 'PERF: ECO';
+        this.perfBtn.textContent = 'WYDAJNOŚĆ: EKO';
         this.perfBtn.style.borderColor = 'rgba(74, 222, 128, 0.75)';
         this.perfBtn.style.color = '#86efac';
       } else if (pMode === 'high') {
-        this.perfBtn.textContent = 'PERF: HIGH';
+        this.perfBtn.textContent = 'WYDAJNOŚĆ: WYS';
         this.perfBtn.style.borderColor = 'rgba(251, 191, 36, 0.75)';
         this.perfBtn.style.color = '#fde68a';
       } else {
-        this.perfBtn.textContent = 'PERF: BAL';
+        this.perfBtn.textContent = 'WYDAJNOŚĆ: BAL';
         this.perfBtn.style.borderColor = 'rgba(56, 189, 248, 0.65)';
         this.perfBtn.style.color = '#7dd3fc';
       }
     }
 
-    this.stuntBadgeEl.textContent = `JUMPS: ${s.stuntJumpsDone}/${s.stuntJumpsTotal}`;
+    this.stuntBadgeEl.textContent = `SKOKI: ${s.stuntJumpsDone}/${s.stuntJumpsTotal}`;
     this.stuntBadgeEl.style.color = s.stuntJumpsDone >= s.stuntJumpsTotal ? '#5ee68a' : '#67d6ff';
 
     const kindColor = (k: HudSnapshot['missionKind']) =>
@@ -6621,20 +6621,20 @@ export class GameHud {
       k === 'taxi' ? '#ffca3a' :
       k === 'ambulance' ? '#ff4d5a' : '#26e6ff';
     const kindTag = (k: HudSnapshot['missionKind']) =>
-      k === 'story' ? 'STORY' :
-      k === 'heist' ? 'HEIST' :
-      k === 'assassination' ? 'HIT' :
-      k === 'delivery' ? 'DELIVERY' :
-      k === 'getaway' ? 'GETAWAY' :
+      k === 'story' ? 'FABUŁA' :
+      k === 'heist' ? 'NAPAD' :
+      k === 'assassination' ? 'ZLECENIE' :
+      k === 'delivery' ? 'DOSTAWA' :
+      k === 'getaway' ? 'UCIECZKA' :
       k === 'taxi' ? 'TAXI' :
-      k === 'ambulance' ? 'EMS' : 'RACE';
+      k === 'ambulance' ? 'KARETKA' : 'WYŚCIG';
 
     const storyDone = s.storyCompletedCount ?? 0;
     const storyTotal = s.storyTotalCount ?? 4;
-    this.contractsBtn.textContent = storyTotal > 0 ? `MISSIONS ${storyDone}/${storyTotal} [J]` : 'MISSIONS [J]';
+    this.contractsBtn.textContent = storyTotal > 0 ? `MISJE ${storyDone}/${storyTotal} [J]` : 'MISJE [J]';
 
     const unreadSms = s.unreadPhoneCount ?? 0;
-    this.phoneBtn.textContent = unreadSms > 0 ? `PHONE (${unreadSms}) [F3]` : 'PHONE [F3]';
+    this.phoneBtn.textContent = unreadSms > 0 ? `TELEFON (${unreadSms}) [F3]` : 'TELEFON [F3]';
     this.phoneBtn.style.borderColor = unreadSms > 0 ? '#22d3ee' : 'rgba(34, 211, 238, 0.72)';
     this.phoneBtn.style.color = unreadSms > 0 ? '#ffffff' : '#67e8f9';
 
@@ -6660,14 +6660,14 @@ export class GameHud {
       if (this.incomingCallRenderedId !== ic.contractId) {
         this.incomingCallRenderedId = ic.contractId;
         const kindTag =
-          ic.kind === 'heist' ? 'HEIST' :
-          ic.kind === 'getaway' ? 'GETAWAY' :
-          ic.kind === 'assassination' ? 'HVT HIT' :
-          ic.kind === 'delivery' ? 'CONTRABAND' : 'RACE';
+          ic.kind === 'heist' ? 'NAPAD' :
+          ic.kind === 'getaway' ? 'UCIECZKA' :
+          ic.kind === 'assassination' ? 'LIKWIDACJA' :
+          ic.kind === 'delivery' ? 'PRZEMYT' : 'WYŚCIG';
         this.incomingCallBodyEl.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <div style="font-size:9.5px;font-weight:900;letter-spacing:0.06em;color:${ic.fixerColor};">
-              ${ic.channel === 'street' ? 'STREET TIP' : 'INCOMING CALL'} • ${ic.fixerName} (${ic.fixerPhone})
+              ${ic.channel === 'street' ? 'CYNK Z ULICY' : 'POŁĄCZENIE PRZYCHODZĄCE'} • ${ic.fixerName} (${ic.fixerPhone})
             </div>
             <span style="font-size:9px;font-weight:900;padding:1.5px 5px;border-radius:4px;background:rgba(34,197,94,0.18);color:#5ee68a;border:1px solid rgba(94,230,138,0.45);">+$${ic.reward.toLocaleString('en-US')}</span>
           </div>
@@ -6676,8 +6676,8 @@ export class GameHud {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px;">
             <span style="font-size:8px;font-weight:900;color:#94a3b8;letter-spacing:0.05em;">${kindTag}</span>
             <div style="display:flex;gap:5px;">
-              <button type="button" data-callact="decline" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.22);background:rgba(30,41,59,0.92);color:#e2e8f0;font-size:8.5px;font-weight:900;cursor:pointer;">DECLINE</button>
-              <button type="button" data-callact="accept" style="padding:4px 9px;border-radius:6px;border:none;background:linear-gradient(135deg,#22d3ee,#22c55e);color:#041219;font-size:8.5px;font-weight:900;cursor:pointer;">ANSWER [F7]</button>
+              <button type="button" data-callact="decline" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.22);background:rgba(30,41,59,0.92);color:#e2e8f0;font-size:8.5px;font-weight:900;cursor:pointer;">ODRZUĆ</button>
+              <button type="button" data-callact="accept" style="padding:4px 9px;border-radius:6px;border:none;background:linear-gradient(135deg,#22d3ee,#22c55e);color:#041219;font-size:8.5px;font-weight:900;cursor:pointer;">ODBIERZ [F7]</button>
             </div>
           </div>`;
       }
@@ -6702,16 +6702,16 @@ export class GameHud {
           : '#ffe3e6'
         : '#26e6ff';
       this.raceHudWrap.style.borderColor = lowTime ? 'rgba(255,77,90,0.9)' : 'rgba(38,230,255,0.72)';
-      this.raceCpEl.textContent = `GATE ${rs.checkpoint}/${rs.totalCheckpoints}`;
-      const bestTxt = typeof rs.bestTimeSec === 'number' ? `BEST: ${rs.bestTimeSec.toFixed(1)}s` : 'BEST: --.-s';
-      this.raceMetaEl.textContent = `TIME: ${rs.elapsed.toFixed(1)}s   •   ${bestTxt}`;
+      this.raceCpEl.textContent = `BRAMKA ${rs.checkpoint}/${rs.totalCheckpoints}`;
+      const bestTxt = typeof rs.bestTimeSec === 'number' ? `REKORD: ${rs.bestTimeSec.toFixed(1)}s` : 'REKORD: --.-s';
+      this.raceMetaEl.textContent = `CZAS: ${rs.elapsed.toFixed(1)}s   •   ${bestTxt}`;
       const pct = Math.min(100, Math.max(0, ((rs.checkpoint - 1) / Math.max(1, rs.totalCheckpoints)) * 100));
       this.raceProgressFill.style.width = `${pct.toFixed(1)}%`;
       this.raceProgressFill.style.background = lowTime ? '#ff4d5a' : 'linear-gradient(90deg, #26e6ff, #ff42cb)';
 
       if (rs.splitBonusTimer > 0 && rs.splitBonusFlash > 0) {
         this.raceSplitBadgeEl.style.display = 'block';
-        this.raceSplitBadgeEl.textContent = `+${rs.splitBonusFlash.toFixed(0)}s BONUS TIME!`;
+        this.raceSplitBadgeEl.textContent = `+${rs.splitBonusFlash.toFixed(0)}s BONUS CZASU!`;
       } else {
         this.raceSplitBadgeEl.style.display = 'none';
       }
@@ -6738,15 +6738,15 @@ export class GameHud {
       this.transitStopEl.textContent = `${ts.stopName}  →  ${ts.nextStopName}`;
       const doorHint =
         ts.kind === 'tram'
-          ? `  •  [O] DOORS: ${ts.doorsOpen ? 'OPEN' : 'CLOSED'}  •  [H] BELL`
+          ? `  •  [O] DRZWI: ${ts.doorsOpen ? 'OTWARTE' : 'ZAMKNIĘTE'}  •  [H] DZWONEK`
           : '';
-      this.transitSpeedEl.textContent = `${ts.speedKmh} km/h  •  [W/S] SPEED${doorHint}  •  [E] EXIT`;
+      this.transitSpeedEl.textContent = `${ts.speedKmh} km/h  •  [W/S] PRĘDKOŚĆ${doorHint}  •  [E] WYJDŹ`;
     } else {
       this.transitHudWrap.style.display = 'none';
     }
 
     if (this.aiQuickBtn) {
-      this.aiQuickBtn.textContent = s.aiMissionBusy ? '⚡ GEMINI...' : '⚡ AI MISSION [⇧J]';
+      this.aiQuickBtn.textContent = s.aiMissionBusy ? '⚡ GEMINI...' : '⚡ MISJA AI [⇧J]';
       this.aiQuickBtn.disabled = !!s.aiMissionBusy;
       this.aiQuickBtn.style.opacity = s.aiMissionBusy ? '0.68' : '1';
     }
@@ -6783,7 +6783,7 @@ export class GameHud {
       if (s.missionRewardSummary?.bonusCondition || earnedCp > 0) {
         this.missionBonusCondEl.style.display = 'block';
         const parts: string[] = [];
-        if (earnedCp > 0) parts.push(`CHECKPOINTS: +$${earnedCp.toLocaleString('en-US')}`);
+        if (earnedCp > 0) parts.push(`PUNKTY KONTROLNE: +$${earnedCp.toLocaleString('en-US')}`);
         if (s.missionRewardSummary?.bonusCondition) parts.push(`BONUS: ${s.missionRewardSummary.bonusCondition}`);
         this.missionBonusCondEl.textContent = parts.join('  •  ');
       } else {
@@ -6817,29 +6817,29 @@ export class GameHud {
       if (key !== this.missionRewardRenderedKey) {
         this.missionRewardRenderedKey = key;
         const rows: Array<[string, string, string]> = [
-          ['Base Payout', `+$${rp.baseCash.toLocaleString('en-US')}`, '#e2e8f0'],
+          ['Wypłata podstawowa', `+$${rp.baseCash.toLocaleString('en-US')}`, '#e2e8f0'],
         ];
         if (rp.checkpointCash > 0) {
-          rows.push(['Checkpoint Bonuses', `+$${rp.checkpointCash.toLocaleString('en-US')}`, '#c4b5fd']);
+          rows.push(['Premie za punkty', `+$${rp.checkpointCash.toLocaleString('en-US')}`, '#c4b5fd']);
         }
         if (rp.timeBonusCash > 0) {
-          rows.push(['Time / Victory Bonus', `+$${rp.timeBonusCash.toLocaleString('en-US')}`, '#67e8f9']);
+          rows.push(['Premia za czas / zwycięstwo', `+$${rp.timeBonusCash.toLocaleString('en-US')}`, '#67e8f9']);
         }
         if (rp.multiplierCash > 0) {
-          rows.push(['Risk Multiplier & Loot', `+$${rp.multiplierCash.toLocaleString('en-US')}`, '#fde047']);
+          rows.push(['Mnożnik ryzyka i łup', `+$${rp.multiplierCash.toLocaleString('en-US')}`, '#fde047']);
         }
         if (rp.empireCash > 0) {
-          rows.push(['Empire Bonus', `+$${rp.empireCash.toLocaleString('en-US')}`, '#86efac']);
+          rows.push(['Bonus imperium', `+$${rp.empireCash.toLocaleString('en-US')}`, '#86efac']);
         }
         const perks: string[] = [];
         if (rp.weaponDrop) perks.push(`🎁 ${escHud(rp.weaponDrop)}`);
         if (rp.bonusLoot) perks.push(`★ ${escHud(rp.bonusLoot)}`);
-        if (rp.armorRefill) perks.push('🛡 ARMOR 100%');
+        if (rp.armorRefill) perks.push('🛡 PANCERZ 100%');
         if (rp.nitroRefill) perks.push('🔥 NITRO 100%');
         this.missionRewardBodyEl.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <div style="display:flex;align-items:center;gap:6px;">
-              <span style="font-size:10px;font-weight:900;letter-spacing:0.12em;color:#5ee68a;">MISSION PASSED</span>
+              <span style="font-size:10px;font-weight:900;letter-spacing:0.12em;color:#5ee68a;">MISJA UKOŃCZONA</span>
               ${rp.isGenerated ? `<span style="font-size:8px;font-weight:900;color:#f3e8ff;background:rgba(147,51,234,0.42);border:1px solid rgba(192,132,252,0.65);padding:1px 5px;border-radius:3px;">⚡ GEMINI AI</span>` : ''}
             </div>
             <button type="button" data-mract="close" style="background:transparent;border:none;color:#94a3b8;font-size:12px;font-weight:900;cursor:pointer;padding:0 3px;">✕</button>
@@ -6850,14 +6850,14 @@ export class GameHud {
             ${rows.map(([lbl, val, col]) => `<div style="display:flex;justify-content:space-between;font-size:10.5px;"><span style="color:#94a3b8;">${lbl}</span><span style="font-weight:800;color:${col};">${val}</span></div>`).join('')}
           </div>
           <div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(94,230,138,0.32);display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums;">
-            <span style="font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:0.06em;">TOTAL PAYOUT</span>
+            <span style="font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:0.06em;">ŁĄCZNA WYPŁATA</span>
             <div style="display:flex;align-items:baseline;gap:8px;">
               <span style="font-size:16px;font-weight:900;color:#5ee68a;">+$${rp.totalCash.toLocaleString('en-US')}</span>
               <span style="font-size:10px;font-weight:800;color:#ffd23f;">+${rp.reputationBonus} REP</span>
             </div>
           </div>
           ${perks.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;">${perks.map((p) => `<span style="font-size:8.5px;font-weight:800;color:#e2e8f0;background:rgba(30,41,59,0.92);border:1px solid rgba(255,255,255,0.14);padding:2px 6px;border-radius:4px;">${p}</span>`).join('')}</div>` : ''}
-          <button type="button" data-mract="newai" style="margin-top:9px;width:100%;padding:6px 10px;border-radius:6px;border:none;background:linear-gradient(135deg,#9333ea,#ec4899);color:#ffffff;font-size:10px;font-weight:900;letter-spacing:0.06em;cursor:pointer;">⚡ NEW GEMINI MISSION [⇧J]</button>
+          <button type="button" data-mract="newai" style="margin-top:9px;width:100%;padding:6px 10px;border-radius:6px;border:none;background:linear-gradient(135deg,#9333ea,#ec4899);color:#ffffff;font-size:10px;font-weight:900;letter-spacing:0.06em;cursor:pointer;">⚡ NOWA MISJA GEMINI [⇧J]</button>
         `;
       }
     } else {
@@ -6874,7 +6874,7 @@ export class GameHud {
         this.storyDialogueWrap.style.borderColor = 'rgba(34, 211, 238, 0.55)';
         this.storyDialogueWrap.style.borderLeftColor = '#22d3ee';
         this.storyDialogueSpeakerEl.style.color = '#22d3ee';
-        this.storyDialogueSpeakerEl.textContent = `📡 LIVE DISPATCH [${callsign}${codeTag}] — ${s.storyDialogue.speaker}`;
+        this.storyDialogueSpeakerEl.textContent = `📡 CENTRALA NA ŻYWO [${callsign}${codeTag}] — ${s.storyDialogue.speaker}`;
       } else {
         this.storyDialogueWrap.style.borderColor = 'rgba(255, 159, 28, 0.45)';
         this.storyDialogueWrap.style.borderLeftColor = '#ff9f1c';
@@ -6901,8 +6901,8 @@ export class GameHud {
     // Properties, Garages & Businesses button badge and live drawer rendering
     this.propsBtn.textContent =
       s.propertiesPendingIncome > 0
-        ? `PROPERTIES [P] +$${s.propertiesPendingIncome.toLocaleString('en-US')}`
-        : `PROPERTIES [P] (${s.propertiesOwnedCount}/${s.propertiesList.length})`;
+        ? `NIERUCHOMOŚCI [P] +$${s.propertiesPendingIncome.toLocaleString('en-US')}`
+        : `NIERUCHOMOŚCI [P] (${s.propertiesOwnedCount}/${s.propertiesList.length})`;
 
     const emp = s.realEstateSummary;
     const dayPct = Math.round((emp?.dayProgress ?? 0) * 100);
@@ -6917,10 +6917,10 @@ export class GameHud {
       const bizCount = s.propertiesList.filter((p) => p.category === 'business' && p.owned).length;
 
       const tabs: Array<{ id: GameHud['propsFilter']; label: string }> = [
-        { id: 'all', label: `ALL (${s.propertiesOwnedCount}/${s.propertiesList.length})` },
-        { id: 'safehouse', label: `SAFEHOUSES (${safeCount})` },
-        { id: 'garage', label: `GARAGES (${garCount})` },
-        { id: 'business', label: `BUSINESSES (${bizCount})` },
+        { id: 'all', label: `WSZYSTKIE (${s.propertiesOwnedCount}/${s.propertiesList.length})` },
+        { id: 'safehouse', label: `KRYJÓWKI (${safeCount})` },
+        { id: 'garage', label: `GARAŻE (${garCount})` },
+        { id: 'business', label: `BIZNESY (${bizCount})` },
       ];
       const tabsHtml = tabs
         .map((t) => {
@@ -6934,29 +6934,29 @@ export class GameHud {
           const canAfford = s.cash >= p.price;
           const catCol =
             p.category === 'garage'
-              ? { border: 'rgba(255, 159, 28, 0.38)', accent: '#ff9f1c', tag: 'GARAGE', buyLabel: 'BUY GARAGE' }
+              ? { border: 'rgba(255, 159, 28, 0.38)', accent: '#ff9f1c', tag: 'GARAŻ', buyLabel: 'KUP GARAŻ' }
               : p.category === 'business'
-                ? { border: 'rgba(38, 230, 255, 0.38)', accent: '#26e6ff', tag: 'BUSINESS', buyLabel: 'BUY BUSINESS' }
-                : { border: 'rgba(94, 230, 138, 0.34)', accent: '#5ee68a', tag: 'SAFEHOUSE', buyLabel: 'BUY SAFEHOUSE' };
+                ? { border: 'rgba(38, 230, 255, 0.38)', accent: '#26e6ff', tag: 'BIZNES', buyLabel: 'KUP BIZNES' }
+                : { border: 'rgba(94, 230, 138, 0.34)', accent: '#5ee68a', tag: 'KRYJÓWKA', buyLabel: 'KUP KRYJÓWKĘ' };
           const borderCol = p.owned ? 'rgba(255, 202, 58, 0.52)' : catCol.border;
           const statusTag = p.owned
-            ? `<span style="font-size:9px;font-weight:800;color:#ffca3a;letter-spacing:0.06em;">TIER ${p.level}/${p.maxLevel}</span>`
+            ? `<span style="font-size:9px;font-weight:800;color:#ffca3a;letter-spacing:0.06em;">POZIOM ${p.level}/${p.maxLevel}</span>`
             : `<span style="font-size:10px;font-weight:800;color:${canAfford ? '#5ee68a' : '#ff8080'};">$${p.price.toLocaleString('en-US')}</span>`;
 
           const canUpgrade = p.owned && p.nextUpgradeCost !== null && s.cash >= p.nextUpgradeCost;
           const upgradeBtn =
             p.owned && p.nextUpgradeCost !== null
-              ? `<button data-pact="upgrade" data-pval="${p.id}" ${canUpgrade ? '' : 'disabled'} style="padding:4px 6px;border-radius:4px;border:1px solid ${canUpgrade ? 'rgba(38,230,255,0.5)' : 'rgba(255,255,255,0.12)'};background:${canUpgrade ? 'rgba(38,230,255,0.16)' : '#1a2230'};color:${canUpgrade ? '#26e6ff' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${canUpgrade ? 'pointer' : 'not-allowed'};">UPGRADE $${p.nextUpgradeCost.toLocaleString('en-US')}</button>`
+              ? `<button data-pact="upgrade" data-pval="${p.id}" ${canUpgrade ? '' : 'disabled'} style="padding:4px 6px;border-radius:4px;border:1px solid ${canUpgrade ? 'rgba(38,230,255,0.5)' : 'rgba(255,255,255,0.12)'};background:${canUpgrade ? 'rgba(38,230,255,0.16)' : '#1a2230'};color:${canUpgrade ? '#26e6ff' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${canUpgrade ? 'pointer' : 'not-allowed'};">ULEPSZ $${p.nextUpgradeCost.toLocaleString('en-US')}</button>`
               : p.owned
-                ? `<span style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.3);background:rgba(255,202,58,0.1);color:#ffca3a;font-size:8.5px;font-weight:800;">MAX TIER</span>`
+                ? `<span style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.3);background:rgba(255,202,58,0.1);color:#ffca3a;font-size:8.5px;font-weight:800;">MAKS POZIOM</span>`
                 : '';
 
           const actionBtns = p.owned
-            ? `<button data-pact="collect" data-pval="${p.id}" ${p.pendingIncome > 0 ? '' : 'disabled'} style="flex:1;padding:4px 6px;border-radius:4px;border:none;background:${p.pendingIncome > 0 ? '#5ee68a' : '#263242'};color:${p.pendingIncome > 0 ? '#0b111a' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${p.pendingIncome > 0 ? 'pointer' : 'not-allowed'};">COLLECT +$${p.pendingIncome.toLocaleString('en-US')}</button>
+            ? `<button data-pact="collect" data-pval="${p.id}" ${p.pendingIncome > 0 ? '' : 'disabled'} style="flex:1;padding:4px 6px;border-radius:4px;border:none;background:${p.pendingIncome > 0 ? '#5ee68a' : '#263242'};color:${p.pendingIncome > 0 ? '#0b111a' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${p.pendingIncome > 0 ? 'pointer' : 'not-allowed'};">ODBIERZ +$${p.pendingIncome.toLocaleString('en-US')}</button>
                ${upgradeBtn}
                <button data-pact="gps" data-pval="${p.x},${p.z}" style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.4);background:#262b36;color:#ffd23f;font-size:9px;font-weight:800;cursor:pointer;">GPS</button>
-               ${p.category === 'garage' || p.category === 'safehouse' ? `<button data-pact="saveCar" ${s.inVehicle ? '' : 'disabled'} style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,140,26,0.4);background:${s.inVehicle ? '#2b241d' : '#1b222e'};color:${s.inVehicle ? '#ffad42' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">CAR</button>` : ''}`
-            : `<button data-pact="buy" data-pval="${p.id}" ${canAfford ? '' : 'disabled'} style="flex:1;padding:4px 6px;border-radius:4px;border:none;background:${canAfford ? catCol.accent : '#2a3342'};color:${canAfford ? '#0b111a' : '#8596ad'};font-size:9px;font-weight:800;cursor:${canAfford ? 'pointer' : 'not-allowed'};">${canAfford ? catCol.buyLabel : 'NOT ENOUGH CASH'}</button>
+               ${p.category === 'garage' || p.category === 'safehouse' ? `<button data-pact="saveCar" ${s.inVehicle ? '' : 'disabled'} style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,140,26,0.4);background:${s.inVehicle ? '#2b241d' : '#1b222e'};color:${s.inVehicle ? '#ffad42' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">AUTO</button>` : ''}`
+            : `<button data-pact="buy" data-pval="${p.id}" ${canAfford ? '' : 'disabled'} style="flex:1;padding:4px 6px;border-radius:4px;border:none;background:${canAfford ? catCol.accent : '#2a3342'};color:${canAfford ? '#0b111a' : '#8596ad'};font-size:9px;font-weight:800;cursor:${canAfford ? 'pointer' : 'not-allowed'};">${canAfford ? catCol.buyLabel : 'ZA MAŁO GOTÓWKI'}</button>
                <button data-pact="gps" data-pval="${p.x},${p.z}" style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.4);background:#262b36;color:#ffd23f;font-size:9px;font-weight:800;cursor:pointer;">GPS</button>`;
 
           return `<div style="background:rgba(20,26,38,0.94);border:1px solid ${borderCol};border-radius:7px;padding:7px 8px;">
@@ -6969,7 +6969,7 @@ export class GameHud {
             </div>
             <div style="display:flex;justify-content:space-between;font-size:9px;color:#9ab0c9;margin-top:3px;">
               <span>${p.district}</span>
-              <span style="color:#8cf0b2;font-weight:700;">+$${p.effectiveDailyIncome.toLocaleString('en-US')}/day • ${p.carSlots} slots</span>
+              <span style="color:#8cf0b2;font-weight:700;">+$${p.effectiveDailyIncome.toLocaleString('en-US')}/dzień • ${p.carSlots} miejsc</span>
             </div>
             <div style="font-size:8.5px;color:#b7c6db;margin-top:2px;">${p.perkLabel}</div>
             <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">${actionBtns}</div>
@@ -6979,8 +6979,8 @@ export class GameHud {
 
       const perkBadges = [
         emp && emp.garageDiscountPct > 0 ? `-${emp.garageDiscountPct}% LS CUSTOMS` : '',
-        emp && emp.heistBonusPct > 0 ? `+${emp.heistBonusPct}% HEISTS/DELIVERIES` : '',
-        `FLEET SLOTS: ${s.garageSaved.length}/${emp?.garageCapacity ?? 6}`,
+        emp && emp.heistBonusPct > 0 ? `+${emp.heistBonusPct}% NAPADY/DOSTAWY` : '',
+        `MIEJSCA NA AUTA: ${s.garageSaved.length}/${emp?.garageCapacity ?? 6}`,
       ]
         .filter(Boolean)
         .map((txt) => `<span style="font-size:8.5px;font-weight:800;padding:2px 5px;border-radius:4px;background:rgba(38,230,255,0.12);color:#7fe8ff;border:1px solid rgba(38,230,255,0.28);">${txt}</span>`)
@@ -6989,13 +6989,13 @@ export class GameHud {
       this.propsBodyEl.innerHTML = `
         <div style="background:rgba(18,28,30,0.94);border:1px solid rgba(94,230,138,0.34);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:10px;font-weight:900;color:#dce4f0;">DAY #${emp?.dayNumber ?? 1} • OWNED: ${s.propertiesOwnedCount}/${s.propertiesList.length}</span>
-            <span style="font-size:10px;font-weight:900;color:#5ee68a;">+$${(emp?.totalDailyIncome ?? 0).toLocaleString('en-US')}/day</span>
+            <span style="font-size:10px;font-weight:900;color:#dce4f0;">DZIEŃ #${emp?.dayNumber ?? 1} • POSIADANE: ${s.propertiesOwnedCount}/${s.propertiesList.length}</span>
+            <span style="font-size:10px;font-weight:900;color:#5ee68a;">+$${(emp?.totalDailyIncome ?? 0).toLocaleString('en-US')}/dzień</span>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:8.5px;color:#9ab0c9;margin-bottom:2px;">
-              <span>Next daily payout ${s.propertiesOwnedCount > 0 ? `in ${emp?.secondsLeft ?? 28}s` : '(buy a property)'}</span>
-              <span style="color:#ffca3a;font-weight:800;">SAFE: +$${s.propertiesPendingIncome.toLocaleString('en-US')}</span>
+              <span>Następna wypłata ${s.propertiesOwnedCount > 0 ? `za ${emp?.secondsLeft ?? 28}s` : '(kup nieruchomość)'}</span>
+              <span style="color:#ffca3a;font-weight:800;">SEJF: +$${s.propertiesPendingIncome.toLocaleString('en-US')}</span>
             </div>
             <div style="height:4px;border-radius:99px;background:rgba(255,255,255,0.1);overflow:hidden;">
               <div style="width:${dayPct}%;height:100%;background:linear-gradient(90deg,#38e36f,#26e6ff);"></div>
@@ -7003,14 +7003,14 @@ export class GameHud {
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;">${perkBadges}</div>
           <div style="display:flex;gap:5px;">
-            <button data-pact="collectAll" ${s.propertiesPendingIncome > 0 ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${s.propertiesPendingIncome > 0 ? '#5ee68a' : '#25333d'};color:${s.propertiesPendingIncome > 0 ? '#0b111a' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${s.propertiesPendingIncome > 0 ? 'pointer' : 'not-allowed'};">COLLECT ALL</button>
-            <button data-pact="openGarage" style="padding:5px 7px;border-radius:5px;border:1px solid rgba(255,140,26,0.45);background:#2a241f;color:#ffad42;font-size:9px;font-weight:800;cursor:pointer;">GARAGE (${s.garageSaved.length}/${emp?.garageCapacity ?? 6})</button>
+            <button data-pact="collectAll" ${s.propertiesPendingIncome > 0 ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${s.propertiesPendingIncome > 0 ? '#5ee68a' : '#25333d'};color:${s.propertiesPendingIncome > 0 ? '#0b111a' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${s.propertiesPendingIncome > 0 ? 'pointer' : 'not-allowed'};">ODBIERZ WSZYSTKO</button>
+            <button data-pact="openGarage" style="padding:5px 7px;border-radius:5px;border:1px solid rgba(255,140,26,0.45);background:#2a241f;color:#ffad42;font-size:9px;font-weight:800;cursor:pointer;">GARAŻ (${s.garageSaved.length}/${emp?.garageCapacity ?? 6})</button>
           </div>
           <div style="display:flex;gap:5px;">
-            <button data-pact="saveGame" ${s.propertiesOwnedCount > 0 ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${s.propertiesOwnedCount > 0 ? '#4cb5ff' : '#25303d'};color:${s.propertiesOwnedCount > 0 ? '#08121c' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${s.propertiesOwnedCount > 0 ? 'pointer' : 'not-allowed'};">SAVE GAME</button>
-            <button data-pact="loadGame" ${s.hasGameSave ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:${s.hasGameSave ? '#28364a' : '#1b222e'};color:${s.hasGameSave ? '#fff' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${s.hasGameSave ? 'pointer' : 'not-allowed'};">LOAD SAVE</button>
+            <button data-pact="saveGame" ${s.propertiesOwnedCount > 0 ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${s.propertiesOwnedCount > 0 ? '#4cb5ff' : '#25303d'};color:${s.propertiesOwnedCount > 0 ? '#08121c' : '#7f93ad'};font-size:9px;font-weight:800;cursor:${s.propertiesOwnedCount > 0 ? 'pointer' : 'not-allowed'};">ZAPISZ GRĘ</button>
+            <button data-pact="loadGame" ${s.hasGameSave ? '' : 'disabled'} style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);background:${s.hasGameSave ? '#28364a' : '#1b222e'};color:${s.hasGameSave ? '#fff' : '#6c7c91'};font-size:9px;font-weight:800;cursor:${s.hasGameSave ? 'pointer' : 'not-allowed'};">WCZYTAJ ZAPIS</button>
           </div>
-          ${s.saveLabel ? `<div style="font-size:8.5px;color:#9ab0c9;text-align:center;">Last save: ${s.saveLabel}</div>` : ''}
+          ${s.saveLabel ? `<div style="font-size:8.5px;color:#9ab0c9;text-align:center;">Ostatni zapis: ${s.saveLabel}</div>` : ''}
         </div>
         <div style="display:flex;gap:4px;">${tabsHtml}</div>
         <div style="display:flex;flex-direction:column;gap:5px;">${listHtml}</div>
@@ -7040,10 +7040,10 @@ export class GameHud {
       this.mpRacePillTitle.innerHTML = `<span>🏁 ${mpRace.title}</span><span>${pos}/${mpRace.participants.length}</span>`;
       this.mpRacePillSub.textContent =
         mpRace.status === 'countdown'
-          ? `START IN ${mpRace.countdownSec}s — GET READY!`
+          ? `START ZA ${mpRace.countdownSec}s — PRZYGOTUJ SIĘ!`
           : myMpRacer.rank !== null
-            ? `FINISH! PLACED #${myMpRacer.rank}`
-            : `GATE ${Math.min(doneCps + 1, totalCps)}/${totalCps} • POOL $${mpRace.rewardPool.toLocaleString('en-US')}`;
+            ? `META! MIEJSCE #${myMpRacer.rank}`
+            : `BRAMKA ${Math.min(doneCps + 1, totalCps)}/${totalCps} • PULA $${mpRace.rewardPool.toLocaleString('en-US')}`;
       this.mpRacePillFill.style.width = `${Math.round((doneCps / Math.max(1, totalCps)) * 100)}%`;
     } else {
       this.mpRacePill.style.display = 'none';
@@ -7059,21 +7059,21 @@ export class GameHud {
       const heliUrgent = !!(hx && hx.active && hx.status === 'hovering' && hx.windowSec <= 8);
       this.mpHeistPill.style.borderColor = mpHeist.drillJammed || heliUrgent ? '#ef4444' : hx?.active ? '#3dff9e' : '#ffcf48';
       const phaseLabels: Record<string, string> = {
-        approach: 'DRIVE TO BANK — HACKER TO TERMINAL, DRIVER TO CAR ZONE',
-        hack_security: `STAGE 1: HACKING SECURITY (${Math.round(mpHeist.securityHackProgress)}%)`,
+        approach: 'JEDŹ DO BANKU — HAKER DO TERMINALA, KIEROWCA DO STREFY AUTA',
+        hack_security: `ETAP 1: HAKOWANIE ZABEZPIECZEŃ (${Math.round(mpHeist.securityHackProgress)}%)`,
         drill_vault: mpHeist.drillJammed
-          ? '⚠️ DRILL JAMMED! PRESS [E] AT VAULT TO CLEAR!'
-          : `STAGE 2: DRILLING VAULT (${Math.round(mpHeist.drillProgress)}%) • HEAT ${Math.round(mpHeist.drillHeat)}%`,
-        breach: `DRILLING VAULT (${Math.round(mpHeist.breachProgress)}%) — HOLD POSITION`,
-        loot: `STAGE 3: COLLECT GOLD BAGS (${mpHeist.lootBagsCollected}/${mpHeist.lootBagsTotal})`,
+          ? '⚠️ WIERTŁO ZACIĘTE! NACIŚNIJ [E] PRZY SKARBCU!'
+          : `ETAP 2: WIERCENIE SKARBCA (${Math.round(mpHeist.drillProgress)}%) • TEMP. ${Math.round(mpHeist.drillHeat)}%`,
+        breach: `WIERCENIE SKARBCA (${Math.round(mpHeist.breachProgress)}%) — UTRZYMAJ POZYCJĘ`,
+        loot: `ETAP 3: ZBIERZ WORKI ZE ZŁOTEM (${mpHeist.lootBagsCollected}/${mpHeist.lootBagsTotal})`,
         getaway: hx?.active
           ? hx.status === 'inbound'
-            ? `🚁 CHOPPER INBOUND (${hx.etaSec}s) -> ${hx.lzName} (${hx.district})`
-            : `🚁 EXTRACTION AT ${hx.lzName} — BOARD WITH [E]! WINDOW: ${hx.windowSec}s`
-          : 'STAGE 4: COORDINATED GETAWAY TO SAFEHOUSE!',
+            ? `🚁 ŚMIGŁOWIEC W DRODZE (${hx.etaSec}s) -> ${hx.lzName} (${hx.district})`
+            : `🚁 EWAKUACJA NA ${hx.lzName} — WSIĄDŹ [E]! OKNO: ${hx.windowSec}s`
+          : 'ETAP 4: SKOORDYNOWANA UCIECZKA DO KRYJÓWKI!',
         escape: hx?.active
-          ? `🚁 AIR EXTRACTION: ${hx.lzName} (${hx.status === 'inbound' ? `ETA ${hx.etaSec}s` : `WINDOW ${hx.windowSec}s`})`
-          : 'STAGE 4: ESCAPE TO GREEN EVAC POINT!',
+          ? `🚁 EWAKUACJA POWIETRZNA: ${hx.lzName} (${hx.status === 'inbound' ? `PRZYLOT ${hx.etaSec}s` : `OKNO ${hx.windowSec}s`})`
+          : 'ETAP 4: UCIEKAJ DO ZIELONEGO PUNKTU EWAKUACJI!',
       };
       const heistPillKey = `${mpHeist.heistId}|${mpHeist.phase}|${Math.round(mpHeist.securityHackProgress)}|${Math.round(mpHeist.drillProgress)}|${mpHeist.drillJammed ? 1 : 0}|${mpHeist.getawayCarReady ? 1 : 0}|${mpHeist.lootBagsCollected}|${hx ? `${hx.lzId}:${hx.status}:${hx.etaSec}:${hx.windowSec}:${hx.flareLit ? 1 : 0}:${hx.boardedMemberIds.length}` : '0'}|${mpHeist.members.map((m) => `${m.id}:${m.role}:${m.escaped ? 1 : 0}:${m.inGetawayZone ? 1 : 0}:${m.arrived ? 1 : 0}:${m.lootCarried}`).join(',')}`;
       if (heistPillKey !== this.lastMpHeistPillHash) {
@@ -7091,26 +7091,26 @@ export class GameHud {
         const s4Done = mpHeist.phase === 'getaway' || mpHeist.phase === 'escape';
         const stageChip = (lbl: string, done: boolean, active: boolean, col: string) =>
           `<span style="font-size:7.5px;font-weight:900;padding:1px 5px;border-radius:4px;background:${done ? 'rgba(61,255,158,0.18)' : active ? `${col}26` : 'rgba(255,255,255,0.05)'};border:1px solid ${done ? '#3dff9e' : active ? col : 'rgba(255,255,255,0.14)'};color:${done ? '#5ee68a' : active ? col : '#94a3b8'};">${done ? '✓ ' : ''}${lbl}</span>`;
-        const roleDisplay: Record<string, string> = { HAKER: 'HACKER', STRZELEC: 'GUNNER', KIEROWCA: 'DRIVER', DEMOLITION: 'DEMO' };
+        const roleDisplay: Record<string, string> = { HAKER: 'HAKER', STRZELEC: 'STRZELEC', KIEROWCA: 'KIEROWCA', DEMOLITION: 'SAPER' };
         const stagesHtml = [
-          stageChip(`1. HACK ${Math.round(mpHeist.securityHackProgress)}%`, s1Done, mpHeist.phase === 'hack_security', '#38bdf8'),
-          stageChip(`2. DRILL ${Math.round(mpHeist.drillProgress)}%`, s2Done, mpHeist.phase === 'drill_vault', mpHeist.drillJammed ? '#ef4444' : '#fbbf24'),
-          stageChip(s3Done ? '3. CAR READY +20%' : '3. NO CAR', s3Done, !s3Done && mpHeist.phase !== 'approach', '#4ade80'),
-          stageChip(hx?.active ? `4. 🚁 LZ +${hx.bonusPct}%` : '4. ESCAPE', false, s4Done, '#3dff9e'),
+          stageChip(`1. HAK ${Math.round(mpHeist.securityHackProgress)}%`, s1Done, mpHeist.phase === 'hack_security', '#38bdf8'),
+          stageChip(`2. WIERTŁO ${Math.round(mpHeist.drillProgress)}%`, s2Done, mpHeist.phase === 'drill_vault', mpHeist.drillJammed ? '#ef4444' : '#fbbf24'),
+          stageChip(s3Done ? '3. AUTO GOTOWE +20%' : '3. BRAK AUTA', s3Done, !s3Done && mpHeist.phase !== 'approach', '#4ade80'),
+          stageChip(hx?.active ? `4. 🚁 LZ +${hx.bonusPct}%` : '4. UCIECZKA', false, s4Done, '#3dff9e'),
         ].join('');
 
         const heliBarHtml =
           hx && hx.active
             ? `<div style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:3px 6px;margin-bottom:3px;border-radius:5px;background:${heliUrgent ? 'rgba(239,68,68,0.2)' : 'rgba(16,42,36,0.9)'};border:1px solid ${heliUrgent ? '#f97316' : '#3dff9e66'};font-size:8px;font-weight:900;">
                 <span style="color:${heliUrgent ? '#fdba74' : '#5ee68a'};">🚁 ${this.escHtml(hx.lzName)} • ★${hx.heatLevel}</span>
-                <span style="color:#e2e8f0;">${hx.status === 'inbound' ? `ETA ${hx.etaSec}s` : `WINDOW ${hx.windowSec}s`} • ${hx.flareLit ? '🟢 FLARE' : '⚪ FLARE [E]'} • 👥 ${hx.boardedMemberIds.length}/${mpHeist.members.length}</span>
+                <span style="color:#e2e8f0;">${hx.status === 'inbound' ? `PRZYLOT ${hx.etaSec}s` : `OKNO ${hx.windowSec}s`} • ${hx.flareLit ? '🟢 FLARA' : '⚪ FLARA [E]'} • 👥 ${hx.boardedMemberIds.length}/${mpHeist.members.length}</span>
               </div>`
             : '';
 
         const crewHtml = mpHeist.members
           .map((m) => {
             const stColor = m.escaped ? '#5ee68a' : m.inGetawayZone ? '#4ade80' : m.arrived ? '#26e6ff' : '#ffcf48';
-            const stLabel = m.escaped ? 'BOARDED' : m.inGetawayZone ? 'CAR OK' : m.arrived ? 'ON SITE' : 'EN ROUTE';
+            const stLabel = m.escaped ? 'NA POKŁADZIE' : m.inGetawayZone ? 'AUTO OK' : m.arrived ? 'NA MIEJSCU' : 'W DRODZE';
             const lootTxt = m.lootCarried > 0 ? ` • 💼${m.lootCarried}` : '';
             return `<span style="font-size:8px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.06);border:1px solid ${stColor}55;color:#f1f5f9;">${this.escHtml(m.name)} <span style="color:#ffcf48;">${this.escHtml(roleDisplay[m.role] ?? m.role)}</span> <span style="color:${stColor};">${stLabel}${lootTxt}</span></span>`;
           })
@@ -7153,10 +7153,10 @@ export class GameHud {
       if (turfPillKey !== this.lastMpTurfPillHash) {
         this.lastMpTurfPillHash = turfPillKey;
         const ownerBadge = activeTurf.contested
-          ? `<span style="padding:1px 6px;border-radius:4px;background:rgba(249,115,22,0.24);border:1px solid #f97316;color:#fdba74;font-size:8.5px;">⚔️ TURF WAR!</span>`
+          ? `<span style="padding:1px 6px;border-radius:4px;background:rgba(249,115,22,0.24);border:1px solid #f97316;color:#fdba74;font-size:8.5px;">⚔️ WALKA O STREFĘ!</span>`
           : activeTurf.ownerGangTag
             ? `<span style="padding:1px 6px;border-radius:4px;background:${this.escHtml(activeTurf.ownerGangColor ?? '#3dff9e')}26;border:1px solid ${this.escHtml(activeTurf.ownerGangColor ?? '#3dff9e')};color:${this.escHtml(activeTurf.ownerGangColor ?? '#3dff9e')};font-size:8.5px;">[${this.escHtml(activeTurf.ownerGangTag)}] ${this.escHtml(activeTurf.ownerGangName ?? '')}</span>`
-            : `<span style="padding:1px 6px;border-radius:4px;background:rgba(148,163,184,0.18);border:1px solid #64748b;color:#cbd5e1;font-size:8.5px;">NEUTRAL</span>`;
+            : `<span style="padding:1px 6px;border-radius:4px;background:rgba(148,163,184,0.18);border:1px solid #64748b;color:#cbd5e1;font-size:8.5px;">NEUTRALNA</span>`;
         this.mpTurfPillTitle.innerHTML = `<span>🏴 ${this.escHtml(activeTurf.district)} • ${this.escHtml(activeTurf.name)}</span>${ownerBadge}`;
 
         const isMyOwned = !!(s.mpMyGangId && activeTurf.ownerGangId === s.mpMyGangId && !activeTurf.contested);
@@ -7173,14 +7173,14 @@ export class GameHud {
           )
           .join('');
         const hintHtml = !s.mpMyGangId
-          ? `<span style="color:#94a3b8;">Create or join a gang [F4] to capture turf!</span>`
+          ? `<span style="color:#94a3b8;">Załóż lub dołącz do gangu [F4], aby przejąć strefę!</span>`
           : activeTurf.contested
-            ? `<span style="color:#fdba74;">Push rivals out of the zone!</span>`
+            ? `<span style="color:#fdba74;">Wypchnij rywali ze strefy!</span>`
             : activeTurf.capturingGangTag
-              ? `<span style="color:#38bdf8;">Capturing for [${this.escHtml(activeTurf.capturingGangTag)}] (${Math.round(activeTurf.captureProgress)}%)</span>`
+              ? `<span style="color:#38bdf8;">Przejmowanie dla [${this.escHtml(activeTurf.capturingGangTag)}] (${Math.round(activeTurf.captureProgress)}%)</span>`
               : isMyOwned
-                ? `<span style="color:#5ee68a;">SAFEHOUSE DOMINATION ACTIVE (${Math.round(activeTurf.captureProgress)}%)</span>`
-                : `<span style="color:#cbd5e1;">Zone control: ${Math.round(activeTurf.captureProgress)}%</span>`;
+                ? `<span style="color:#5ee68a;">DOMINACJA KRYJÓWKI AKTYWNA (${Math.round(activeTurf.captureProgress)}%)</span>`
+                : `<span style="color:#cbd5e1;">Kontrola strefy: ${Math.round(activeTurf.captureProgress)}%</span>`;
         this.mpTurfPillMeta.innerHTML = `${presentHtml}${hintHtml}`;
       }
 
@@ -7243,7 +7243,7 @@ export class GameHud {
     // 1) Online Player List & Active Cooperative Heist Crew HUD
     this.mpRosterDotEl.style.background = conn ? '#5ee68a' : '#ff5c5c';
     this.mpRosterDotEl.style.boxShadow = conn ? '0 0 7px #5ee68a' : '0 0 7px #ff5c5c';
-    this.mpRosterCountEl.textContent = conn ? `ONLINE (${onlineCount})` : 'CONNECTING...';
+    this.mpRosterCountEl.textContent = conn ? `ONLINE (${onlineCount})` : 'ŁĄCZENIE...';
     this.mpRosterRoomEl.textContent = roomLabel;
     this.mpRosterRoomEl.style.color = conn ? '#5ee68a' : '#ff9f9f';
     this.mpRosterRoomEl.style.borderColor = conn ? 'rgba(94,230,138,0.45)' : 'rgba(255,92,92,0.45)';
@@ -7252,7 +7252,7 @@ export class GameHud {
       ? `${heist.heistId}:${heist.phase}:${Math.round(heist.securityHackProgress)}:${Math.round(heist.drillProgress)}:${heist.drillJammed ? 1 : 0}:${heist.getawayCarReady ? 1 : 0}:${heist.lootBagsCollected}:${heist.members.map((m) => `${m.id}:${m.role}:${m.ready ? 1 : 0}:${m.arrived ? 1 : 0}:${m.escaped ? 1 : 0}:${m.inGetawayZone ? 1 : 0}:${m.lootCarried}`).join(',')}`
       : 'noH';
     const rosterHash = `${conn ? 1 : 0}|${s.mpSelfName ?? ''}|${s.mpMyGangId ?? ''}|${s.wantedLevel}|${s.inVehicle ? s.vehicleName : 'foot'}|${players.map((p) => `${p.id}:${p.name}:${p.activity}:${p.vehicleName}:${Math.round(p.speedKmh / 5)}:${Math.round(p.distM / 10)}:${p.wantedLevel}:${p.gangTag ?? ''}`).join(',')}|${heistKey}|${race ? `${race.raceId}:${race.status}` : 'noR'}`;
-    const roleDisplay: Record<string, string> = { HAKER: 'HACKER', STRZELEC: 'GUNNER', KIEROWCA: 'DRIVER', DEMOLITION: 'DEMO' };
+    const roleDisplay: Record<string, string> = { HAKER: 'HAKER', STRZELEC: 'STRZELEC', KIEROWCA: 'KIEROWCA', DEMOLITION: 'SAPER' };
 
     if (!this.mpRosterCollapsed && rosterHash !== this.mpRosterHash) {
       this.mpRosterHash = rosterHash;
@@ -7262,15 +7262,15 @@ export class GameHud {
       if (heist && heist.phase !== 'completed') {
         const phaseMap: Record<string, { label: string; color: string }> = {
           lobby: { label: 'LOBBY', color: '#ffcf48' },
-          approach: { label: 'APPROACH', color: '#26e6ff' },
-          hack_security: { label: `HACK ${Math.round(heist.securityHackProgress)}%`, color: '#38bdf8' },
+          approach: { label: 'DOJAZD', color: '#26e6ff' },
+          hack_security: { label: `HAK ${Math.round(heist.securityHackProgress)}%`, color: '#38bdf8' },
           drill_vault: heist.drillJammed
-            ? { label: '⚠️ JAMMED', color: '#ef4444' }
-            : { label: `DRILL ${Math.round(heist.drillProgress)}%`, color: '#fbbf24' },
-          breach: { label: `DRILL ${Math.round(heist.breachProgress)}%`, color: '#ff9f1c' },
-          loot: { label: `LOOT ${heist.lootBagsCollected}/${heist.lootBagsTotal}`, color: '#5ee68a' },
-          getaway: { label: 'ESCAPE', color: '#4ade80' },
-          escape: { label: 'ESCAPE', color: '#ff5ec4' },
+            ? { label: '⚠️ ZACIĘTE', color: '#ef4444' }
+            : { label: `WIERTŁO ${Math.round(heist.drillProgress)}%`, color: '#fbbf24' },
+          breach: { label: `WIERTŁO ${Math.round(heist.breachProgress)}%`, color: '#ff9f1c' },
+          loot: { label: `ŁUP ${heist.lootBagsCollected}/${heist.lootBagsTotal}`, color: '#5ee68a' },
+          getaway: { label: 'UCIECZKA', color: '#4ade80' },
+          escape: { label: 'UCIECZKA', color: '#ff5ec4' },
         };
         const ph = phaseMap[heist.phase] ?? { label: heist.phase.toUpperCase(), color: '#ffcf48' };
         const meInHeist = heist.members.some((m) => m.id === s.mpSelfId);
@@ -7285,15 +7285,15 @@ export class GameHud {
             const stateTxt =
               heist.phase === 'lobby'
                 ? m.ready
-                  ? 'READY'
-                  : 'WAITING'
+                  ? 'GOTOWY'
+                  : 'CZEKA'
                 : m.escaped
-                  ? 'EVAC'
+                  ? 'EWAK.'
                   : m.arrived
                     ? m.lootCarried > 0
                       ? `💼${m.lootCarried}`
-                      : 'ON SITE'
-                    : 'EN ROUTE';
+                      : 'NA MIEJSCU'
+                    : 'W DRODZE';
             const stateCol =
               (heist.phase === 'lobby' && m.ready) || m.escaped
                 ? '#5ee68a'
@@ -7309,8 +7309,8 @@ export class GameHud {
 
         const heistCta =
           !meInHeist && heist.phase === 'lobby'
-            ? `<button data-ract="joinHeist" style="width:100%;margin-top:3px;padding:3px 6px;border-radius:4px;border:none;background:#ffcf48;color:#0b111a;font-size:8px;font-weight:900;cursor:pointer;">+ JOIN HEIST CREW</button>`
-            : `<button data-ract="openHeist" style="width:100%;margin-top:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,207,72,0.45);background:rgba(255,207,72,0.12);color:#ffcf48;font-size:7.5px;font-weight:900;cursor:pointer;">OPEN HEIST PANEL</button>`;
+            ? `<button data-ract="joinHeist" style="width:100%;margin-top:3px;padding:3px 6px;border-radius:4px;border:none;background:#ffcf48;color:#0b111a;font-size:8px;font-weight:900;cursor:pointer;">+ DOŁĄCZ DO EKIPY NAPADU</button>`
+            : `<button data-ract="openHeist" style="width:100%;margin-top:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,207,72,0.45);background:rgba(255,207,72,0.12);color:#ffcf48;font-size:7.5px;font-weight:900;cursor:pointer;">OTWÓRZ PANEL NAPADU</button>`;
 
         heistBlockHtml = `
           <div style="background:rgba(30,22,12,0.92);border:1px solid rgba(255,207,72,0.52);border-radius:6px;padding:5px 6px;display:flex;flex-direction:column;gap:3px;">
@@ -7328,32 +7328,32 @@ export class GameHud {
         ? `<span style="color:${this.escHtml(myGang.color)};font-weight:900;margin-right:3px;">[${this.escHtml(myGang.tag)}]</span>`
         : '';
       const selfActivity = heist && heist.members.some((m) => m.id === s.mpSelfId)
-        ? 'CO-OP HEIST'
+        ? 'NAPAD KOOP'
         : race && race.participants.some((p) => p.id === s.mpSelfId)
-          ? 'RACE'
+          ? 'WYŚCIG'
           : s.inVehicle
             ? s.vehicleName
-            : 'On Foot';
+            : 'Pieszo';
       const selfRowHtml = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 6px;border-radius:5px;background:rgba(94,230,138,0.1);border:1px solid rgba(94,230,138,0.28);">
           <div style="min-width:0;">
-            <div style="font-size:9px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${selfTag}${this.escHtml(s.mpSelfName ?? 'PLAYER')} <span style="color:#5ee68a;font-size:7.5px;">(YOU)</span>${s.wantedLevel > 0 ? ` <span style="color:#ffcf48;">★${s.wantedLevel}</span>` : ''}</div>
+            <div style="font-size:9px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${selfTag}${this.escHtml(s.mpSelfName ?? 'GRACZ')} <span style="color:#5ee68a;font-size:7.5px;">(TY)</span>${s.wantedLevel > 0 ? ` <span style="color:#ffcf48;">★${s.wantedLevel}</span>` : ''}</div>
             <div style="font-size:7.5px;color:#9ab0c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escHtml(selfActivity)}</div>
           </div>
-          <span style="font-size:7px;font-weight:900;color:#5ee68a;flex-shrink:0;">LIVE</span>
+          <span style="font-size:7px;font-weight:900;color:#5ee68a;flex-shrink:0;">NA ŻYWO</span>
         </div>`;
 
       // Remote players rows
       const actBadges: Record<string, { lbl: string; col: string }> = {
-        heist: { lbl: 'HEIST', col: '#ffcf48' },
-        race: { lbl: 'RACE', col: '#26e6ff' },
-        cruise: { lbl: 'CRUISE', col: '#94a3b8' },
+        heist: { lbl: 'NAPAD', col: '#ffcf48' },
+        race: { lbl: 'WYŚCIG', col: '#26e6ff' },
+        cruise: { lbl: 'JAZDA', col: '#94a3b8' },
       };
       const remoteRowsHtml =
         players.length === 0
           ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 6px;border-radius:5px;background:rgba(20,27,40,0.72);border:1px dashed rgba(38,230,255,0.24);">
-              <span style="font-size:8px;color:#8fa6c2;">Waiting for online players...</span>
-              <button data-ract="copyInvite" style="padding:2px 6px;border-radius:4px;border:1px solid rgba(94,230,138,0.45);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:7.5px;font-weight:900;cursor:pointer;flex-shrink:0;">🔗 INVITE</button>
+              <span style="font-size:8px;color:#8fa6c2;">Oczekiwanie na graczy online...</span>
+              <button data-ract="copyInvite" style="padding:2px 6px;border-radius:4px;border:1px solid rgba(94,230,138,0.45);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:7.5px;font-weight:900;cursor:pointer;flex-shrink:0;">🔗 ZAPROŚ</button>
             </div>`
           : players
               .map((p) => {
@@ -7361,7 +7361,7 @@ export class GameHud {
                   ? `<span style="color:${this.escHtml(p.gangColor ?? '#ff5ec4')};font-weight:900;margin-right:3px;">[${this.escHtml(p.gangTag)}]</span>`
                   : '';
                 const ab = actBadges[p.activity] ?? actBadges.cruise;
-                const statusTxt = p.mode === 'foot' ? `On Foot • ${p.distM}m` : `${p.vehicleName} • ${p.speedKmh}km/h • ${p.distM}m`;
+                const statusTxt = p.mode === 'foot' ? `Pieszo • ${p.distM}m` : `${p.vehicleName} • ${p.speedKmh}km/h • ${p.distM}m`;
                 return `<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 6px;border-radius:5px;background:rgba(18,25,38,0.92);border:1px solid rgba(38,230,255,0.2);">
                   <div style="min-width:0;">
                     <div style="font-size:9px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gChip}${this.escHtml(p.name)}${p.wantedLevel > 0 ? ` <span style="color:#ffcf48;">★${p.wantedLevel}</span>` : ''}</div>
@@ -7392,29 +7392,29 @@ export class GameHud {
         .join(', ');
       const stageTag =
         heist.phase === 'hack_security'
-          ? ` • 💻 HACK ${Math.round(heist.securityHackProgress)}%`
+          ? ` • 💻 HAK ${Math.round(heist.securityHackProgress)}%`
           : heist.phase === 'drill_vault'
             ? heist.drillJammed
-              ? ' • ⚠️ DRILL JAMMED!'
-              : ` • 🔥 DRILL ${Math.round(heist.drillProgress)}%`
+              ? ' • ⚠️ WIERTŁO ZACIĘTE!'
+              : ` • 🔥 WIERTŁO ${Math.round(heist.drillProgress)}%`
             : heist.phase === 'getaway' || heist.phase === 'escape'
-              ? ' • 🚨 ESCAPE!'
+              ? ' • 🚨 UCIECZKA!'
               : '';
       const hx = heist.heliExtraction;
       if (hx && hx.active && (heist.phase === 'getaway' || heist.phase === 'escape')) {
         items.push({
-          badge: '🚁 LZ EXTRACTION',
+          badge: '🚁 EWAKUACJA LZ',
           accent: hx.status === 'hovering' && hx.windowSec <= 8 ? '#f97316' : '#3dff9e',
-          html: `<b style="color:#5ee68a;">${this.escHtml(hx.lzName)} (${this.escHtml(hx.district)})</b> • ★${hx.heatLevel} • ${hx.status === 'inbound' ? `ETA ${hx.etaSec}s` : `Window ${hx.windowSec}s`} • Boarded: ${hx.boardedMemberIds.length}/${heist.members.length} • <span style="color:#ffcf48;">+${hx.bonusPct}%</span>`,
+          html: `<b style="color:#5ee68a;">${this.escHtml(hx.lzName)} (${this.escHtml(hx.district)})</b> • ★${hx.heatLevel} • ${hx.status === 'inbound' ? `Przylot ${hx.etaSec}s` : `Okno ${hx.windowSec}s`} • Na pokładzie: ${hx.boardedMemberIds.length}/${heist.members.length} • <span style="color:#ffcf48;">+${hx.bonusPct}%</span>`,
           btnLabel: '📍 LZ GPS',
           action: { kind: 'gpsTurf', x: hx.x, z: hx.z },
         });
       }
       items.push({
-        badge: '● CO-OP HEIST',
+        badge: '● NAPAD KOOP',
         accent: '#ffcf48',
-        html: `<b style="color:#ffcf48;">${this.escHtml(heist.title)}</b>${stageTag} • Crew (${heist.members.length}): ${crewSummary} • <span style="color:#5ee68a;">+$${heist.rewardPerPlayer.toLocaleString('en-US')}/ea</span>`,
-        btnLabel: !meInH && heist.phase === 'lobby' ? '+ JOIN' : 'CREW',
+        html: `<b style="color:#ffcf48;">${this.escHtml(heist.title)}</b>${stageTag} • Ekipa (${heist.members.length}): ${crewSummary} • <span style="color:#5ee68a;">+$${heist.rewardPerPlayer.toLocaleString('en-US')}/os.</span>`,
+        btnLabel: !meInH && heist.phase === 'lobby' ? '+ DOŁĄCZ' : 'EKIPA',
         action: !meInH && heist.phase === 'lobby' ? { kind: 'joinHeist' } : { kind: 'openHeist' },
       });
     }
@@ -7425,10 +7425,10 @@ export class GameHud {
       if (tz.contested || (tz.capturingGangTag && tz.captureProgress > 0 && tz.captureProgress < 100)) {
         const gSummary = tz.presentGangs.map((g) => `[${this.escHtml(g.tag)}]×${g.count}`).join(' vs ');
         items.push({
-          badge: tz.contested ? '⚔️ TURF WAR' : '🏴 CAPTURING',
+          badge: tz.contested ? '⚔️ WALKA O STREFĘ' : '🏴 PRZEJMOWANIE',
           accent: tz.contested ? '#f97316' : tz.capturingGangColor ?? '#38bdf8',
           html: `<b style="color:#fff;">${this.escHtml(tz.district)}: ${this.escHtml(tz.name)}</b> • ${gSummary || `${Math.round(tz.captureProgress)}%`} • <span style="color:#5ee68a;">+$${tz.incomePerTick}/15s</span>`,
-          btnLabel: '📍 ZONE GPS',
+          btnLabel: '📍 GPS STREFY',
           action: { kind: 'gpsTurf', x: tz.x, z: tz.z },
         });
       }
@@ -7437,10 +7437,10 @@ export class GameHud {
       const ownedTotal = turfZones.filter((z) => !!z.ownerGangId).length;
       const myOwned = s.mpMyGangId ? turfZones.filter((z) => z.ownerGangId === s.mpMyGangId).length : 0;
       items.push({
-        badge: '🏴 GANG TURFS',
+        badge: '🏴 STREFY GANGÓW',
         accent: '#38bdf8',
-        html: `<b>6 District Safehouses</b> • Claimed: ${ownedTotal}/${turfZones.length}${myOwned > 0 ? ` • <span style="color:#5ee68a;">Your gang: ${myOwned}</span>` : ' — Capture territory for income every 15s!'}`,
-        btnLabel: 'TURFS',
+        html: `<b>6 Kryjówek Dzielnic</b> • Przejęte: ${ownedTotal}/${turfZones.length}${myOwned > 0 ? ` • <span style="color:#5ee68a;">Twój gang: ${myOwned}</span>` : ' — Przejmuj terytoria po kasę co 15s!'}`,
+        btnLabel: 'STREFY',
         action: { kind: 'openTurf' },
       });
     }
@@ -7449,10 +7449,10 @@ export class GameHud {
       const col = this.escHtml(g.color);
       const isMine = g.gangId === s.mpMyGangId;
       items.push({
-        badge: isMine ? '● YOUR GANG' : '● RECRUITING',
+        badge: isMine ? '● TWÓJ GANG' : '● REKRUTACJA',
         accent: g.color,
-        html: `<span style="color:${col};font-weight:900;">[${this.escHtml(g.tag)}] ${this.escHtml(g.name)}</span> • Leader: <b>${this.escHtml(g.leaderName)}</b> • ${g.members.length} online — ${isMine ? 'Rally your crew to GPS!' : 'Recruiting now, join live!'}`,
-        btnLabel: isMine ? '📍 RALLY' : 'JOIN',
+        html: `<span style="color:${col};font-weight:900;">[${this.escHtml(g.tag)}] ${this.escHtml(g.name)}</span> • Lider: <b>${this.escHtml(g.leaderName)}</b> • ${g.members.length} online — ${isMine ? 'Zwołaj ekipę do GPS!' : 'Trwa nabór, dołącz na żywo!'}`,
+        btnLabel: isMine ? '📍 ZBIÓRKA' : 'DOŁĄCZ',
         action: isMine ? { kind: 'gangRally' } : { kind: 'joinGang', val: g.gangId },
       });
     }
@@ -7460,28 +7460,28 @@ export class GameHud {
     if (race && race.status !== 'finished') {
       const meInR = race.participants.some((p) => p.id === s.mpSelfId);
       items.push({
-        badge: '● LIVE RACE',
+        badge: '● WYŚCIG NA ŻYWO',
         accent: '#26e6ff',
-        html: `<b style="color:#26e6ff;">${this.escHtml(race.title)}</b> • ${race.participants.length} racers • Pool <span style="color:#5ee68a;">$${race.rewardPool.toLocaleString('en-US')}</span>`,
-        btnLabel: !meInR && race.status === 'lobby' ? 'JOIN' : 'LOBBY',
+        html: `<b style="color:#26e6ff;">${this.escHtml(race.title)}</b> • ${race.participants.length} graczy • Pula <span style="color:#5ee68a;">$${race.rewardPool.toLocaleString('en-US')}</span>`,
+        btnLabel: !meInR && race.status === 'lobby' ? 'DOŁĄCZ' : 'LOBBY',
         action: !meInR && race.status === 'lobby' ? { kind: 'joinRace' } : { kind: 'openRace' },
       });
     }
 
     if (items.length === 0) {
       items.push({
-        badge: '● LIVE GANGS',
+        badge: '● GANGI NA ŻYWO',
         accent: '#ff5ec4',
-        html: `<b style="color:#5ee68a;">GLOBAL SERVER (${onlineCount} online)</b> — Start the first gang in the city and recruit players for co-op heists!`,
-        btnLabel: '★ CREATE GANG',
+        html: `<b style="color:#5ee68a;">SERWER GLOBALNY (${onlineCount} online)</b> — Załóż pierwszy gang w mieście i zbierz ekipę na napady!`,
+        btnLabel: '★ ZAŁÓŻ GANG',
         action: { kind: 'openGangs' },
       });
     } else if (!myGang) {
       items.push({
-        badge: '● NEW GANG',
+        badge: '● NOWY GANG',
         accent: '#5ee68a',
-        html: `Want custom colors and crew radio? Create a new gang live — everyone will see recruitment here!`,
-        btnLabel: '★ CREATE GANG',
+        html: `Chcesz własne barwy i radio ekipy? Załóż nowy gang na żywo — wszyscy zobaczą nabór tutaj!`,
+        btnLabel: '★ ZAŁÓŻ GANG',
         action: { kind: 'openGangs' },
       });
     }
@@ -7545,11 +7545,11 @@ export class GameHud {
     const turfZones = s.mpTurfZones ?? [];
     const contestedCount = turfZones.filter((z) => z.contested).length;
     const tabs: Array<{ id: GameHud['mpTab']; label: string }> = [
-      { id: 'cruise', label: `CRUISE (${players.length + 1})` },
-      { id: 'gangs', label: myGang ? `[${this.escHtml(myGang.tag)}]` : `GANGS (${gangs.length})` },
-      { id: 'turf', label: contestedCount > 0 ? `⚔️ TURF (${contestedCount})` : 'TURF' },
-      { id: 'race', label: s.mpRace ? 'RACE • LIVE' : 'RACES' },
-      { id: 'heist', label: s.mpHeist ? 'HEIST • LIVE' : 'HEISTS' },
+      { id: 'cruise', label: `JAZDA (${players.length + 1})` },
+      { id: 'gangs', label: myGang ? `[${this.escHtml(myGang.tag)}]` : `GANGI (${gangs.length})` },
+      { id: 'turf', label: contestedCount > 0 ? `⚔️ STREFY (${contestedCount})` : 'STREFY' },
+      { id: 'race', label: s.mpRace ? 'WYŚCIG • LIVE' : 'WYŚCIGI' },
+      { id: 'heist', label: s.mpHeist ? 'NAPAD • LIVE' : 'NAPADY' },
     ];
     const tabsHtml = tabs
       .map((t) => {
@@ -7562,7 +7562,7 @@ export class GameHud {
     if (this.mpTab === 'cruise') {
       const playersHtml =
         players.length === 0
-          ? `<div style="font-size:10px;color:#8fa6c2;padding:8px;text-align:center;background:rgba(18,24,36,0.7);border-radius:6px;">All players join server <b>${this.escHtml(s.mpRoomId ?? MP_GLOBAL_ROOM_ID)}</b> by default.<br>Open a second tab or share the room link to cruise and run heists live!</div>`
+          ? `<div style="font-size:10px;color:#8fa6c2;padding:8px;text-align:center;background:rgba(18,24,36,0.7);border-radius:6px;">Wszyscy gracze dołączają domyślnie do serwera <b>${this.escHtml(s.mpRoomId ?? MP_GLOBAL_ROOM_ID)}</b>.<br>Otwórz drugą kartę lub wyślij link, aby jeździć i robić napady na żywo!</div>`
           : players
               .map((p) => {
                 const tagHtml = p.gangTag
@@ -7593,29 +7593,29 @@ export class GameHud {
         .join('');
 
       const globalBanner = isGlobalRoom
-        ? `<div style="padding:4px 7px;border-radius:5px;background:rgba(94,230,138,0.14);border:1px solid rgba(94,230,138,0.45);color:#5ee68a;font-size:8.5px;font-weight:900;text-align:center;">🌍 GLOBAL LIVE SERVER — ALL PLAYERS</div>`
-        : `<button data-mpact="joinGlobal" style="width:100%;padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.55);background:rgba(94,230,138,0.18);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🌍 JOIN GLOBAL SERVER</button>`;
+        ? `<div style="padding:4px 7px;border-radius:5px;background:rgba(94,230,138,0.14);border:1px solid rgba(94,230,138,0.45);color:#5ee68a;font-size:8.5px;font-weight:900;text-align:center;">🌍 GLOBALNY SERWER — WSZYSCY GRACZE</div>`
+        : `<button data-mpact="joinGlobal" style="width:100%;padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.55);background:rgba(94,230,138,0.18);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🌍 DOŁĄCZ DO SERWERA GLOBALNEGO</button>`;
 
       bodyHtml = `
         ${globalBanner}
         <div style="background:rgba(16,22,34,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;gap:5px;">
-            <input id="mp-name-in" type="text" maxlength="18" value="${this.escHtml(s.mpSelfName ?? 'PLAYER')}" placeholder="Your nickname" style="flex:1;min-width:0;padding:4px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#fff;font-size:10px;font-weight:700;" />
-            <input id="mp-room-in" type="text" maxlength="28" value="${this.escHtml(s.mpRoomId ?? MP_GLOBAL_ROOM_ID)}" placeholder="Room" style="flex:1;min-width:0;padding:4px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#6de8ff;font-size:10px;font-weight:700;" />
-            <button data-mpact="applyProfile" style="padding:4px 8px;border-radius:4px;border:none;background:#26e6ff;color:#08121c;font-size:9px;font-weight:900;cursor:pointer;">CONNECT</button>
+            <input id="mp-name-in" type="text" maxlength="18" value="${this.escHtml(s.mpSelfName ?? 'GRACZ')}" placeholder="Twój nick" style="flex:1;min-width:0;padding:4px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#fff;font-size:10px;font-weight:700;" />
+            <input id="mp-room-in" type="text" maxlength="28" value="${this.escHtml(s.mpRoomId ?? MP_GLOBAL_ROOM_ID)}" placeholder="Pokój" style="flex:1;min-width:0;padding:4px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#6de8ff;font-size:10px;font-weight:700;" />
+            <button data-mpact="applyProfile" style="padding:4px 8px;border-radius:4px;border:none;background:#26e6ff;color:#08121c;font-size:9px;font-weight:900;cursor:pointer;">POŁĄCZ</button>
           </div>
           <div style="display:flex;gap:5px;">
-            <button data-mpact="copyInvite" style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.45);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🔗 COPY ROOM LINK</button>
-            <button data-mpact="shareWp" style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(255,202,58,0.45);background:rgba(255,202,58,0.14);color:#ffcf48;font-size:9px;font-weight:900;cursor:pointer;">📍 SHARE CREW GPS</button>
+            <button data-mpact="copyInvite" style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.45);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🔗 KOPIUJ LINK POKOJU</button>
+            <button data-mpact="shareWp" style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(255,202,58,0.45);background:rgba(255,202,58,0.14);color:#ffcf48;font-size:9px;font-weight:900;cursor:pointer;">📍 UDOSTĘPNIJ GPS</button>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;">${playersHtml}</div>
         <div style="background:rgba(12,17,27,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:7px;padding:7px;display:flex;flex-direction:column;gap:5px;">
-          <div style="font-size:9px;font-weight:900;color:#9ab0c9;letter-spacing:0.06em;">LIVE GLOBAL CHAT</div>
-          <div style="max-height:118px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">${chatHtml || '<div style="font-size:9px;color:#64748b;">No messages yet...</div>'}</div>
+          <div style="font-size:9px;font-weight:900;color:#9ab0c9;letter-spacing:0.06em;">CZAT GLOBALNY NA ŻYWO</div>
+          <div style="max-height:118px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">${chatHtml || '<div style="font-size:9px;color:#64748b;">Brak wiadomości...</div>'}</div>
           <div style="display:flex;gap:4px;">
-            <input id="mp-chat-in" type="text" maxlength="160" placeholder="Message everyone..." style="flex:1;min-width:0;padding:4px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.18);background:#090d16;color:#fff;font-size:10px;" />
-            <button data-mpact="sendChat" style="padding:4px 9px;border-radius:4px;border:none;background:#ff5ec4;color:#fff;font-size:9px;font-weight:900;cursor:pointer;">SEND</button>
+            <input id="mp-chat-in" type="text" maxlength="160" placeholder="Wiadomość do wszystkich..." style="flex:1;min-width:0;padding:4px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.18);background:#090d16;color:#fff;font-size:10px;" />
+            <button data-mpact="sendChat" style="padding:4px 9px;border-radius:4px;border:none;background:#ff5ec4;color:#fff;font-size:9px;font-weight:900;cursor:pointer;">WYŚLIJ</button>
           </div>
         </div>
       `;
@@ -7630,8 +7630,8 @@ export class GameHud {
             return `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 7px;background:rgba(18,24,36,0.92);border:1px solid ${gCol}44;border-radius:5px;">
                 <div style="min-width:0;">
-                  <div style="font-size:10px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isLeader ? '👑 ' : ''}${this.escHtml(m.name)}${isMe ? ' <span style="color:#5ee68a;">(YOU)</span>' : ''}</div>
-                  <div style="font-size:8.5px;color:#9ab0c9;">${isMe ? 'Online in gang' : remote ? `${this.escHtml(remote.vehicleName)} • ${remote.distM} m` : 'Online on map'}</div>
+                  <div style="font-size:10px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isLeader ? '👑 ' : ''}${this.escHtml(m.name)}${isMe ? ' <span style="color:#5ee68a;">(TY)</span>' : ''}</div>
+                  <div style="font-size:8.5px;color:#9ab0c9;">${isMe ? 'Online w gangu' : remote ? `${this.escHtml(remote.vehicleName)} • ${remote.distM} m` : 'Online na mapie'}</div>
                 </div>
                 ${remote ? `<button data-mpact="gps" data-mpval="${remote.x},${remote.z}" style="padding:3px 7px;border-radius:4px;border:1px solid ${gCol}88;background:#152030;color:${gCol};font-size:8.5px;font-weight:900;cursor:pointer;flex-shrink:0;">GPS</button>` : ''}
               </div>`;
@@ -7654,22 +7654,22 @@ export class GameHud {
                 <span style="display:inline-block;padding:1px 5px;border-radius:4px;background:${gCol};color:#0b111a;font-size:9px;font-weight:900;margin-right:5px;">[${this.escHtml(myGang.tag)}]</span>
                 <span style="font-size:11.5px;font-weight:900;color:#fff;">${this.escHtml(myGang.name)}</span>
               </div>
-              <span style="font-size:8.5px;font-weight:900;color:${gCol};flex-shrink:0;">${myGang.members.length} MBR</span>
+              <span style="font-size:8.5px;font-weight:900;color:${gCol};flex-shrink:0;">${myGang.members.length} OS.</span>
             </div>
             <div style="display:flex;gap:5px;">
-              <button data-mpact="gangRally" style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${gCol};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">📍 GANG RALLY (GPS)</button>
-              <button data-mpact="copyInvite" style="padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.5);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🔗 INVITE</button>
+              <button data-mpact="gangRally" style="flex:1;padding:5px 7px;border-radius:5px;border:none;background:${gCol};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">📍 ZBIÓRKA GANGU (GPS)</button>
+              <button data-mpact="copyInvite" style="padding:5px 7px;border-radius:5px;border:1px solid rgba(94,230,138,0.5);background:rgba(94,230,138,0.14);color:#5ee68a;font-size:9px;font-weight:900;cursor:pointer;">🔗 ZAPROŚ</button>
             </div>
             <div style="display:flex;flex-direction:column;gap:4px;">${membersHtml}</div>
             <div style="background:rgba(10,14,22,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px;">
-              <div style="font-size:8.5px;font-weight:900;color:${gCol};letter-spacing:0.06em;">GANG RADIO (CREW ONLY)</div>
-              <div style="max-height:92px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">${gangChatMsgs || '<div style="font-size:9px;color:#64748b;">Message your gang...</div>'}</div>
+              <div style="font-size:8.5px;font-weight:900;color:${gCol};letter-spacing:0.06em;">RADIO GANGU (TYLKO EKIPA)</div>
+              <div style="max-height:92px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">${gangChatMsgs || '<div style="font-size:9px;color:#64748b;">Napisz do gangu...</div>'}</div>
               <div style="display:flex;gap:4px;">
-                <input id="mp-gchat-in" type="text" maxlength="160" placeholder="Gang message..." style="flex:1;min-width:0;padding:4px 7px;border-radius:4px;border:1px solid ${gCol}66;background:#090d16;color:#fff;font-size:10px;" />
-                <button data-mpact="sendGangChat" style="padding:4px 8px;border-radius:4px;border:none;background:${gCol};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">SEND</button>
+                <input id="mp-gchat-in" type="text" maxlength="160" placeholder="Wiadomość do gangu..." style="flex:1;min-width:0;padding:4px 7px;border-radius:4px;border:1px solid ${gCol}66;background:#090d16;color:#fff;font-size:10px;" />
+                <button data-mpact="sendGangChat" style="padding:4px 8px;border-radius:4px;border:none;background:${gCol};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">WYŚLIJ</button>
               </div>
             </div>
-            <button data-mpact="gangLeave" style="width:100%;padding:5px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.14);color:#ff8c8c;font-size:9px;font-weight:900;cursor:pointer;">LEAVE GANG</button>
+            <button data-mpact="gangLeave" style="width:100%;padding:5px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.14);color:#ff8c8c;font-size:9px;font-weight:900;cursor:pointer;">OPUŚĆ GANG</button>
           </div>
         `;
       } else {
@@ -7680,7 +7680,7 @@ export class GameHud {
 
         const gangListHtml =
           gangs.length === 0
-            ? `<div style="font-size:9.5px;color:#8fa6c2;padding:8px;text-align:center;background:rgba(16,22,34,0.75);border-radius:6px;">No active gangs on the server. Create the first gang above — other players see it live!</div>`
+            ? `<div style="font-size:9.5px;color:#8fa6c2;padding:8px;text-align:center;background:rgba(16,22,34,0.75);border-radius:6px;">Brak aktywnych gangów na serwerze. Załóż pierwszy gang powyżej — inni gracze zobaczą go na żywo!</div>`
             : gangs
                 .map((g) => {
                   const col = this.escHtml(g.color);
@@ -7690,27 +7690,27 @@ export class GameHud {
                       <div style="font-size:10.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                         <span style="color:${col};">[${this.escHtml(g.tag)}]</span> ${this.escHtml(g.name)}
                       </div>
-                      <div style="font-size:8.5px;color:#9ab0c9;">Leader: ${this.escHtml(g.leaderName)} • ${g.members.length} online</div>
+                      <div style="font-size:8.5px;color:#9ab0c9;">Lider: ${this.escHtml(g.leaderName)} • ${g.members.length} online</div>
                     </div>
-                    <button data-mpact="gangJoin" data-mpval="${this.escHtml(g.gangId)}" style="padding:5px 9px;border-radius:5px;border:none;background:${col};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;flex-shrink:0;">JOIN</button>
+                    <button data-mpact="gangJoin" data-mpval="${this.escHtml(g.gangId)}" style="padding:5px 9px;border-radius:5px;border:none;background:${col};color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;flex-shrink:0;">DOŁĄCZ</button>
                   </div>`;
                 })
                 .join('');
 
         bodyHtml = `
           <div style="background:rgba(18,22,36,0.95);border:1px solid ${this.escHtml(this.mpSelectedGangColor)}88;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;">
-            <div style="font-size:10px;font-weight:900;color:${this.escHtml(this.mpSelectedGangColor)};letter-spacing:0.06em;">CREATE GANG LIVE</div>
+            <div style="font-size:10px;font-weight:900;color:${this.escHtml(this.mpSelectedGangColor)};letter-spacing:0.06em;">ZAŁÓŻ GANG NA ŻYWO</div>
             <div style="display:flex;gap:5px;">
-              <input id="mp-gang-name" type="text" maxlength="22" placeholder="Gang name (e.g. VICE KINGS)" style="flex:1;min-width:0;padding:5px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#fff;font-size:10px;font-weight:700;" />
+              <input id="mp-gang-name" type="text" maxlength="22" placeholder="Nazwa gangu (np. KRÓLOWIE VICE)" style="flex:1;min-width:0;padding:5px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:#fff;font-size:10px;font-weight:700;" />
               <input id="mp-gang-tag" type="text" maxlength="4" placeholder="TAG" style="width:58px;padding:5px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:#0c111b;color:${this.escHtml(this.mpSelectedGangColor)};font-size:10px;font-weight:900;text-transform:uppercase;text-align:center;" />
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-              <span style="font-size:8.5px;font-weight:800;color:#9ab0c9;margin-right:2px;">COLORS:</span>
+              <span style="font-size:8.5px;font-weight:800;color:#9ab0c9;margin-right:2px;">BARWY:</span>
               ${colorSwatches}
             </div>
-            <button data-mpact="gangCreate" style="width:100%;padding:6px;border-radius:5px;border:none;background:${this.escHtml(this.mpSelectedGangColor)};color:#0b111a;font-size:9.5px;font-weight:900;cursor:pointer;">★ CREATE GANG & PLAY LIVE</button>
+            <button data-mpact="gangCreate" style="width:100%;padding:6px;border-radius:5px;border:none;background:${this.escHtml(this.mpSelectedGangColor)};color:#0b111a;font-size:9.5px;font-weight:900;cursor:pointer;">★ ZAŁÓŻ GANG I GRAJ NA ŻYWO</button>
           </div>
-          <div style="font-size:9px;font-weight:900;color:#9ab0c9;letter-spacing:0.06em;margin-top:2px;">ACTIVE GANGS IN CITY (${gangs.length})</div>
+          <div style="font-size:9px;font-weight:900;color:#9ab0c9;letter-spacing:0.06em;margin-top:2px;">AKTYWNE GANGI W MIEŚCIE (${gangs.length})</div>
           <div style="display:flex;flex-direction:column;gap:5px;">${gangListHtml}</div>
         `;
       }
@@ -7723,29 +7723,29 @@ export class GameHud {
       const summaryHtml = myGang
         ? `<div style="background:rgba(16,24,38,0.95);border:1px solid ${this.escHtml(myGang.color)};border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:10.5px;font-weight:900;color:${this.escHtml(myGang.color)};">🏴 DOMINATION [${this.escHtml(myGang.tag)}]</span>
-              <span style="font-size:9px;font-weight:900;color:#5ee68a;">${myOwnedZones.length}/${turfZones.length} ZONES</span>
+              <span style="font-size:10.5px;font-weight:900;color:${this.escHtml(myGang.color)};">🏴 DOMINACJA [${this.escHtml(myGang.tag)}]</span>
+              <span style="font-size:9px;font-weight:900;color:#5ee68a;">${myOwnedZones.length}/${turfZones.length} STREF</span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:9px;color:#cbd5e1;">
-              <span>Income: <b style="color:#5ee68a;">+$${myIncomePerTick.toLocaleString('en-US')}/15s</b> (payout in ${nextPaySec}s)</span>
-              <span style="color:#ffcf48;font-weight:900;">${domMult > 1 ? `×${domMult.toFixed(2)} BONUS` : '2+ zones = +25%'}</span>
+              <span>Dochód: <b style="color:#5ee68a;">+$${myIncomePerTick.toLocaleString('en-US')}/15s</b> (wypłata za ${nextPaySec}s)</span>
+              <span style="color:#ffcf48;font-weight:900;">${domMult > 1 ? `×${domMult.toFixed(2)} BONUS` : '2+ strefy = +25%'}</span>
             </div>
-            <div style="font-size:8.5px;color:#94a3b8;">🏠 Owned safehouses regen <b style="color:#5ee68a;">+4 HP/s & +3 ARMOR/s</b> inside the zone.</div>
+            <div style="font-size:8.5px;color:#94a3b8;">🏠 Przejęte kryjówki regenerują <b style="color:#5ee68a;">+4 HP/s i +3 PANCERZA/s</b> wewnątrz strefy.</div>
           </div>`
         : `<div style="background:rgba(24,20,36,0.92);border:1px solid rgba(255,94,196,0.45);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;">
-            <div style="font-size:10px;font-weight:900;color:#ff8ed4;">🏴 DISTRICT TURF WAR</div>
-            <div style="font-size:9px;color:#cbd5e1;">Create or join a gang to capture districts, claim safehouses, and collect cash every 15 seconds!</div>
-            <button data-mpact="tab" data-mpval="gangs" style="width:100%;padding:5px;border-radius:5px;border:none;background:#ff5ec4;color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">★ OPEN GANGS TAB</button>
+            <div style="font-size:10px;font-weight:900;color:#ff8ed4;">🏴 WOJNA O DZIELNICE</div>
+            <div style="font-size:9px;color:#cbd5e1;">Załóż lub dołącz do gangu, aby przejmować dzielnice, kryjówki i zbierać kasę co 15 sekund!</div>
+            <button data-mpact="tab" data-mpval="gangs" style="width:100%;padding:5px;border-radius:5px;border:none;background:#ff5ec4;color:#0b111a;font-size:9px;font-weight:900;cursor:pointer;">★ OTWÓRZ ZAKŁADKĘ GANGI</button>
           </div>`;
 
       const zonesHtml = turfZones
         .map((z) => {
           const zCol = z.contested ? '#f97316' : z.ownerGangColor ?? z.capturingGangColor ?? '#64748b';
           const statusBadge = z.contested
-            ? `<span style="font-size:8px;font-weight:900;padding:1px 5px;border-radius:4px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fdba74;">⚔️ CONTESTED!</span>`
+            ? `<span style="font-size:8px;font-weight:900;padding:1px 5px;border-radius:4px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fdba74;">⚔️ SPORNA!</span>`
             : z.ownerGangTag
               ? `<span style="font-size:8px;font-weight:900;padding:1px 5px;border-radius:4px;background:${this.escHtml(zCol)}24;border:1px solid ${this.escHtml(zCol)};color:${this.escHtml(zCol)};">[${this.escHtml(z.ownerGangTag)}] ${this.escHtml(z.ownerGangName ?? '')}</span>`
-              : `<span style="font-size:8px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.16);color:#94a3b8;">NEUTRAL</span>`;
+              : `<span style="font-size:8px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.16);color:#94a3b8;">NEUTRALNA</span>`;
           const presentChips = z.presentGangs.length
             ? `<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;">${z.presentGangs
                 .map(
@@ -7786,7 +7786,7 @@ export class GameHud {
               <span style="font-size:9.5px;font-weight:900;color:#5ee68a;">+$${tr.rewardPool.toLocaleString('en-US')}</span>
             </div>
             <div style="font-size:9px;color:#9ab0c9;margin:2px 0 6px;">${tr.subtitle}</div>
-            <button data-mpact="raceCreate" data-mpval="${tr.id}" style="width:100%;padding:5px;border-radius:5px;border:none;background:#26e6ff;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">CREATE RACE LOBBY</button>
+            <button data-mpact="raceCreate" data-mpval="${tr.id}" style="width:100%;padding:5px;border-radius:5px;border:none;background:#26e6ff;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">UTWÓRZ LOBBY WYŚCIGU</button>
           </div>`,
       ).join('');
 
@@ -7798,7 +7798,7 @@ export class GameHud {
             (p, idx) => `
             <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#e2e8f0;padding:3px 6px;background:rgba(255,255,255,0.04);border-radius:4px;">
               <span>${idx + 1}. <b>${this.escHtml(p.name)}</b> (${this.escHtml(p.vehicleName)})</span>
-              <span style="color:${p.rank !== null ? '#ffcf48' : '#26e6ff'};">${p.rank !== null ? `#${p.rank} FINISH` : `${p.checkpointIndex}/${r.checkpoints.length}`}</span>
+              <span style="color:${p.rank !== null ? '#ffcf48' : '#26e6ff'};">${p.rank !== null ? `#${p.rank} META` : `${p.checkpointIndex}/${r.checkpoints.length}`}</span>
             </div>`,
           )
           .join('');
@@ -7808,12 +7808,12 @@ export class GameHud {
               <span style="font-size:11px;font-weight:900;color:#26e6ff;">🏁 ${this.escHtml(r.title)}</span>
               <span style="font-size:9px;font-weight:900;color:#ffcf48;">${r.status.toUpperCase()}</span>
             </div>
-            <div style="font-size:9px;color:#cbd5e1;">Host: ${this.escHtml(r.hostName)} • Pool: $${r.rewardPool.toLocaleString('en-US')}</div>
+            <div style="font-size:9px;color:#cbd5e1;">Host: ${this.escHtml(r.hostName)} • Pula: $${r.rewardPool.toLocaleString('en-US')}</div>
             <div style="display:flex;flex-direction:column;gap:3px;">${partHtml}</div>
             <div style="display:flex;gap:5px;">
-              ${!inRace && r.status === 'lobby' ? `<button data-mpact="raceJoin" style="flex:1;padding:6px;border-radius:5px;border:none;background:#5ee68a;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">JOIN RACE</button>` : ''}
-              ${inRace ? `<button data-mpact="raceLeave" style="flex:1;padding:6px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.16);color:#ff8c8c;font-size:9.5px;font-weight:900;cursor:pointer;">LEAVE</button>` : ''}
-              ${isHost && r.status === 'lobby' ? `<button data-mpact="raceStart" style="flex:1;padding:6px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">START RACE!</button>` : ''}
+              ${!inRace && r.status === 'lobby' ? `<button data-mpact="raceJoin" style="flex:1;padding:6px;border-radius:5px;border:none;background:#5ee68a;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">DOŁĄCZ DO WYŚCIGU</button>` : ''}
+              ${inRace ? `<button data-mpact="raceLeave" style="flex:1;padding:6px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.16);color:#ff8c8c;font-size:9.5px;font-weight:900;cursor:pointer;">OPUŚĆ</button>` : ''}
+              ${isHost && r.status === 'lobby' ? `<button data-mpact="raceStart" style="flex:1;padding:6px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">START WYŚCIGU!</button>` : ''}
             </div>
           </div>
           ${tracksHtml}
@@ -7823,7 +7823,7 @@ export class GameHud {
       }
     } else {
       const h = s.mpHeist;
-      const roleDisplay: Record<string, string> = { HAKER: 'HACKER', STRZELEC: 'GUNNER', KIEROWCA: 'DRIVER', DEMOLITION: 'DEMO' };
+      const roleDisplay: Record<string, string> = { HAKER: 'HAKER', STRZELEC: 'STRZELEC', KIEROWCA: 'KIEROWCA', DEMOLITION: 'SAPER' };
       const rolesHtml = MP_CREW_ROLES.map((role) => {
         const active = this.mpSelectedRole === role;
         return `<button data-mpact="role" data-mpval="${role}" style="flex:1;padding:4px 3px;border-radius:4px;border:1px solid ${active ? '#ffcf48' : 'rgba(255,255,255,0.16)'};background:${active ? 'rgba(255,207,72,0.2)' : '#121824'};color:${active ? '#ffcf48' : '#94a3b8'};font-size:8px;font-weight:900;cursor:pointer;">${roleDisplay[role] ?? role}</button>`;
@@ -7834,10 +7834,10 @@ export class GameHud {
           <div style="background:rgba(24,20,34,0.9);border:1px solid rgba(255,207,72,0.3);border-radius:7px;padding:7px 8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span style="font-size:10.5px;font-weight:900;color:#fff;">🏦 ${this.escHtml(sc.title)}</span>
-              <span style="font-size:9.5px;font-weight:900;color:#5ee68a;">+$${sc.rewardPerPlayer.toLocaleString('en-US')}/ea</span>
+              <span style="font-size:9.5px;font-weight:900;color:#5ee68a;">+$${sc.rewardPerPlayer.toLocaleString('en-US')}/os.</span>
             </div>
             <div style="font-size:9px;color:#9ab0c9;margin:2px 0 6px;">${this.escHtml(sc.subtitle)}</div>
-            <button data-mpact="heistCreate" data-mpval="${sc.id}" style="width:100%;padding:5px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">CREATE HEIST CREW</button>
+            <button data-mpact="heistCreate" data-mpval="${sc.id}" style="width:100%;padding:5px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">UTWÓRZ EKIPĘ NAPADU</button>
           </div>`,
       ).join('');
 
@@ -7849,19 +7849,19 @@ export class GameHud {
             (m) => `
             <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#e2e8f0;padding:3px 6px;background:rgba(255,255,255,0.05);border-radius:4px;">
               <span><b>${this.escHtml(m.name)}</b> • <span style="color:#ffcf48;">${this.escHtml(roleDisplay[m.role] ?? m.role)}</span></span>
-              <span style="color:${m.escaped || m.ready || m.inGetawayZone ? '#5ee68a' : '#94a3b8'};">${h.phase === 'lobby' ? (m.ready ? 'READY' : 'WAITING') : m.escaped ? 'EVACUATED' : m.inGetawayZone ? 'CAR READY' : m.arrived ? 'ON SITE' : 'EN ROUTE'}</span>
+              <span style="color:${m.escaped || m.ready || m.inGetawayZone ? '#5ee68a' : '#94a3b8'};">${h.phase === 'lobby' ? (m.ready ? 'GOTOWY' : 'CZEKA') : m.escaped ? 'EWAKUOWANY' : m.inGetawayZone ? 'AUTO GOTOWE' : m.arrived ? 'NA MIEJSCU' : 'W DRODZE'}</span>
             </div>`,
           )
           .join('');
         const gangBonusHtml = h.gangTag
-          ? `<div style="font-size:8.5px;font-weight:900;color:${this.escHtml(h.gangColor ?? '#ff5ec4')};">🏴 GANG OPERATION [${this.escHtml(h.gangTag)}] • +15% PAYOUT BONUS</div>`
+          ? `<div style="font-size:8.5px;font-weight:900;color:${this.escHtml(h.gangColor ?? '#ff5ec4')};">🏴 OPERACJA GANGU [${this.escHtml(h.gangTag)}] • +15% DO WYPŁATY</div>`
           : '';
         const stationBtns = h.phase !== 'lobby' && h.phase !== 'completed'
           ? `<div style="display:flex;gap:3px;flex-wrap:wrap;">
               <button data-mpact="gps" data-mpval="${h.securityPos.x},${h.securityPos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #38bdf866;background:#102235;color:#7dd3fc;font-size:8px;font-weight:900;cursor:pointer;">💻 TERMINAL</button>
-              <button data-mpact="gps" data-mpval="${h.targetPos.x},${h.targetPos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #fbbf2466;background:#2b2110;color:#fde047;font-size:8px;font-weight:900;cursor:pointer;">🔥 VAULT</button>
-              <button data-mpact="gps" data-mpval="${h.getawayPos.x},${h.getawayPos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #4ade8066;background:#10281b;color:#86efac;font-size:8px;font-weight:900;cursor:pointer;">🚗 CAR</button>
-              <button data-mpact="gps" data-mpval="${h.escapePos.x},${h.escapePos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #3dff9e66;background:#0f2a22;color:#5ee68a;font-size:8px;font-weight:900;cursor:pointer;">🚨 ESCAPE</button>
+              <button data-mpact="gps" data-mpval="${h.targetPos.x},${h.targetPos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #fbbf2466;background:#2b2110;color:#fde047;font-size:8px;font-weight:900;cursor:pointer;">🔥 SKARBIEC</button>
+              <button data-mpact="gps" data-mpval="${h.getawayPos.x},${h.getawayPos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #4ade8066;background:#10281b;color:#86efac;font-size:8px;font-weight:900;cursor:pointer;">🚗 AUTO</button>
+              <button data-mpact="gps" data-mpval="${h.escapePos.x},${h.escapePos.z}" style="flex:1;padding:4px 4px;border-radius:4px;border:1px solid #3dff9e66;background:#0f2a22;color:#5ee68a;font-size:8px;font-weight:900;cursor:pointer;">🚨 UCIECZKA</button>
             </div>`
           : '';
         const hx = h.heliExtraction;
@@ -7870,16 +7870,16 @@ export class GameHud {
             ? `<div style="background:rgba(12,32,28,0.94);border:1px solid ${hx.status === 'hovering' && hx.windowSec <= 8 ? '#f97316' : '#3dff9e'};border-radius:6px;padding:6px 7px;display:flex;flex-direction:column;gap:4px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                   <span style="font-size:9.5px;font-weight:900;color:#5ee68a;">🚁 ${this.escHtml(hx.lzName)}</span>
-                  <span style="font-size:8px;font-weight:900;color:${hx.status === 'hovering' && hx.windowSec <= 8 ? '#fdba74' : '#38bdf8'};">${hx.status === 'inbound' ? `ETA ${hx.etaSec}s` : `WINDOW ${hx.windowSec}s`} • ★${hx.heatLevel}</span>
+                  <span style="font-size:8px;font-weight:900;color:${hx.status === 'hovering' && hx.windowSec <= 8 ? '#fdba74' : '#38bdf8'};">${hx.status === 'inbound' ? `PRZYLOT ${hx.etaSec}s` : `OKNO ${hx.windowSec}s`} • ★${hx.heatLevel}</span>
                 </div>
                 <div style="display:flex;justify-content:space-between;font-size:8px;color:#cbd5e1;">
-                  <span>District: <b>${this.escHtml(hx.district)}</b> • Relocations: ${hx.relocations}</span>
+                  <span>Dzielnica: <b>${this.escHtml(hx.district)}</b> • Zmiany: ${hx.relocations}</span>
                   <span style="color:#ffcf48;font-weight:900;">+${hx.bonusPct}% BONUS</span>
                 </div>
                 <div style="display:flex;gap:4px;">
                   <button data-mpact="gps" data-mpval="${hx.x},${hx.z}" style="flex:1;padding:4px;border-radius:4px;border:1px solid #3dff9e88;background:#0e2a22;color:#5ee68a;font-size:8px;font-weight:900;cursor:pointer;">📍 LZ GPS</button>
-                  ${!hx.flareLit ? `<button data-mpact="heistPopFlare" style="flex:1;padding:4px;border-radius:4px;border:none;background:#5ee68a;color:#071412;font-size:8px;font-weight:900;cursor:pointer;">🟢 POP FLARE</button>` : `<span style="flex:1;text-align:center;padding:4px;border-radius:4px;background:rgba(94,230,138,0.16);color:#5ee68a;font-size:8px;font-weight:900;">✓ FLARE LIT</span>`}
-                  <button data-mpact="heistRelocate" style="flex:1;padding:4px;border-radius:4px;border:1px solid #f9731688;background:#2a170c;color:#fdba74;font-size:8px;font-weight:900;cursor:pointer;">🔄 MOVE LZ</button>
+                  ${!hx.flareLit ? `<button data-mpact="heistPopFlare" style="flex:1;padding:4px;border-radius:4px;border:none;background:#5ee68a;color:#071412;font-size:8px;font-weight:900;cursor:pointer;">🟢 ODPAL FLARĘ</button>` : `<span style="flex:1;text-align:center;padding:4px;border-radius:4px;background:rgba(94,230,138,0.16);color:#5ee68a;font-size:8px;font-weight:900;">✓ FLARA ODPALONA</span>`}
+                  <button data-mpact="heistRelocate" style="flex:1;padding:4px;border-radius:4px;border:1px solid #f9731688;background:#2a170c;color:#fdba74;font-size:8px;font-weight:900;cursor:pointer;">🔄 ZMIEŃ LZ</button>
                 </div>
               </div>`
             : '';
@@ -7892,19 +7892,19 @@ export class GameHud {
             </div>
             ${gangBonusHtml}
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:8.5px;color:#cbd5e1;background:rgba(0,0,0,0.28);padding:5px 6px;border-radius:5px;">
-              <span>💻 Hacking: <b style="color:#38bdf8;">${Math.round(h.securityHackProgress)}%</b></span>
-              <span>🔥 Drill: <b style="color:${h.drillJammed ? '#f87171' : '#fbbf24'};">${h.drillJammed ? 'JAMMED [E]!' : `${Math.round(h.drillProgress)}%`}</b></span>
-              <span>🚗 Car: <b style="color:${h.getawayCarReady ? '#5ee68a' : '#94a3b8'};">${h.getawayCarReady ? 'READY (+20%)' : 'NONE'}</b></span>
-              <span>💰 Gold: <b style="color:#fde047;">${h.lootBagsCollected}/${h.lootBagsTotal}</b></span>
+              <span>💻 Hakowanie: <b style="color:#38bdf8;">${Math.round(h.securityHackProgress)}%</b></span>
+              <span>🔥 Wiertło: <b style="color:${h.drillJammed ? '#f87171' : '#fbbf24'};">${h.drillJammed ? 'ZACIĘTE [E]!' : `${Math.round(h.drillProgress)}%`}</b></span>
+              <span>🚗 Auto: <b style="color:${h.getawayCarReady ? '#5ee68a' : '#94a3b8'};">${h.getawayCarReady ? 'GOTOWE (+20%)' : 'BRAK'}</b></span>
+              <span>💰 Złoto: <b style="color:#fde047;">${h.lootBagsCollected}/${h.lootBagsTotal}</b></span>
             </div>
             ${heliCardHtml}
             ${stationBtns}
             <div style="display:flex;flex-direction:column;gap:3px;">${memHtml}</div>
             <div style="display:flex;gap:5px;">
-              ${!me && h.phase === 'lobby' ? `<button data-mpact="heistJoin" style="flex:1;padding:6px;border-radius:5px;border:none;background:#5ee68a;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">JOIN</button>` : ''}
-              ${me && h.phase === 'lobby' ? `<button data-mpact="heistReady" style="flex:1;padding:6px;border-radius:5px;border:none;background:${me.ready ? '#334155' : '#5ee68a'};color:${me.ready ? '#fff' : '#08121c'};font-size:9.5px;font-weight:900;cursor:pointer;">${me.ready ? 'UNREADY' : 'READY!'}</button>` : ''}
-              ${me ? `<button data-mpact="heistLeave" style="padding:6px 8px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.16);color:#ff8c8c;font-size:9.5px;font-weight:900;cursor:pointer;">LEAVE</button>` : ''}
-              ${isHost && h.phase === 'lobby' ? `<button data-mpact="heistStart" style="flex:1;padding:6px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">START HEIST!</button>` : ''}
+              ${!me && h.phase === 'lobby' ? `<button data-mpact="heistJoin" style="flex:1;padding:6px;border-radius:5px;border:none;background:#5ee68a;color:#08121c;font-size:9.5px;font-weight:900;cursor:pointer;">DOŁĄCZ</button>` : ''}
+              ${me && h.phase === 'lobby' ? `<button data-mpact="heistReady" style="flex:1;padding:6px;border-radius:5px;border:none;background:${me.ready ? '#334155' : '#5ee68a'};color:${me.ready ? '#fff' : '#08121c'};font-size:9.5px;font-weight:900;cursor:pointer;">${me.ready ? 'ANULUJ GOTOWOŚĆ' : 'GOTOWY!'}</button>` : ''}
+              ${me ? `<button data-mpact="heistLeave" style="padding:6px 8px;border-radius:5px;border:1px solid rgba(255,92,92,0.5);background:rgba(255,92,92,0.16);color:#ff8c8c;font-size:9.5px;font-weight:900;cursor:pointer;">OPUŚĆ</button>` : ''}
+              ${isHost && h.phase === 'lobby' ? `<button data-mpact="heistStart" style="flex:1;padding:6px;border-radius:5px;border:none;background:#ffcf48;color:#111;font-size:9.5px;font-weight:900;cursor:pointer;">START NAPADU!</button>` : ''}
             </div>
           </div>
           ${scenariosHtml}
@@ -7989,12 +7989,12 @@ export class GameHud {
       </div>`;
 
     const tabs: Array<{ id: GameHud['garageTab']; label: string }> = [
-      { id: 'paint', label: 'PAINT' },
+      { id: 'paint', label: 'LAKIER' },
       { id: 'body', label: 'AERO' },
       { id: 'neon', label: 'NEON' },
-      { id: 'perf', label: 'PERF' },
-      { id: 'transit', label: 'TRANSIT' },
-      { id: 'saved', label: `SAVED (${s.garageSaved.length})` },
+      { id: 'perf', label: 'OSIĄGI' },
+      { id: 'transit', label: 'KOMUNIKACJA' },
+      { id: 'saved', label: `ZAPISANE (${s.garageSaved.length})` },
     ];
     const tabsHtml = tabs
       .map((t) => {
@@ -8006,20 +8006,20 @@ export class GameHud {
     let tabBody = '';
     if (!s.inVehicle && this.garageTab !== 'saved' && this.garageTab !== 'transit') {
       tabBody = `<div style="background:rgba(22,28,40,0.88);border:1px dashed rgba(255,173,66,0.35);border-radius:7px;padding:12px;text-align:center;font-size:10px;color:#cbd5e1;line-height:1.45;">
-        Enter any vehicle <strong style="color:#ffca3a;">[E]</strong> or pick a fast tram, metro, or bus in the <strong style="color:#5ee6ff;">TRANSIT</strong> tab.
+        Wsiądź do pojazdu <strong style="color:#ffca3a;">[E]</strong> albo wybierz tramwaj, metro lub autobus w zakładce <strong style="color:#5ee6ff;">KOMUNIKACJA</strong>.
       </div>`;
     } else if (this.garageTab === 'transit') {
       const tramRoutes = [
-        { id: 'T1', label: 'T1 DOWNTOWN LOOP', stops: '4 stops', color: '#ff4fa8' },
-        { id: 'T2', label: 'T2 OUTER RING', stops: '8 stops', color: '#ff9f1c' },
-        { id: 'T3', label: 'T3 COAST–WEST', stops: '8 stops', color: '#4dff91' },
-        { id: 'T4', label: 'T4 PERIMETER', stops: '8 stops', color: '#38bdf8' },
-        { id: 'T5', label: 'T5 CORAL MARINA', stops: '6 stops', color: '#ff6b8b' },
-        { id: 'T6', label: 'T6 N–S EXPRESS', stops: '6 stops', color: '#ff2e55' },
-        { id: 'T7', label: 'T7 NEON MIDTOWN', stops: '6 stops', color: '#a855f7' },
-        { id: 'M1', label: 'M1 SKY-RAIL CORE', stops: '4 stn', color: '#26e6ff' },
-        { id: 'M2', label: 'M2 GRAND METRO', stops: '4 stn', color: '#8a70ff' },
-        { id: 'M3', label: 'M3 MIDTOWN HYPER', stops: '4 stn', color: '#ff5ec4' },
+        { id: 'T1', label: 'T1 PĘTLA CENTRUM', stops: '4 przyst.', color: '#ff4fa8' },
+        { id: 'T2', label: 'T2 PIERŚCIEŃ ZEWN.', stops: '8 przyst.', color: '#ff9f1c' },
+        { id: 'T3', label: 'T3 WYBRZEŻE–ZACH.', stops: '8 przyst.', color: '#4dff91' },
+        { id: 'T4', label: 'T4 OBWODNICA', stops: '8 przyst.', color: '#38bdf8' },
+        { id: 'T5', label: 'T5 MARINA KORAL', stops: '6 przyst.', color: '#ff6b8b' },
+        { id: 'T6', label: 'T6 EKSPRES PŁN–PŁD', stops: '6 przyst.', color: '#ff2e55' },
+        { id: 'T7', label: 'T7 NEON ŚRÓDMIEŚCIE', stops: '6 przyst.', color: '#a855f7' },
+        { id: 'M1', label: 'M1 KOLEJ CENTRUM', stops: '4 stacje', color: '#26e6ff' },
+        { id: 'M2', label: 'M2 WIELKIE METRO', stops: '4 stacje', color: '#8a70ff' },
+        { id: 'M3', label: 'M3 HIPER ŚRÓDMIEŚCIE', stops: '4 stacje', color: '#ff5ec4' },
       ];
       const routeButtons = tramRoutes
         .map(
@@ -8061,14 +8061,14 @@ export class GameHud {
         {
           id: 'cyber_silver',
           label: 'METRO CYBER M1',
-          sub: 'Silver Express • 202 km/h',
+          sub: 'Srebrny Ekspres • 202 km/h',
           spd: '202 KM/H',
           css: 'linear-gradient(135deg,#d8e4f2,#26e6ff)',
         },
         {
           id: 'hyper_violet',
-          label: 'METRO HYPER M2/M3',
-          sub: 'Violet Hyper-Rail • 245 km/h',
+          label: 'METRO HIPER M2/M3',
+          sub: 'Fioletowa Hiper-Kolej • 245 km/h',
           spd: '245 KM/H',
           css: 'linear-gradient(135deg,#1e1836,#c05eff)',
         },
@@ -8088,21 +8088,21 @@ export class GameHud {
         .join('');
       tabBody = `
         <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(38,230,255,0.28);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:5px;max-height:56vh;overflow-y:auto;">
-          <div style="font-size:9px;font-weight:800;color:#ffca3a;margin-bottom:1px;">TRAM & METRO ROUTES (T1–T7 • M1–M3)</div>
+          <div style="font-size:9px;font-weight:800;color:#ffca3a;margin-bottom:1px;">TRASY TRAMWAJÓW I METRA (T1–T7 • M1–M3)</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
             ${routeButtons}
           </div>
-          <div style="font-size:9px;font-weight:800;color:#5ee6ff;margin-top:4px;margin-bottom:1px;">SELECT TRAM (8 MODELS)</div>
+          <div style="font-size:9px;font-weight:800;color:#5ee6ff;margin-top:4px;margin-bottom:1px;">WYBIERZ TRAMWAJ (8 MODELI)</div>
           ${tramCards}
-          <div style="font-size:9px;font-weight:800;color:#d68eff;margin-top:4px;margin-bottom:1px;">HIGH-SPEED METRO (2 CLASSES)</div>
+          <div style="font-size:9px;font-weight:800;color:#d68eff;margin-top:4px;margin-bottom:1px;">SZYBKIE METRO (2 KLASY)</div>
           ${metroCards}
-          <div style="font-size:9px;font-weight:800;color:#5ee68a;margin-top:4px;margin-bottom:1px;">EXPRESS BUS (TUNABLE)</div>
+          <div style="font-size:9px;font-weight:800;color:#5ee68a;margin-top:4px;margin-bottom:1px;">AUTOBUS EKSPRESOWY (TUNING)</div>
           <button data-gact="transit" data-gval="bus:express" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(94,230,138,0.35);background:#152826;color:#fff;text-align:left;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span style="width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#0ec4b8,#3ef2ff);border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
               <div>
-                <div style="font-size:9px;font-weight:900;color:#fff;">EXPRESS BUS 102</div>
-                <div style="font-size:7.5px;color:#9fd8cb;">LED • Exhausts • Full garage tuning!</div>
+                <div style="font-size:9px;font-weight:900;color:#fff;">AUTOBUS EKSPRESOWY 102</div>
+                <div style="font-size:7.5px;color:#9fd8cb;">LED • Wydechy • Pełny tuning w garażu!</div>
               </div>
             </div>
             <span style="font-size:8.5px;font-weight:900;color:#5ee68a;flex-shrink:0;">173 KM/H</span>
@@ -8131,25 +8131,25 @@ export class GameHud {
       tabBody = `
         <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:7px;padding:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <span style="font-size:9px;font-weight:800;color:#9ab0c9;">BASE COLOR ($${pCost})</span>
-            ${s.wantedLevel > 0 ? `<span style="font-size:8px;font-weight:800;color:#5ee68a;">PAY 'N' SPRAY: -2 ★</span>` : ''}
+            <span style="font-size:9px;font-weight:800;color:#9ab0c9;">KOLOR BAZOWY ($${pCost})</span>
+            ${s.wantedLevel > 0 ? `<span style="font-size:8px;font-weight:800;color:#5ee68a;">LAKIERNIA: -2 ★</span>` : ''}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:4.5px;margin-bottom:8px;">${swatches}</div>
-          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">PAINT FINISH</div>
+          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">WYKOŃCZENIE LAKIERU</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:8px;">${finishBtns}</div>
-          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">DUAL-TONE PEARL PACK ($${pCost})</div>
+          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">PAKIET DWUKOLOROWY PERŁA ($${pCost})</div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">${dualToneSwatches}</div>
           <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:7px;display:flex;flex-direction:column;gap:5px;">
-            <div style="font-size:9px;font-weight:800;color:#ffad42;">CUSTOM RGB + PEARL PAINT ($${pCost})</div>
+            <div style="font-size:9px;font-weight:800;color:#ffad42;">WŁASNY LAKIER RGB + PERŁA ($${pCost})</div>
             <div style="display:flex;align-items:center;gap:6px;">
               <label style="display:flex;align-items:center;gap:4px;font-size:8.5px;font-weight:800;color:#cbd5e1;">
-                BASE <input type="color" data-gpick="base" value="${curBaseHex}" style="width:28px;height:22px;border:none;border-radius:4px;background:transparent;cursor:pointer;" />
+                BAZA <input type="color" data-gpick="base" value="${curBaseHex}" style="width:28px;height:22px;border:none;border-radius:4px;background:transparent;cursor:pointer;" />
               </label>
               <label style="display:flex;align-items:center;gap:4px;font-size:8.5px;font-weight:800;color:#cbd5e1;">
-                <input type="checkbox" data-gpick="usepearl" ${s.garagePearlColor !== undefined ? 'checked' : ''} style="accent-color:#ffad42;" /> PEARL
+                <input type="checkbox" data-gpick="usepearl" ${s.garagePearlColor !== undefined ? 'checked' : ''} style="accent-color:#ffad42;" /> PERŁA
                 <input type="color" data-gpick="pearl" value="${curPearlHex}" style="width:28px;height:22px;border:none;border-radius:4px;background:transparent;cursor:pointer;" />
               </label>
-              <button data-gact="custompaint" style="margin-left:auto;padding:5px 8px;border-radius:5px;border:none;background:#ffad42;color:#111;font-size:8.5px;font-weight:900;cursor:pointer;">PAINT</button>
+              <button data-gact="custompaint" style="margin-left:auto;padding:5px 8px;border-radius:5px;border:none;background:#ffad42;color:#111;font-size:8.5px;font-weight:900;cursor:pointer;">MALUJ</button>
             </div>
           </div>
         </div>
@@ -8163,7 +8163,7 @@ export class GameHud {
             <div style="font-size:9.5px;font-weight:800;color:${active ? '#ffca3a' : '#fff'};">${r.name}</div>
             <div style="font-size:8px;color:#9ab0c9;">${r.subtitle}</div>
           </div>
-          <span style="font-size:9px;font-weight:800;color:${active ? '#ffca3a' : '#5ee68a'};">${active ? 'EQUIPPED' : rc > 0 ? `$${rc}` : 'FREE'}</span>
+          <span style="font-size:9px;font-weight:800;color:${active ? '#ffca3a' : '#5ee68a'};">${active ? 'ZAŁOŻONE' : rc > 0 ? `$${rc}` : 'DARMO'}</span>
         </button>`;
       }).join('');
       const rimCols = RIM_COLORS.map((rc) => {
@@ -8178,16 +8178,16 @@ export class GameHud {
             <div style="font-size:9.5px;font-weight:800;color:${active ? '#3ec6ff' : '#fff'};">${sp.name}</div>
             <div style="font-size:8px;color:#9ab0c9;">${sp.subtitle}</div>
           </div>
-          <span style="font-size:9px;font-weight:800;color:${active ? '#3ec6ff' : '#5ee68a'};">${active ? 'ACTIVE' : sc > 0 ? `$${sc}` : 'STOCK'}</span>
+          <span style="font-size:9px;font-weight:800;color:${active ? '#3ec6ff' : '#5ee68a'};">${active ? 'AKTYWNE' : sc > 0 ? `$${sc}` : 'SERYJNE'}</span>
         </button>`;
       }).join('');
       tabBody = `
         <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:6px;">
-          <div style="font-size:9px;font-weight:800;color:#ffad42;">3D RIM STYLE</div>
+          <div style="font-size:9px;font-weight:800;color:#ffad42;">STYL FELG 3D</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">${rimCards}</div>
-          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-top:2px;">RIM FINISH</div>
+          <div style="font-size:9px;font-weight:800;color:#9ab0c9;margin-top:2px;">WYKOŃCZENIE FELG</div>
           <div style="display:flex;gap:4px;">${rimCols}</div>
-          <div style="font-size:9px;font-weight:800;color:#3ec6ff;margin-top:2px;">SPOILER & AERO DOWNFORCE</div>
+          <div style="font-size:9px;font-weight:800;color:#3ec6ff;margin-top:2px;">SPOJLER I DOCISK AERO</div>
           <div style="display:flex;flex-direction:column;gap:4px;">${spoilerCards}</div>
         </div>
       `;
@@ -8207,7 +8207,7 @@ export class GameHud {
             <span style="width:14px;height:14px;border-radius:4px;background:${n.css};border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
             <span style="font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.name}</span>
           </div>
-          <span style="font-size:8.5px;font-weight:800;color:${active ? '#ff5ec4' : '#5ee68a'};flex-shrink:0;">${active ? 'ON' : nc > 0 ? `$${nc}` : 'OFF'}</span>
+          <span style="font-size:8.5px;font-weight:800;color:${active ? '#ff5ec4' : '#5ee68a'};flex-shrink:0;">${active ? 'WŁ' : nc > 0 ? `$${nc}` : 'WYŁ'}</span>
         </button>`;
       }).join('');
       const layoutBtns = UNDERGLOW_LAYOUTS.map((l) => {
@@ -8227,28 +8227,28 @@ export class GameHud {
             <span style="width:14px;height:14px;border-radius:4px;background:${f.css};border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>
             <span style="font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
           </div>
-          <span style="font-size:8.5px;font-weight:800;color:${active ? '#38d8ff' : '#5ee68a'};flex-shrink:0;">${active ? 'ON' : fc > 0 ? `$${fc}` : 'STD'}</span>
+          <span style="font-size:8.5px;font-weight:800;color:${active ? '#38d8ff' : '#5ee68a'};flex-shrink:0;">${active ? 'WŁ' : fc > 0 ? `$${fc}` : 'STD'}</span>
         </button>`;
       }).join('');
       tabBody = `
         <div style="display:flex;flex-direction:column;gap:7px;">
           <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(255,94,196,0.28);border-radius:7px;padding:8px;">
-            <div style="font-size:9px;font-weight:800;color:#ff5ec4;margin-bottom:6px;">LED UNDERGLOW (HDR BLOOM)</div>
+            <div style="font-size:9px;font-weight:800;color:#ff5ec4;margin-bottom:6px;">NEONY LED PODWOZIA (BLOOM HDR)</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:7px;">${neonBtns}</div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
-              <span style="font-size:8.5px;font-weight:800;color:#cbd5e1;">CUSTOM RGB ($${bayPrice(380)}):</span>
+              <span style="font-size:8.5px;font-weight:800;color:#cbd5e1;">WŁASNY RGB ($${bayPrice(380)}):</span>
               <div style="display:flex;align-items:center;gap:5px;">
                 <input type="color" data-gpick="neon" value="${curNeonPicker}" style="width:28px;height:22px;border:none;border-radius:4px;background:transparent;cursor:pointer;" />
-                <button data-gact="customneon" style="padding:4px 8px;border-radius:4px;border:none;background:#ff5ec4;color:#111;font-size:8.5px;font-weight:900;cursor:pointer;">SET</button>
+                <button data-gact="customneon" style="padding:4px 8px;border-radius:4px;border:none;background:#ff5ec4;color:#111;font-size:8.5px;font-weight:900;cursor:pointer;">USTAW</button>
               </div>
             </div>
-            <div style="font-size:8.5px;font-weight:800;color:#6de8ff;margin-bottom:4px;">UNDERGLOW KIT LAYOUT</div>
+            <div style="font-size:8.5px;font-weight:800;color:#6de8ff;margin-bottom:4px;">UKŁAD PODŚWIETLENIA</div>
             <div style="display:flex;gap:4px;margin-bottom:6px;">${layoutBtns}</div>
-            <div style="font-size:8.5px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">GLOW MODE</div>
+            <div style="font-size:8.5px;font-weight:800;color:#9ab0c9;margin-bottom:4px;">TRYB ŚWIECENIA</div>
             <div style="display:flex;gap:4px;">${modeBtns}</div>
           </div>
           <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(56,216,255,0.28);border-radius:7px;padding:8px;">
-            <div style="font-size:9px;font-weight:800;color:#38d8ff;margin-bottom:6px;">NITRO FLAMES (EXHAUST [SHIFT])</div>
+            <div style="font-size:9px;font-weight:800;color:#38d8ff;margin-bottom:6px;">PŁOMIENIE NITRO (WYDECH [SHIFT])</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">${flameBtns}</div>
           </div>
         </div>
@@ -8265,41 +8265,41 @@ export class GameHud {
         <div style="background:rgba(20,26,38,0.92);border:1px solid rgba(255,255,255,0.12);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:8px;">
           <div>
             <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:800;margin-bottom:3px;">
-              <span style="color:#5ee68a;">ENGINE • ${ENGINE_STAGE_NAMES[s.garageEngineLevel]}</span>
-              <span style="color:#9ab0c9;">Lv.${s.garageEngineLevel}/4</span>
+              <span style="color:#5ee68a;">SILNIK • ${ENGINE_STAGE_NAMES[s.garageEngineLevel]}</span>
+              <span style="color:#9ab0c9;">Poz.${s.garageEngineLevel}/4</span>
             </div>
             <div style="display:flex;gap:3px;margin-bottom:5px;">${stagePips(s.garageEngineLevel, 4, '#5ee68a')}</div>
             <button data-gact="engine" ${engCost === 0 ? 'disabled' : ''} style="width:100%;display:flex;justify-content:space-between;padding:6px 8px;border-radius:5px;border:1px solid rgba(94,230,138,0.35);background:${engCost > 0 ? '#1d332d' : '#1b222e'};color:#fff;font-size:10px;font-weight:800;cursor:${engCost > 0 ? 'pointer' : 'not-allowed'};">
-              <span>${engCost > 0 ? `UPGRADE -> ${ENGINE_STAGE_NAMES[s.garageEngineLevel + 1]}` : 'MAX ENGINE STAGE'}</span>
-              <span style="color:#5ee68a;">${engCost > 0 ? `$${engCost}` : 'MAX'}</span>
+              <span>${engCost > 0 ? `ULEPSZ -> ${ENGINE_STAGE_NAMES[s.garageEngineLevel + 1]}` : 'MAKS POZIOM SILNIKA'}</span>
+              <span style="color:#5ee68a;">${engCost > 0 ? `$${engCost}` : 'MAKS'}</span>
             </button>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:800;margin-bottom:3px;">
               <span style="color:#3ec6ff;">TURBO • ${TURBO_STAGE_NAMES[s.garageTurboLevel]}</span>
-              <span style="color:#9ab0c9;">Lv.${s.garageTurboLevel}/3</span>
+              <span style="color:#9ab0c9;">Poz.${s.garageTurboLevel}/3</span>
             </div>
             <div style="display:flex;gap:3px;margin-bottom:5px;">${stagePips(s.garageTurboLevel, 3, '#3ec6ff')}</div>
             <button data-gact="turbo" ${turCost === 0 ? 'disabled' : ''} style="width:100%;display:flex;justify-content:space-between;padding:6px 8px;border-radius:5px;border:1px solid rgba(62,198,255,0.35);background:${turCost > 0 ? '#1b2f47' : '#1b222e'};color:#fff;font-size:10px;font-weight:800;cursor:${turCost > 0 ? 'pointer' : 'not-allowed'};">
-              <span>${turCost > 0 ? `UPGRADE -> ${TURBO_STAGE_NAMES[s.garageTurboLevel + 1]}` : 'MAX BI-TURBO PRO'}</span>
-              <span style="color:#3ec6ff;">${turCost > 0 ? `$${turCost}` : 'MAX'}</span>
+              <span>${turCost > 0 ? `ULEPSZ -> ${TURBO_STAGE_NAMES[s.garageTurboLevel + 1]}` : 'MAKS BI-TURBO PRO'}</span>
+              <span style="color:#3ec6ff;">${turCost > 0 ? `$${turCost}` : 'MAKS'}</span>
             </button>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:800;margin-bottom:3px;">
-              <span style="color:#ff5ec4;">NITRO BOOSTER • ${NITRO_STAGE_NAMES[nitroLv]}</span>
-              <span style="color:#9ab0c9;">Lv.${nitroLv}/3</span>
+              <span style="color:#ff5ec4;">DOPALACZ NITRO • ${NITRO_STAGE_NAMES[nitroLv]}</span>
+              <span style="color:#9ab0c9;">Poz.${nitroLv}/3</span>
             </div>
             <div style="display:flex;gap:3px;margin-bottom:5px;">${stagePips(nitroLv, 3, '#ff5ec4')}</div>
             <button data-gact="nitro" ${nitCost === 0 ? 'disabled' : ''} style="width:100%;display:flex;justify-content:space-between;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,94,196,0.38);background:${nitCost > 0 ? '#2f1a38' : '#1b222e'};color:#fff;font-size:10px;font-weight:800;cursor:${nitCost > 0 ? 'pointer' : 'not-allowed'};">
-              <span>${nitCost > 0 ? `UPGRADE -> ${NITRO_STAGE_NAMES[nitroLv + 1]}` : 'MAX HYPER CRYO N2O'}</span>
-              <span style="color:#ff5ec4;">${nitCost > 0 ? `$${nitCost}` : 'MAX'}</span>
+              <span>${nitCost > 0 ? `ULEPSZ -> ${NITRO_STAGE_NAMES[nitroLv + 1]}` : 'MAKS HIPER CRYO N2O'}</span>
+              <span style="color:#ff5ec4;">${nitCost > 0 ? `$${nitCost}` : 'MAKS'}</span>
             </button>
           </div>
           <div style="display:flex;gap:5px;">
-            <button data-gact="dynorev" style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,107,53,0.62);background:rgba(255,107,53,0.18);color:#ffad66;font-size:9.5px;font-weight:900;cursor:pointer;">🔥 DYNO REV TEST</button>
+            <button data-gact="dynorev" style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,107,53,0.62);background:rgba(255,107,53,0.18);color:#ffad66;font-size:9.5px;font-weight:900;cursor:pointer;">🔥 TEST HAMOWNI</button>
             <button data-gact="repair" style="flex:1;display:flex;justify-content:space-between;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,202,58,0.35);background:#29261b;color:#fff;font-size:9.5px;font-weight:800;cursor:pointer;">
-              <span>REPAIR (${Math.round(s.vehicleHealth)}%)</span>
+              <span>NAPRAWA (${Math.round(s.vehicleHealth)}%)</span>
               <span style="color:#ffca3a;">$${repCost}</span>
             </button>
           </div>
@@ -8307,7 +8307,7 @@ export class GameHud {
       `;
     } else {
       tabBody = s.garageSaved.length === 0
-        ? `<div style="font-size:10px;color:#8c9cb2;text-align:center;padding:12px;background:rgba(20,26,38,0.85);border-radius:7px;">No saved cars yet. Enter a vehicle and click SAVE.</div>`
+        ? `<div style="font-size:10px;color:#8c9cb2;text-align:center;padding:12px;background:rgba(20,26,38,0.85);border-radius:7px;">Brak zapisanych aut. Wsiądź do pojazdu i kliknij ZAPISZ.</div>`
         : `<div style="display:flex;flex-direction:column;gap:5px;">${s.garageSaved
             .map((sv) => {
               const bgCss =
@@ -8322,11 +8322,11 @@ export class GameHud {
                   <span style="width:14px;height:14px;border-radius:4px;background:${bgCss};flex-shrink:0;border:1px solid rgba(255,255,255,0.35);"></span>
                   <div style="min-width:0;">
                     <div style="font-size:10px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sv.name}</div>
-                    <div style="font-size:8.5px;color:#9ab0c9;">Engine Lv.${sv.engineLevel} • Turbo Lv.${sv.turboLevel} • N2O Lv.${nLv}${rimTag}${neonTag}</div>
+                    <div style="font-size:8.5px;color:#9ab0c9;">Silnik Poz.${sv.engineLevel} • Turbo Poz.${sv.turboLevel} • N2O Poz.${nLv}${rimTag}${neonTag}</div>
                   </div>
                 </div>
                 <div style="display:flex;gap:4px;flex-shrink:0;">
-                  <button data-gact="spawn" data-gval="${sv.id}" style="padding:4px 7px;border-radius:4px;border:none;background:#ffad42;color:#111;font-size:9px;font-weight:900;cursor:pointer;">SPAWN</button>
+                  <button data-gact="spawn" data-gval="${sv.id}" style="padding:4px 7px;border-radius:4px;border:none;background:#ffad42;color:#111;font-size:9px;font-weight:900;cursor:pointer;">PRZYWOŁAJ</button>
                   <button data-gact="del" data-gval="${sv.id}" style="padding:4px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#ff8080;font-size:9px;font-weight:800;cursor:pointer;">✕</button>
                 </div>
               </div>`;
@@ -8337,10 +8337,10 @@ export class GameHud {
     const bayLoc = s.nearGarageBayName ? GARAGE_LOCATIONS.find((g) => g.name === s.nearGarageBayName) : null;
     const isSprayBay = bayLoc?.kind === 'spray';
     const bayBanner = inBay
-      ? `<div style="padding:5px 7px;border-radius:6px;background:${isSprayBay ? 'rgba(38,230,255,0.14)' : 'rgba(94,230,138,0.14)'};border:1px solid ${isSprayBay ? 'rgba(38,230,255,0.45)' : 'rgba(94,230,138,0.42)'};font-size:8.5px;font-weight:900;color:${isSprayBay ? '#5eeeff' : '#5ee68a'};letter-spacing:0.04em;text-align:center;">★ ${s.nearGarageBayName} • ${isSprayBay ? '-30% OFF + CLEARS ★' : '-20% TUNING & BODY'} ★</div>`
+      ? `<div style="padding:5px 7px;border-radius:6px;background:${isSprayBay ? 'rgba(38,230,255,0.14)' : 'rgba(94,230,138,0.14)'};border:1px solid ${isSprayBay ? 'rgba(38,230,255,0.45)' : 'rgba(94,230,138,0.42)'};font-size:8.5px;font-weight:900;color:${isSprayBay ? '#5eeeff' : '#5ee68a'};letter-spacing:0.04em;text-align:center;">★ ${s.nearGarageBayName} • ${isSprayBay ? '-30% TANIEJ + ZERUJE ★' : '-20% TUNING I NADWOZIE'} ★</div>`
       : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border-radius:6px;background:rgba(255,173,66,0.1);border:1px solid rgba(255,173,66,0.24);">
-          <span style="font-size:8px;font-weight:800;color:#ffcf70;">MOBILE GARAGE • [G] BAY (-20%)</span>
-          <button data-gact="gpsgarage" style="padding:2px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.55);background:#262b36;color:#ffd23f;font-size:8px;font-weight:900;cursor:pointer;flex-shrink:0;">📍 GARAGE GPS</button>
+          <span style="font-size:8px;font-weight:800;color:#ffcf70;">MOBILNY GARAŻ • [G] WARSZTAT (-20%)</span>
+          <button data-gact="gpsgarage" style="padding:2px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.55);background:#262b36;color:#ffd23f;font-size:8px;font-weight:900;cursor:pointer;flex-shrink:0;">📍 GPS GARAŻ</button>
         </div>`;
 
     const hpVal = stats.horsepower ?? Math.round(240 + stats.speed * 4.2 + stats.accel * 2.1);
@@ -8351,24 +8351,24 @@ export class GameHud {
       ${bayBanner}
       <div style="background:rgba(19,25,36,0.92);border:1px solid rgba(255,173,66,0.28);border-radius:7px;padding:7px 8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-          <span style="font-size:11px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.inVehicle ? s.vehicleName : 'NO VEHICLE'}</span>
+          <span style="font-size:11px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.inVehicle ? s.vehicleName : 'BRAK POJAZDU'}</span>
           <div style="display:flex;gap:4px;flex-shrink:0;">
-            <button data-gact="dynorev" ${s.inVehicle ? '' : 'disabled'} title="Rev engine on dyno" style="padding:3px 6px;border-radius:4px;border:1px solid rgba(255,107,53,0.5);background:${s.inVehicle ? '#2f1c16' : '#1b222e'};color:${s.inVehicle ? '#ff9d5c' : '#6c7c91'};font-size:8.5px;font-weight:900;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">🔥 REV</button>
-            <button data-gact="repair" ${s.inVehicle ? '' : 'disabled'} title="Repair ($${bayPrice(REPAIR_PRICE)})" style="padding:3px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.45);background:${s.inVehicle ? '#2b2618' : '#1b222e'};color:${s.inVehicle ? '#ffca3a' : '#6c7c91'};font-size:8.5px;font-weight:800;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">REPAIR</button>
-            <button data-gact="save" ${s.inVehicle ? '' : 'disabled'} style="padding:3px 7px;border-radius:4px;border:none;background:${s.inVehicle ? '#5ee68a' : '#334054'};color:#0b111a;font-size:8.5px;font-weight:900;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">SAVE</button>
+            <button data-gact="dynorev" ${s.inVehicle ? '' : 'disabled'} title="Przygazuj silnik na hamowni" style="padding:3px 6px;border-radius:4px;border:1px solid rgba(255,107,53,0.5);background:${s.inVehicle ? '#2f1c16' : '#1b222e'};color:${s.inVehicle ? '#ff9d5c' : '#6c7c91'};font-size:8.5px;font-weight:900;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">🔥 GAZ</button>
+            <button data-gact="repair" ${s.inVehicle ? '' : 'disabled'} title="Naprawa ($${bayPrice(REPAIR_PRICE)})" style="padding:3px 6px;border-radius:4px;border:1px solid rgba(255,202,58,0.45);background:${s.inVehicle ? '#2b2618' : '#1b222e'};color:${s.inVehicle ? '#ffca3a' : '#6c7c91'};font-size:8.5px;font-weight:800;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">NAPRAW</button>
+            <button data-gact="save" ${s.inVehicle ? '' : 'disabled'} style="padding:3px 7px;border-radius:4px;border:none;background:${s.inVehicle ? '#5ee68a' : '#334054'};color:#0b111a;font-size:8.5px;font-weight:900;cursor:${s.inVehicle ? 'pointer' : 'not-allowed'};">ZAPISZ</button>
           </div>
         </div>
         ${
           s.inVehicle
             ? `<div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:900;color:#6de8ff;background:rgba(38,230,255,0.08);border:1px solid rgba(38,230,255,0.2);border-radius:4px;padding:3px 6px;margin-bottom:5px;font-variant-numeric:tabular-nums;">
-                <span>⚡ ${hpVal} HP</span>
+                <span>⚡ ${hpVal} KM</span>
                 <span>0–100: ${zthVal.toFixed(1)}s</span>
                 <span>V-MAX ${vmaxVal} KM/H</span>
               </div>
               <div style="display:flex;flex-direction:column;gap:3px;">
-                ${statRow('SPEED', stats.speed, '#ffad42')}
-                ${statRow('ACCEL', stats.accel, '#5ee68a')}
-                ${statRow('GRIP', stats.grip, '#3ec6ff')}
+                ${statRow('PRĘDKOŚĆ', stats.speed, '#ffad42')}
+                ${statRow('PRZYSPIESZ.', stats.accel, '#5ee68a')}
+                ${statRow('PRZYCZEPN.', stats.grip, '#3ec6ff')}
                 ${statRow('NITRO N2O', stats.nitro, '#ff5ec4')}
               </div>`
             : ''
@@ -8422,24 +8422,24 @@ export class GameHud {
     const streetAi = aiAll.filter((c) => c.channel === 'street');
 
     const objLabels: Record<string, string> = {
-      vault_breach: 'VAULT BREACH',
-      armored_convoy: 'CONVOY INTERCEPT',
-      cyber_extract: 'DATA EXTRACTION',
-      vip_takedown: 'HVT TAKEDOWN',
-      hot_courier: 'EXPRESS COURIER',
+      vault_breach: 'WŁAM DO SKARBCA',
+      armored_convoy: 'PRZECHWYCENIE KONWOJU',
+      cyber_extract: 'WYKRADZENIE DANYCH',
+      vip_takedown: 'ELIMINACJA CELU',
+      hot_courier: 'KURIER EKSPRESOWY',
     };
     const compLabels: Record<string, string> = {
-      swat_response: 'SWAT ALERT (+1★)',
-      tight_timer: 'TIGHT TIMER',
-      stealth_escape: 'CLEAN ESCAPE',
-      heavy_escort: 'HEAVY ESCORT',
-      clean_car_bonus: 'SCRATCHLESS BONUS',
+      swat_response: 'ALARM SWAT (+1★)',
+      tight_timer: 'KRÓTKI CZAS',
+      stealth_escape: 'CZYSTA UCIECZKA',
+      heavy_escort: 'CIĘŻKA ESKORTA',
+      clean_car_bonus: 'PREMIA BEZ RYS',
     };
 
     const tabs: Array<{ id: GameHud['phoneTab']; label: string }> = [
       { id: 'inbox', label: `SMS (${phoneInbox.length})` },
-      { id: 'contacts', label: 'AI CONTACTS' },
-      { id: 'street', label: `STREET (${streetAi.length})` },
+      { id: 'contacts', label: 'KONTAKTY AI' },
+      { id: 'street', label: `ULICA (${streetAi.length})` },
     ];
     const tabsHtml = tabs
       .map((t) => {
@@ -8450,7 +8450,7 @@ export class GameHud {
 
     const renderContractCard = (c: HudSnapshot['missionContracts'][number]) => {
       const isAct = s.missionActiveId === c.id;
-      const objLabel = (c.heistObjectiveType && objLabels[c.heistObjectiveType]) || 'AI OPERATION';
+      const objLabel = (c.heistObjectiveType && objLabels[c.heistObjectiveType]) || 'OPERACJA AI';
       const compLabel = (c.complicationModifier && compLabels[c.complicationModifier]) || '';
       const weaponDropTxt =
         c.rewardWeaponDrop && c.rewardWeaponDrop !== 'none'
@@ -8468,9 +8468,9 @@ export class GameHud {
           : '';
       return `<div style="background:rgba(20,27,42,0.95);border:1px solid ${isAct ? '#22d3ee' : c.phoneUnread ? 'rgba(34,211,238,0.62)' : 'rgba(168,85,247,0.38)'};border-radius:10px;padding:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span style="font-size:9px;font-weight:900;color:#22d3ee;">${c.channel === 'street' ? '📍 STREET' : '📱 SMS'} • ${c.npcName} ${c.fixerPhone ? `(${c.fixerPhone})` : ''}</span>
+          <span style="font-size:9px;font-weight:900;color:#22d3ee;">${c.channel === 'street' ? '📍 ULICA' : '📱 SMS'} • ${c.npcName} ${c.fixerPhone ? `(${c.fixerPhone})` : ''}</span>
           <div style="display:flex;align-items:center;gap:5px;">
-            <span style="font-size:10.5px;font-weight:900;color:#5ee68a;">+$${c.reward.toLocaleString('en-US')}</span>
+            <span style="font-size:10.5px;font-weight:900;color:#5ee68a;">+$${c.reward.toLocaleString('pl-PL')}</span>
             <button type="button" data-phact="delete" data-phval="${c.id}" style="padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#fca5a5;font-size:8.5px;font-weight:900;cursor:pointer;">✕</button>
           </div>
         </div>
@@ -8484,9 +8484,9 @@ export class GameHud {
           ${weaponDropTxt ? `<span style="font-size:8px;font-weight:900;padding:2px 5px;border-radius:4px;background:rgba(250,204,21,0.18);color:#fde047;border:1px solid rgba(250,204,21,0.4);">🎁 ${weaponDropTxt}</span>` : ''}
         </div>
         ${objsHtml}
-        ${c.bonusLoot ? `<div style="font-size:8.5px;font-weight:800;color:#fbbf24;margin-top:4px;">★ LOOT: ${c.bonusLoot}</div>` : ''}
+        ${c.bonusLoot ? `<div style="font-size:8.5px;font-weight:800;color:#fbbf24;margin-top:4px;">★ ŁUP: ${c.bonusLoot}</div>` : ''}
         <div style="display:flex;gap:5px;margin-top:6px;">
-          <button type="button" data-phact="accept" data-phval="${c.id}" style="flex:1;padding:6px;border-radius:6px;border:none;background:${isAct ? '#334155' : 'linear-gradient(135deg,#22d3ee,#3b82f6)'};color:${isAct ? '#cbd5e1' : '#06131f'};font-size:9.5px;font-weight:900;cursor:pointer;">${isAct ? 'ACTIVE MISSION' : 'ACCEPT & GO'}</button>
+          <button type="button" data-phact="accept" data-phval="${c.id}" style="flex:1;padding:6px;border-radius:6px;border:none;background:${isAct ? '#334155' : 'linear-gradient(135deg,#22d3ee,#3b82f6)'};color:${isAct ? '#cbd5e1' : '#06131f'};font-size:9.5px;font-weight:900;cursor:pointer;">${isAct ? 'AKTYWNA MISJA' : 'PRZYJMIJ I JEDŹ'}</button>
           <button type="button" data-phact="gps" data-phval="${c.startX},${c.startZ}" style="padding:6px 8px;border-radius:6px;border:1px solid rgba(255,202,58,0.45);background:#1f2737;color:#ffd23f;font-size:9px;font-weight:900;cursor:pointer;">GPS</button>
         </div>
       </div>`;
@@ -8495,7 +8495,7 @@ export class GameHud {
     const diffRow = (['street', 'pro', 'legendary'] as const)
       .map((d) => {
         const active = this.phoneDiff === d;
-        const lbl = d === 'street' ? 'STREET ($)' : d === 'pro' ? 'PRO ($$)' : 'LEGEND ($$$)';
+        const lbl = d === 'street' ? 'ULICA ($)' : d === 'pro' ? 'PRO ($$)' : 'LEGENDA ($$$)';
         return `<button type="button" data-phact="diff" data-phval="${d}" style="flex:1;padding:4px 3px;border-radius:5px;border:1px solid ${active ? '#c084fc' : 'rgba(255,255,255,0.14)'};background:${active ? 'rgba(168,85,247,0.28)' : 'rgba(18,24,38,0.9)'};color:${active ? '#f3e8ff' : '#94a3b8'};font-size:8px;font-weight:900;cursor:pointer;">${lbl}</button>`;
       })
       .join('');
@@ -8504,14 +8504,14 @@ export class GameHud {
     if (this.phoneTab === 'inbox') {
       const list = phoneInbox.length
         ? phoneInbox.map(renderContractCard).join('')
-        : `<div style="padding:14px 10px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(18,25,38,0.85);border-radius:10px;border:1px dashed rgba(34,211,238,0.28);">No SMS messages yet.<br>Click below or call a Fixer in AI CONTACTS!</div>`;
+        : `<div style="padding:14px 10px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(18,25,38,0.85);border-radius:10px;border:1px dashed rgba(34,211,238,0.28);">Brak wiadomości SMS.<br>Kliknij poniżej lub zadzwoń do zleceniodawcy w KONTAKTY AI!</div>`;
       bodyHtml = `
         <div style="display:flex;gap:5px;">
           <button type="button" data-phact="genPhone" ${this.phoneBusy ? 'disabled' : ''} style="flex:1;padding:7px 8px;border-radius:8px;border:none;background:linear-gradient(135deg,#22d3ee,#a855f7);color:#06121e;font-size:9.5px;font-weight:900;cursor:pointer;opacity:${this.phoneBusy ? '0.6' : '1'};">
-            ${this.phoneBusy ? 'CONNECTING AI...' : '📲 NEW SMS CONTRACT (AI)'}
+            ${this.phoneBusy ? 'ŁĄCZENIE Z AI...' : '📲 NOWY KONTRAKT SMS (AI)'}
           </button>
           <button type="button" data-phact="genStreet" ${this.phoneBusy ? 'disabled' : ''} style="padding:7px 8px;border-radius:8px;border:1px solid rgba(250,204,21,0.5);background:rgba(34,28,16,0.9);color:#fde047;font-size:9px;font-weight:900;cursor:pointer;opacity:${this.phoneBusy ? '0.6' : '1'};">
-            📍 STREET AI
+            📍 ULICA AI
           </button>
         </div>
         <div style="display:flex;gap:4px;">${diffRow}</div>
@@ -8519,10 +8519,10 @@ export class GameHud {
       `;
     } else if (this.phoneTab === 'contacts') {
       const fixers = [
-        { id: 'cipher', name: 'CIPHER', phone: '555-0194', tag: 'HEISTS & CYBER', col: '#22d3ee', desc: 'Random vault breaches and data extractions' },
-        { id: 'vito', name: 'DON VITO', phone: '555-0148', tag: 'CONVOYS & HVT', col: '#ff3864', desc: 'Armored syndicate convoys and VIP takedowns' },
-        { id: 'kaze', name: 'KAZE', phone: '555-0177', tag: 'EXPRESS & DRIFT', col: '#10b981', desc: 'High-speed contraband runs under tight timers' },
-        { id: 'malik', name: 'MALIK', phone: '555-0123', tag: 'STREET BROKER', col: '#a855f7', desc: 'Hot street drops and armed getaways' },
+        { id: 'cipher', name: 'CIPHER', phone: '555-0194', tag: 'NAPADY I CYBER', col: '#22d3ee', desc: 'Losowe włamania do skarbców i wykradanie danych' },
+        { id: 'vito', name: 'DON VITO', phone: '555-0148', tag: 'KONWOJE I CELE', col: '#ff3864', desc: 'Opancerzone konwoje syndykatu i eliminacja celów' },
+        { id: 'kaze', name: 'KAZE', phone: '555-0177', tag: 'EKSPRES I DRIFT', col: '#10b981', desc: 'Szybkie dostawy kontrabandy na napiętym czasie' },
+        { id: 'malik', name: 'MALIK', phone: '555-0123', tag: 'BROKER ULICZNY', col: '#a855f7', desc: 'Gorące zrzuty uliczne i zbrojne ucieczki' },
       ];
       const fixersHtml = fixers
         .map(
@@ -8532,23 +8532,23 @@ export class GameHud {
               <div style="font-size:8.5px;font-weight:800;color:#e2e8f0;margin-top:1px;">${f.tag}</div>
               <div style="font-size:8.5px;color:#94a3b8;margin-top:2px;">${f.desc}</div>
             </div>
-            <button type="button" data-phact="callFixer" data-phval="${f.id}" ${this.phoneBusy ? 'disabled' : ''} style="padding:6px 9px;border-radius:7px;border:none;background:${f.col};color:#07121d;font-size:9px;font-weight:900;cursor:pointer;flex-shrink:0;opacity:${this.phoneBusy ? '0.6' : '1'};">📞 CALL</button>
+            <button type="button" data-phact="callFixer" data-phval="${f.id}" ${this.phoneBusy ? 'disabled' : ''} style="padding:6px 9px;border-radius:7px;border:none;background:${f.col};color:#07121d;font-size:9px;font-weight:900;cursor:pointer;flex-shrink:0;opacity:${this.phoneBusy ? '0.6' : '1'};">📞 ZADZWOŃ</button>
           </div>`,
         )
         .join('');
       bodyHtml = `
         <div style="display:flex;gap:4px;">${diffRow}</div>
-        <input id="phone-hint-in" type="text" maxlength="100" value="${this.phoneHint.replace(/"/g, '&quot;')}" placeholder="Custom job prompt (e.g. night convoy, grenades)..." style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(9,13,22,0.92);color:#f8fafc;font-size:9.5px;outline:none;" />
+        <input id="phone-hint-in" type="text" maxlength="100" value="${this.phoneHint.replace(/"/g, '&quot;')}" placeholder="Własny opis zlecenia (np. nocny konwój, granaty)..." style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(9,13,22,0.92);color:#f8fafc;font-size:9.5px;outline:none;" />
         <div style="display:flex;flex-direction:column;gap:6px;">${fixersHtml}</div>
       `;
     } else {
       const list = streetAi.length
         ? streetAi.map(renderContractCard).join('')
-        : `<div style="padding:14px 10px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(18,25,38,0.85);border-radius:10px;border:1px dashed rgba(250,204,21,0.35);">No active street AI missions.<br>Scan the district to place a random payphone mission on the map!</div>`;
+        : `<div style="padding:14px 10px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(18,25,38,0.85);border-radius:10px;border:1px dashed rgba(250,204,21,0.35);">Brak aktywnych zleceń ulicznych AI.<br>Zeskanuj dzielnicę, aby wylosować zlecenie na mapie!</div>`;
       bodyHtml = `
         <div style="display:flex;gap:4px;">${diffRow}</div>
         <button type="button" data-phact="genStreet" ${this.phoneBusy ? 'disabled' : ''} style="width:100%;padding:7px 9px;border-radius:8px;border:none;background:linear-gradient(135deg,#fbbf24,#f97316);color:#140b02;font-size:9.5px;font-weight:900;cursor:pointer;opacity:${this.phoneBusy ? '0.6' : '1'};">
-          ${this.phoneBusy ? 'SCANNING STREETS...' : '📍 SPAWN GEMINI AI STREET JOB'}
+          ${this.phoneBusy ? 'SKANOWANIE ULIC...' : '📍 NOWE ZLECENIE ULICZNE AI'}
         </button>
         <div style="display:flex;flex-direction:column;gap:6px;">${list}</div>
       `;
@@ -8748,14 +8748,14 @@ export class GameHud {
     this.radioHeaderFreq.style.background = `${activeSt.color}26`;
     this.radioHeaderFreq.style.borderColor = `${activeSt.color}88`;
     this.radioOnAirPill.textContent = activeSt.isOff
-      ? '● OFF AIR'
+      ? '● POZA ANTENĄ'
       : activeSt.isTalkRadio
         ? snap?.radioDjSpeaking
-          ? '● LIVE TALK'
-          : '● ON AIR • TALK'
+          ? '● ROZMOWA NA ŻYWO'
+          : '● NA ANTENIE • ROZMOWA'
         : snap?.radioDjSpeaking
-          ? '● LIVE DJ'
-          : '● ON AIR';
+          ? '● DJ NA ŻYWO'
+          : '● NA ANTENIE';
     this.radioOnAirPill.style.color = activeSt.isOff
       ? '#94a3b8'
       : activeSt.isTalkRadio
@@ -8773,7 +8773,7 @@ export class GameHud {
 
     // Portable / spatial mode toggle & badge
     const portableOn = !!snap?.radioPortable;
-    this.radioPortableBtn.textContent = portableOn ? '🎧 3D ON FOOT: ON' : '🔊 CAR 3D AUDIO';
+    this.radioPortableBtn.textContent = portableOn ? '🎧 PIESZO 3D: WŁ' : '🔊 AUTO 3D AUDIO';
     this.radioPortableBtn.style.background = portableOn ? 'rgba(94, 230, 138, 0.18)' : 'rgba(255, 202, 58, 0.14)';
     this.radioPortableBtn.style.borderColor = portableOn ? '#5ee68a' : 'rgba(255, 202, 58, 0.52)';
     this.radioPortableBtn.style.color = portableOn ? '#8ff5ae' : '#ffe066';
@@ -8781,12 +8781,12 @@ export class GameHud {
     const spWheelMode = snap?.radioSpatialMode ?? 'dashboard';
     this.radioWheelSpatialPill.textContent =
       spWheelMode === 'dashboard'
-        ? '🚗 3D CABIN'
+        ? '🚗 KABINA 3D'
         : spWheelMode === 'car_exterior_3d'
-          ? `🔊 ${snap?.radioSpatialHint || 'CAR 3D AUDIO'}`
+          ? `🔊 ${snap?.radioSpatialHint || 'AUTO 3D AUDIO'}`
           : spWheelMode === 'portable_3d'
-            ? '🎧 3D ON FOOT'
-            : '📻 3D STREET';
+            ? '🎧 PIESZO 3D'
+            : '📻 ULICA 3D';
 
     // Genre filter tabs
     this.radioGenreTabBtns.forEach((btn, grpId) => {
@@ -8822,9 +8822,9 @@ export class GameHud {
     this.radioWheelHubFreq.style.color = st.color;
     this.radioWheelHubTitle.textContent = st.name;
     this.radioWheelHubSub.textContent = st.isOff
-      ? 'Engine sound only'
+      ? 'Tylko dźwięk silnika'
       : st.isTalkRadio
-        ? `${st.genre} · ${st.tracks.length} EPISODES`
+        ? `${st.genre} · ${st.tracks.length} ODCINKI`
         : `${st.genre} · ${st.bpm} BPM`;
 
     // Right pane deck header
@@ -8836,17 +8836,17 @@ export class GameHud {
     this.radioDeckBpm.textContent = st.isOff
       ? ''
       : st.isTalkRadio
-        ? `· ${st.tracks.length} SHOWS`
+        ? `· ${st.tracks.length} AUDYCJE`
         : `· ${st.bpm} BPM`;
     const spdPctDeck = Math.round((snap?.radioSpeedFx ?? 0) * 100);
     this.radioDeckAcousticEl.textContent = st.isOff
       ? ''
       : snap?.radioCabinBass
         ? spdPctDeck > 4
-          ? `· Cabin Bass · Speed FX +${spdPctDeck}%`
-          : '· Cabin Bass'
+          ? `· Bas kabiny · Efekt prędkości +${spdPctDeck}%`
+          : '· Bas kabiny'
         : snap?.radioActive && spdPctDeck > 4
-          ? `· Speed FX +${spdPctDeck}%`
+          ? `· Efekt prędkości +${spdPctDeck}%`
           : '';
 
     // DJ Booth card
@@ -8878,10 +8878,10 @@ export class GameHud {
     this.radioDjSpeakBtn.style.background = isSpeakingNow ? `${st.color}44` : `${st.color}22`;
     this.radioDjSpeakBtn.textContent = st.isTalkRadio
       ? isSpeakingNow
-        ? '📻 NEXT'
-        : '📻 LINE'
+        ? '📻 NAST.'
+        : '📻 LINIA'
       : isSpeakingNow
-        ? '🔊 LIVE'
+        ? '🔊 NA ŻYWO'
         : '🎙 DJ';
     this.radioDjSpeakBtn.disabled = !!st.isOff;
     this.radioDjSpeakBtn.style.opacity = st.isOff ? '0.45' : '1';
@@ -8901,8 +8901,8 @@ export class GameHud {
     }
     this.radioFmSlider.style.accentColor = activeSt.color;
     this.radioFmReadoutEl.textContent = activeSt.isOff
-      ? 'OFF AIR'
-      : `${tunedMhz.toFixed(1)} MHz • ${sig > 0.88 ? 'LOCKED' : 'STATIC'}`;
+      ? 'POZA ANTENĄ'
+      : `${tunedMhz.toFixed(1)} MHz • ${sig > 0.88 ? 'ZŁAPANO' : 'SZUMY'}`;
     this.radioFmReadoutEl.style.color = activeSt.isOff ? '#94a3b8' : sig > 0.88 ? activeSt.color : '#ffca3a';
     this.radioFmSignalFill.style.width = `${Math.round(sig * 100)}%`;
     this.radioFmSignalFill.style.background = sig > 0.85 ? '#5ee68a' : sig > 0.45 ? '#ffca3a' : '#ff4d4d';
@@ -8926,11 +8926,11 @@ export class GameHud {
         .map((tr, tIdx) => {
           const isCur = tIdx === activeTrackIdx && !st.isOff;
           const durStr = `${Math.floor(tr.duration / 60)}:${String(tr.duration % 60).padStart(2, '0')}`;
-          const styleTag = tr.audioUrl ? 'FILE' : tr.isCustom ? 'CUSTOM' : '';
+          const styleTag = tr.audioUrl ? 'PLIK' : tr.isCustom ? 'WŁASNY' : '';
           const metaStr = st.isTalkRadio
-            ? `${tr.artist}${tr.talkScript ? ` • ${tr.talkScript.length} lines` : ''}`
+            ? `${tr.artist}${tr.talkScript ? ` • ${tr.talkScript.length} kwestii` : ''}`
             : `${tr.artist}${tr.customBpm ? ` • ${tr.customBpm} BPM` : tr.year ? ` • ${tr.year}` : ''}`;
-          const badge = isCur ? '▶' : st.isTalkRadio ? `EP${tIdx + 1}` : String(tIdx + 1).padStart(2, '0');
+          const badge = isCur ? '▶' : st.isTalkRadio ? `ODC${tIdx + 1}` : String(tIdx + 1).padStart(2, '0');
           const safeTitle = tr.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           const safeMeta = metaStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           const tagHtml = styleTag
@@ -8938,8 +8938,8 @@ export class GameHud {
             : '';
           const actionBtns = tr.isCustom && tr.id
             ? `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                ${tr.audioUrl ? '' : `<button data-rt-edit="${tr.id}" title="Edit custom mix" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#e2e8f0;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✎</button>`}
-                <button data-rt-del="${tr.id}" title="Delete track" style="background:rgba(255,77,77,0.16);border:1px solid rgba(255,77,77,0.4);color:#fca5a5;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✕</button>
+                ${tr.audioUrl ? '' : `<button data-rt-edit="${tr.id}" title="Edytuj własny miks" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#e2e8f0;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✎</button>`}
+                <button data-rt-del="${tr.id}" title="Usuń utwór" style="background:rgba(255,77,77,0.16);border:1px solid rgba(255,77,77,0.4);color:#fca5a5;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✕</button>
               </div>`
             : '';
           return `<div data-rt-idx="${tIdx}" style="
@@ -8972,7 +8972,7 @@ export class GameHud {
     this.radioStudioOpen = force !== undefined ? force : !this.radioStudioOpen;
     this.radioPlaylistWrap.style.display = this.radioStudioOpen ? 'none' : 'flex';
     this.radioStudioWrap.style.display = this.radioStudioOpen ? 'flex' : 'none';
-    this.radioDeckTabBtn.textContent = this.radioStudioOpen ? '☰ PLAYLIST' : '🎛 MIX STUDIO';
+    this.radioDeckTabBtn.textContent = this.radioStudioOpen ? '☰ PLAYLISTA' : '🎛 STUDIO MIKSU';
     this.radioDeckTabBtn.style.background = this.radioStudioOpen ? 'rgba(255, 94, 196, 0.22)' : 'rgba(56, 189, 248, 0.14)';
     this.radioDeckTabBtn.style.borderColor = this.radioStudioOpen ? 'rgba(255, 94, 196, 0.65)' : 'rgba(56, 189, 248, 0.55)';
     this.radioDeckTabBtn.style.color = this.radioStudioOpen ? '#f9a8d4' : '#7dd3fc';
@@ -9050,7 +9050,7 @@ export class GameHud {
     const bassEq = makeEqCell('808 BASS', -4, 10, 0.5, 1.5, '#ff5ec4', (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`, (v) => this.radioSetMixCb?.({ bassBoostDb: v }));
     this.radioBassSlider = bassEq.sl;
     this.radioBassVal = bassEq.readout;
-    const cutEq = makeEqCell('FILTER', 900, 12000, 100, 9500, '#38bdf8', (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => this.radioSetMixCb?.({ filterCutoff: v }));
+    const cutEq = makeEqCell('FILTR', 900, 12000, 100, 9500, '#38bdf8', (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => this.radioSetMixCb?.({ filterCutoff: v }));
     this.radioCutoffSlider = cutEq.sl;
     this.radioCutoffVal = cutEq.readout;
     eqRow.append(bassEq.box, cutEq.box);
@@ -9075,7 +9075,7 @@ export class GameHud {
     });
     this.radioStudioTitleIn = document.createElement('input');
     this.radioStudioTitleIn.type = 'text';
-    this.radioStudioTitleIn.placeholder = 'Track title...';
+    this.radioStudioTitleIn.placeholder = 'Tytuł utworu...';
     this.radioStudioTitleIn.maxLength = 48;
     this.radioStudioTitleIn.style.cssText = inputStyle;
     this.radioStudioTitleIn.addEventListener('input', () => {
@@ -9083,7 +9083,7 @@ export class GameHud {
     });
     this.radioStudioArtistIn = document.createElement('input');
     this.radioStudioArtistIn.type = 'text';
-    this.radioStudioArtistIn.placeholder = 'Artist...';
+    this.radioStudioArtistIn.placeholder = 'Artysta...';
     this.radioStudioArtistIn.maxLength = 40;
     this.radioStudioArtistIn.style.cssText = inputStyle;
     this.radioStudioArtistIn.addEventListener('input', () => {
@@ -9210,7 +9210,7 @@ export class GameHud {
       this.radioStudioDraft.arpEnabled = !this.radioStudioDraft.arpEnabled;
       this.syncRadioStudioUi();
     });
-    const randBtn = makeTog('🎲 RANDOMIZE GROOVE', () => {
+    const randBtn = makeTog('🎲 LOSUJ RYTM', () => {
       const pats = generateCustomPatterns(this.radioStudioDraft.mood, true);
       this.radioStudioDraft.kickPattern = pats.kickPattern;
       this.radioStudioDraft.snarePattern = pats.snarePattern;
@@ -9235,7 +9235,7 @@ export class GameHud {
     const actionRow = document.createElement('div');
     actionRow.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);';
     this.radioStudioSaveBtn = document.createElement('button');
-    this.radioStudioSaveBtn.textContent = '＋ SAVE & PLAY';
+    this.radioStudioSaveBtn.textContent = '＋ ZAPISZ I GRAJ';
     this.radioStudioSaveBtn.style.cssText = 'font-size:9px;font-weight:900;letter-spacing:0.08em;padding:5px 10px;border-radius:6px;border:1px solid rgba(255,94,196,0.75);background:rgba(255,94,196,0.26);color:#fff;cursor:pointer;';
     this.radioStudioSaveBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -9243,8 +9243,8 @@ export class GameHud {
       const preset = CUSTOM_MOOD_PRESETS.find((p) => p.id === d.mood) ?? CUSTOM_MOOD_PRESETS[0];
       const payload: Partial<CustomTrackConfig> & { stationId: string; title: string } = {
         stationId: d.stationId,
-        title: d.title.trim() || `${preset.label} Mix`,
-        artist: d.artist.trim() || 'Custom Mix',
+        title: d.title.trim() || `${preset.label} Miks`,
+        artist: d.artist.trim() || 'Własny Miks',
         style: preset.style,
         mood: d.mood,
         bpm: d.bpm,
@@ -9275,7 +9275,7 @@ export class GameHud {
     });
 
     this.radioStudioCancelEditBtn = document.createElement('button');
-    this.radioStudioCancelEditBtn.textContent = 'CANCEL';
+    this.radioStudioCancelEditBtn.textContent = 'ANULUJ';
     this.radioStudioCancelEditBtn.style.cssText = 'display:none;font-size:8.5px;font-weight:800;padding:5px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#cbd5e1;cursor:pointer;';
     this.radioStudioCancelEditBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -9306,7 +9306,7 @@ export class GameHud {
 
     const importBtn = document.createElement('button');
     importBtn.textContent = '📁 IMPORT MP3/WAV';
-    importBtn.title = 'Add a local audio file to the selected radio station playlist';
+    importBtn.title = 'Dodaj lokalny plik audio do playlisty wybranej stacji radiowej';
     importBtn.style.cssText = 'font-size:8.5px;font-weight:900;letter-spacing:0.06em;padding:5px 9px;border-radius:6px;border:1px solid rgba(56,189,248,0.6);background:rgba(56,189,248,0.16);color:#bae6fd;cursor:pointer;margin-left:auto;';
     importBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -9350,7 +9350,7 @@ export class GameHud {
       btn.style.color = active ? '#fff' : '#cbd5e1';
     }
 
-    this.radioStudioSaveBtn.textContent = this.radioEditingTrackId ? '✓ UPDATE MIX' : '＋ SAVE & PLAY';
+    this.radioStudioSaveBtn.textContent = this.radioEditingTrackId ? '✓ AKTUALIZUJ MIKS' : '＋ ZAPISZ I GRAJ';
     this.radioStudioCancelEditBtn.style.display = this.radioEditingTrackId ? 'inline-block' : 'none';
     this.renderStudioPads();
   }
@@ -9359,13 +9359,13 @@ export class GameHud {
     this.radioStudioPadGrid.innerHTML = '';
     const d = this.radioStudioDraft;
     const rows: Array<{ label: string; arr: number[]; color: string; isHat?: boolean }> = [
-      { label: 'KICK', arr: d.kickPattern, color: '#ff5ec4' },
-      { label: 'SNARE', arr: d.snarePattern, color: '#ffb830' },
-      { label: 'HAT', arr: d.hatPattern, color: '#38bdf8', isHat: true },
+      { label: 'STOPA', arr: d.kickPattern, color: '#ff5ec4' },
+      { label: 'WERBEL', arr: d.snarePattern, color: '#ffb830' },
+      { label: 'HI-HAT', arr: d.hatPattern, color: '#38bdf8', isHat: true },
     ];
     for (const row of rows) {
       const line = document.createElement('div');
-      line.style.cssText = 'display:grid;grid-template-columns:36px repeat(16, 1fr);gap:2px;align-items:center;';
+      line.style.cssText = 'display:grid;grid-template-columns:42px repeat(16, 1fr);gap:2px;align-items:center;';
       const lbl = document.createElement('span');
       lbl.textContent = row.label;
       lbl.style.cssText = `font-size:7.5px;font-weight:900;letter-spacing:0.06em;color:${row.color};`;
@@ -9373,7 +9373,7 @@ export class GameHud {
       for (let i = 0; i < 16; i++) {
         const val = row.arr[i] ?? 0;
         const pad = document.createElement('button');
-        pad.title = `${row.label} step ${i + 1}${row.isHat ? ' (click cycles: off / hit / roll)' : ''}`;
+        pad.title = `${row.label} krok ${i + 1}${row.isHat ? ' (klik zmienia: brak / uderzenie / rola)' : ''}`;
         const isBeat = i % 4 === 0;
         const activeColor = val > 1.15 ? '#f43f5e' : row.color;
         pad.style.cssText = `height:14px;border-radius:3px;border:1px solid ${val > 0 ? activeColor : isBeat ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)'};background:${val > 0 ? `${activeColor}${val > 1.15 ? 'ee' : val >= 0.75 ? 'cc' : '77'}` : isBeat ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)'};cursor:pointer;padding:0;`;
@@ -9408,15 +9408,15 @@ export class GameHud {
   }
 
   private getWeaponAccent(wid: WeaponId): { cat: string; color: string } {
-    if (wid === 'rpg') return { cat: 'ROCKET LAUNCHER • BLAST 13.5M', color: '#ff4d5a' };
-    if (wid === 'grenade') return { cat: 'EXPLOSIVE • BLAST 11.5M', color: '#ff6b35' };
+    if (wid === 'rpg') return { cat: 'WYRZUTNIA RAKIET • RAŻENIE 13,5M', color: '#ff4d5a' };
+    if (wid === 'grenade') return { cat: 'WYBUCHOWE • RAŻENIE 11,5M', color: '#ff6b35' };
     if (wid === 'unarmed' || wid === 'bat' || wid === 'katana') {
-      return { cat: 'MELEE', color: wid === 'unarmed' ? '#5ee68a' : '#3ec6ff' };
+      return { cat: 'BROŃ BIAŁA', color: wid === 'unarmed' ? '#5ee68a' : '#3ec6ff' };
     }
-    if (wid === 'pistol') return { cat: 'PISTOL', color: '#ffca3a' };
-    if (wid === 'smg') return { cat: 'SMG • FULL-AUTO', color: '#ffca3a' };
-    if (wid === 'shotgun') return { cat: 'SHOTGUN', color: '#ff9f43' };
-    return { cat: 'RIFLE • FULL-AUTO', color: '#ff9f43' };
+    if (wid === 'pistol') return { cat: 'PISTOLET', color: '#ffca3a' };
+    if (wid === 'smg') return { cat: 'PM • AUTOMAT', color: '#ffca3a' };
+    if (wid === 'shotgun') return { cat: 'STRZELBA', color: '#ff9f43' };
+    return { cat: 'KARABIN • AUTOMAT', color: '#ff9f43' };
   }
 
   private refreshWheelVisuals() {
@@ -9425,14 +9425,14 @@ export class GameHud {
     const isReloading = !!this.lastSnapshot?.reloading;
     if (this.wheelModeBadge) {
       this.wheelModeBadge.textContent = inCar
-        ? 'DRIVE-BY (IN CAR) • PISTOL • SMG • GRENADE'
-        : 'ON-FOOT ARSENAL • PISTOL • SMG • RPG-7 • BAT';
+        ? 'STRZELANIE Z AUTA • PISTOLET • PM • GRANAT'
+        : 'ARSENAŁ PIESZY • PISTOLET • PM • RPG-7 • KIJ';
       this.wheelModeBadge.style.color = inCar ? '#5eead4' : '#ffca3a';
       this.wheelModeBadge.style.borderColor = inCar ? 'rgba(94, 234, 212, 0.55)' : 'rgba(255, 202, 58, 0.55)';
     }
     const ts = Math.max(0.1, Math.min(1, this.lastSnapshot?.timeScale ?? 0.18));
     if (this.wheelSlowMoText) {
-      this.wheelSlowMoText.textContent = `BULLET-TIME ${ts.toFixed(2)}×`;
+      this.wheelSlowMoText.textContent = `SPOWOLNIENIE ${ts.toFixed(2)}×`;
     }
     if (this.wheelSlowMoFill) {
       this.wheelSlowMoFill.style.width = `${Math.round(ts * 100)}%`;
@@ -9478,12 +9478,12 @@ export class GameHud {
         const isDb = !!WEAPON_PRESETS[wid].driveBy;
         if (isDb) {
           dbBadge.style.display = 'block';
-          dbBadge.textContent = 'DRIVE-BY';
+          dbBadge.textContent = 'Z AUTA';
           dbBadge.style.color = '#5eead4';
           dbBadge.style.borderColor = 'rgba(52, 211, 153, 0.72)';
         } else if (inCar) {
           dbBadge.style.display = 'block';
-          dbBadge.textContent = 'ON FOOT';
+          dbBadge.textContent = 'PIESZO';
           dbBadge.style.color = '#94a3b8';
           dbBadge.style.borderColor = 'rgba(148, 163, 184, 0.35)';
         } else {
@@ -9499,7 +9499,7 @@ export class GameHud {
     this.wheelHub.style.borderColor = hovAllowed ? hovAcc.color : '#64748b';
     this.wheelHub.style.boxShadow = `0 0 26px ${hovAllowed ? hovAcc.color : '#475569'}44, inset 0 0 18px rgba(0, 0, 0, 0.55)`;
     this.wheelHubCat.textContent = inCar
-      ? (cfg.driveBy ? 'DRIVE-BY OK' : 'ON FOOT ONLY')
+      ? (cfg.driveBy ? 'Z AUTA OK' : 'TYLKO PIESZO')
       : hovAcc.cat;
     this.wheelHubCat.style.color = inCar
       ? (cfg.driveBy ? '#5eead4' : '#f87171')
@@ -9512,14 +9512,14 @@ export class GameHud {
       this.wheelReloadBtn.style.opacity = canReload ? '1' : '0.45';
     }
     if (cfg.kind === 'melee') {
-      this.wheelHubAmmo.textContent = 'MELEE • ∞';
+      this.wheelHubAmmo.textContent = 'BROŃ BIAŁA • ∞';
       this.wheelHubAmmo.style.color = '#7dd3fc';
     } else if (isReloading && this.wheelHovered === active) {
-      this.wheelHubAmmo.textContent = 'RELOADING...';
+      this.wheelHubAmmo.textContent = 'PRZEŁADOWANIE...';
       this.wheelHubAmmo.style.color = '#ff9f43';
     } else {
-      const unitTxt = cfg.id === 'grenade' ? ' GRENADES' : cfg.id === 'rpg' ? ' ROCKETS' : '';
-      this.wheelHubAmmo.textContent = `AMMO: ${ammoVal} / ${maxAmmoVal}${unitTxt}`;
+      const unitTxt = cfg.id === 'grenade' ? ' GRANATÓW' : cfg.id === 'rpg' ? ' RAKIET' : '';
+      this.wheelHubAmmo.textContent = `AMUNICJA: ${ammoVal} / ${maxAmmoVal}${unitTxt}`;
       this.wheelHubAmmo.style.color = ammoVal <= 0 ? '#ff5c5c' : ammoVal / Math.max(1, maxAmmoVal) <= 0.25 ? '#ff9f43' : '#ffca3a';
     }
     const totalDmg = cfg.damage * (cfg.pellets ?? 1);
@@ -9613,19 +9613,19 @@ export class GameHud {
       k === 'taxi' ? '#ffca3a' :
       k === 'ambulance' ? '#ff4d5a' : '#26e6ff';
     const kindTag = (k: HudSnapshot['missionKind']) =>
-      k === 'story' ? 'STORY' :
-      k === 'heist' ? 'HEIST' :
-      k === 'assassination' ? 'CONTRACT' :
-      k === 'delivery' ? 'DELIVERY' :
-      k === 'getaway' ? 'GETAWAY' :
+      k === 'story' ? 'FABUŁA' :
+      k === 'heist' ? 'NAPAD' :
+      k === 'assassination' ? 'ZLECENIE' :
+      k === 'delivery' ? 'DOSTAWA' :
+      k === 'getaway' ? 'UCIECZKA' :
       k === 'taxi' ? 'TAXI' :
-      k === 'ambulance' ? 'AMBULANCE' : 'RACE';
+      k === 'ambulance' ? 'KARETKA' : 'WYŚCIG';
 
     const storyDone = s.storyCompletedCount ?? 0;
     const storyTotal = s.storyTotalCount ?? 4;
     if (this.contractFilter === 'all' || this.contractFilter === 'story') {
       this.contractProgressEl.style.display = 'block';
-      this.contractProgressEl.textContent = `STORY CAMPAIGN: ${storyDone}/${storyTotal} CHAPTERS COMPLETED`;
+      this.contractProgressEl.textContent = `KAMPANIA FABULARNA: ${storyDone}/${storyTotal} ROZDZIAŁÓW UKOŃCZONO`;
     } else {
       this.contractProgressEl.style.display = 'none';
     }
@@ -9642,7 +9642,7 @@ export class GameHud {
 
     this.contractListEl.innerHTML =
       filtered.length === 0
-        ? `<div style="padding:12px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(20,26,38,0.85);border-radius:7px;">No missions in this category. Use the Gemini AI generator above!</div>`
+        ? `<div style="padding:12px;text-align:center;font-size:10px;color:#94a3b8;background:rgba(20,26,38,0.85);border-radius:7px;">Brak misji w tej kategorii. Użyj generatora AI powyżej!</div>`
         : filtered
             .map((c) => {
               const isAct = s.missionActiveId === c.id;
@@ -9650,21 +9650,21 @@ export class GameHud {
               const tag = kindTag(c.kind);
               const doneBadge =
                 c.kind === 'story' && c.completed
-                  ? `<span style="font-size:9px;font-weight:800;color:#5ee68a;background:rgba(94,230,138,0.14);border:1px solid rgba(94,230,138,0.35);padding:1px 5px;border-radius:4px;">COMPLETED ✓</span>`
+                  ? `<span style="font-size:9px;font-weight:800;color:#5ee68a;background:rgba(94,230,138,0.14);border:1px solid rgba(94,230,138,0.35);padding:1px 5px;border-radius:4px;">UKOŃCZONO ✓</span>`
                   : c.isGenerated
-                    ? `<span style="font-size:8.5px;font-weight:900;color:#e9d5ff;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.45);padding:1px 5px;border-radius:4px;">⚡ GEMINI AI${c.stageCount ? ` • ${c.stageCount} CP` : ''}</span>`
+                    ? `<span style="font-size:8.5px;font-weight:900;color:#e9d5ff;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.45);padding:1px 5px;border-radius:4px;">⚡ KONTRAKT AI${c.stageCount ? ` • ${c.stageCount} PKT` : ''}</span>`
                     : c.kind === 'story' && c.stageCount
-                      ? `<span style="font-size:9px;font-weight:800;color:#ffcf70;">${c.stageCount} STAGES</span>`
+                      ? `<span style="font-size:9px;font-weight:800;color:#ffcf70;">${c.stageCount} ETAPÓW</span>`
                       : '';
               const recHtml =
                 c.kind === 'race' && typeof c.bestTimeSec === 'number'
-                  ? `<div style="font-size:9px;font-weight:800;color:#26e6ff;margin-top:2px;">RECORD: ${c.bestTimeSec.toFixed(1)}s</div>`
+                  ? `<div style="font-size:9px;font-weight:800;color:#26e6ff;margin-top:2px;">REKORD: ${c.bestTimeSec.toFixed(1)}s</div>`
                   : '';
               const dispatchMeta =
                 c.streetAddress || c.targetName || c.dispatchCallsign || c.rewardSummary?.codename
                   ? `<div style="font-size:8.5px;font-weight:800;color:#67e8f9;margin-top:2px;">${[
                       c.streetAddress ? `📍 ${escCard(c.streetAddress)}` : '',
-                      c.targetName ? `TARGET: ${escCard(c.targetName)}` : '',
+                      c.targetName ? `CEL: ${escCard(c.targetName)}` : '',
                       c.dispatchCallsign ? `📡 ${escCard(c.dispatchCallsign)}` : '',
                       c.rewardSummary?.codename ? `🏆 ${escCard(c.rewardSummary.codename)}` : '',
                     ]
@@ -9677,15 +9677,15 @@ export class GameHud {
                   : '';
               const bonusHtml =
                 c.bonusLoot || weaponDropHtml
-                  ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:8.5px;font-weight:800;color:#fbbf24;margin-top:3px;">${c.bonusLoot ? `<span>★ LOOT: ${escCard(c.bonusLoot)}</span>` : ''}${weaponDropHtml}</div>`
+                  ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:8.5px;font-weight:800;color:#fbbf24;margin-top:3px;">${c.bonusLoot ? `<span>★ ŁUP: ${escCard(c.bonusLoot)}</span>` : ''}${weaponDropHtml}</div>`
                   : '';
               const roleTxt = c.npcRole ? ` (${escCard(c.npcRole)})` : '';
               return `<div style="background:rgba(24,30,44,0.92);border:1px solid ${isAct ? col : c.isGenerated ? 'rgba(168,85,247,0.42)' : c.kind === 'story' ? 'rgba(255,159,28,0.32)' : 'rgba(255,255,255,0.14)'};border-radius:7px;padding:7px 8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <span style="font-size:10px;font-weight:800;color:${col};letter-spacing:0.05em;">${tag} • ${escCard(c.npcName)}${roleTxt}</span>
                   <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                    <span style="font-size:11px;font-weight:800;color:#5ee68a;font-variant-numeric:tabular-nums;">+$${c.reward.toLocaleString('en-US')}</span>
-                    ${c.isGenerated ? `<button type="button" data-del-cid="${escCard(c.id)}" title="Delete contract" style="padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#fca5a5;font-size:9px;font-weight:900;cursor:pointer;">✕</button>` : ''}
+                    <span style="font-size:11px;font-weight:800;color:#5ee68a;font-variant-numeric:tabular-nums;">+$${c.reward.toLocaleString('pl-PL')}</span>
+                    ${c.isGenerated ? `<button type="button" data-del-cid="${escCard(c.id)}" title="Usuń kontrakt" style="padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#fca5a5;font-size:9px;font-weight:900;cursor:pointer;">✕</button>` : ''}
                   </div>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;">
@@ -9697,7 +9697,7 @@ export class GameHud {
                 ${recHtml}
                 ${bonusHtml}
                 <button data-cid="${escCard(c.id)}" style="margin-top:6px;width:100%;padding:5px 8px;border-radius:5px;border:none;background:${isAct ? '#3b4658' : col};color:${isAct ? '#dce4f0' : '#0b111a'};font-size:10px;font-weight:800;cursor:pointer;letter-spacing:0.06em;">
-                  ${isAct ? 'ACTIVE MISSION' : c.kind === 'story' ? (c.completed ? 'REPLAY CHAPTER' : 'START MISSION') : 'ACCEPT CONTRACT'}
+                  ${isAct ? 'AKTYWNA MISJA' : c.kind === 'story' ? (c.completed ? 'POWTÓRZ ROZDZIAŁ' : 'ROZPOCZNIJ MISJĘ') : 'PRZYJMIJ KONTRAKT'}
                 </button>
               </div>`;
             })
@@ -9888,13 +9888,13 @@ export class GameHud {
         }
         const closestPoliceM = Number.isFinite(closestPoliceSq) ? Math.sqrt(closestPoliceSq) : Infinity;
         const copDistTxt = Number.isFinite(closestPoliceM) ? ` ${Math.round(closestPoliceM)}m` : '';
-        const modeHint = this.mapExpanded ? 'CLICK GPS · R-CLICK CLR' : `${this.mapNorthUp ? 'N-UP' : 'HDG'} · M MAP`;
+        const modeHint = this.mapExpanded ? 'KLIKNIJ GPS · PPM USUŃ' : `${this.mapNorthUp ? 'PÓŁNOC' : 'KURS'} · M MAPA`;
         const radarTxt =
           s.wantedLevel > 0
-            ? `LSPD ${nearPolice}${copDistTxt} · ${movingCivilian} TRAFFIC · ${modeHint}`
+            ? `POLICJA ${nearPolice}${copDistTxt} · ${movingCivilian} RUCH · ${modeHint}`
             : nearPolice > 0
-              ? `${movingCivilian} TRAFFIC · ${nearPolice} LSPD${copDistTxt} · ${modeHint}`
-              : `${movingCivilian} TRAFFIC · ${parkedCivilian} PARKED · ${modeHint}`;
+              ? `${movingCivilian} RUCH · ${nearPolice} POLICJA${copDistTxt} · ${modeHint}`
+              : `${movingCivilian} RUCH · ${parkedCivilian} ZAPARKOWANE · ${modeHint}`;
         if (radarTxt !== this.lastMapRadarText) {
           this.lastMapRadarText = radarTxt;
           this.mapRadarStatusEl.textContent = radarTxt;
@@ -10011,7 +10011,7 @@ export class GameHud {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(tr.underAttack ? `DEFEND: ${tr.name}` : tr.name, tx, tz - 5);
+        ctx.fillText(tr.underAttack ? `OBROŃ: ${tr.name}` : tr.name, tx, tz - 5);
         ctx.font = '700 7.2px "Segoe UI", Arial, sans-serif';
         ctx.fillStyle = tr.owned ? '#7effbd' : '#ffdf7e';
         ctx.fillText(`${tr.perkIcon} ${tr.perkLabel}`, tx, tz + 6);
@@ -10254,11 +10254,11 @@ export class GameHud {
       const dist = this.drawGpsRoute(ctx, s.playerX, s.playerZ, s.missionTarget.x, s.missionTarget.z, scale, mCol, dashOffset);
       activeGpsDist = dist;
       activeGpsLabel =
-        s.missionKind === 'story' ? 'STORY' :
-        s.missionKind === 'heist' ? 'HEIST' :
-        s.missionKind === 'getaway' ? 'GETAWAY' :
+        s.missionKind === 'story' ? 'FABUŁA' :
+        s.missionKind === 'heist' ? 'NAPAD' :
+        s.missionKind === 'getaway' ? 'UCIECZKA' :
         s.missionKind === 'taxi' ? 'TAXI' :
-        s.missionKind === 'ambulance' ? 'AMBULANCE' : 'RACE';
+        s.missionKind === 'ambulance' ? 'KARETKA' : 'WYŚCIG';
       activeGpsColor = mCol;
     }
 

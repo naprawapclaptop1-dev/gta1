@@ -936,13 +936,13 @@ export class MultiplayerManager {
       case 'mp:player_joined': {
         if (msg.player.id !== this.selfId) {
           this.upsertRemotePlayer(msg.player);
-          this.cb.onBanner(`PLAYER JOINED: ${msg.player.name}`, '#5ee68a', 2.0);
+          this.cb.onBanner(`DOŁĄCZYŁ GRACZ: ${msg.player.name}`, '#5ee68a', 2.0);
         }
         break;
       }
       case 'mp:player_left': {
         this.removeRemotePlayer(msg.playerId);
-        this.cb.onBanner(`${msg.name} LEFT SESSION`, '#94a3b8', 1.6);
+        this.cb.onBanner(`${msg.name} OPUŚCIŁ SESJĘ`, '#94a3b8', 1.6);
         break;
       }
       case 'mp:player_state': {
@@ -969,7 +969,7 @@ export class MultiplayerManager {
         this.syncSharedWaypointBeacon();
         this.cb.onSharedWaypoint?.(msg.waypoint);
         if (msg.waypoint) {
-          this.cb.onBanner(`📍 ${msg.waypoint.senderName} SHARED GPS: ${msg.waypoint.label}`, '#26e6ff', 2.6);
+          this.cb.onBanner(`📍 ${msg.waypoint.senderName} UDOSTĘPNIŁ GPS: ${msg.waypoint.label}`, '#26e6ff', 2.6);
         }
         break;
       }
@@ -1094,9 +1094,9 @@ export class MultiplayerManager {
     const stars = ent.state.wantedLevel > 0 ? ` ★${ent.state.wantedLevel}` : '';
     const tag =
       ent.state.activity === 'race'
-        ? ' [RACE]'
+        ? ' [WYŚCIG]'
         : ent.state.activity === 'heist'
-          ? ' [HEIST]'
+          ? ' [NAPAD]'
           : '';
     const borderCol = ent.state.gangColor || 'rgba(38, 230, 255, 0.9)';
     const label = `${gangPrefix}${ent.state.name}${stars}${tag}`;

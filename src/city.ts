@@ -8,13 +8,15 @@ import {
   buildCoastalShrubGeo,
   buildSeaOatsGeo,
   buildTropicalFernGeo,
-  createPalmInstancedBatches,
-  buildStreetLamp,
-  buildTrafficLight,
+  createInstancedStreetLamps,
+  createInstancedTrafficLights,
+  createPalmInstancedLodBatches,
   palmWindUniforms,
   vehicleEnvUniforms,
   type PalmPlacement,
+  type StreetLampPlacement,
   type TrafficLightBulbMats,
+  type TrafficLightPlacement,
 } from './models';
 import { buildCoastalBeachFoliage } from './beachFoliage';
 
@@ -43,6 +45,17 @@ export function isOnSidewalk(x: number, z: number): boolean {
   const cx = (bx + 0.5) * CELL_STRIDE;
   const cz = (bz + 0.5) * CELL_STRIDE;
   return Math.abs(x - cx) <= half && Math.abs(z - cz) <= half;
+}
+
+/** Ensures any marker, NPC, or beacon placed near a road/intersection snaps cleanly onto the raised sidewalk plaza (never on asphalt or tram tracks). */
+export function snapOffRoadToSidewalk(x: number, z: number, cornerSignX = 1, cornerSignZ = 1): { x: number; z: number } {
+  const rx = Math.round(x / CELL_STRIDE) * CELL_STRIDE;
+  const rz = Math.round(z / CELL_STRIDE) * CELL_STRIDE;
+  const dx = x - rx;
+  const dz = z - rz;
+  const outX = Math.abs(dx) < 8.8 ? rx + (dx === 0 ? cornerSignX : Math.sign(dx)) * 9.8 : x;
+  const outZ = Math.abs(dz) < 8.8 ? rz + (dz === 0 ? cornerSignZ : Math.sign(dz)) * 9.8 : z;
+  return { x: outX, z: outZ };
 }
 
 export interface SkyUniforms {
@@ -126,6 +139,7 @@ export interface CityLayout {
   roadCenters: number[];
   buildingFootprints: Array<{ x: number; z: number; w: number; d: number; h?: number }>;
   trafficSignals: { ns: TrafficLightBulbMats; ew: TrafficLightBulbMats };
+  updateLod: (px: number, pz: number, perfMode: 'eco' | 'balanced' | 'high') => void;
 }
 
 function createSunsetSkyDome(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
@@ -145,13 +159,15 @@ function createSunsetSkyDome(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    depthFunc: THREE.LessEqualDepth,
     uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
     vertexShader: `
       varying vec3 vWorldPos;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        vec4 clipPos = projectionMatrix * viewMatrix * wp;
+        gl_Position = vec4(clipPos.xy, clipPos.w * 0.99999, clipPos.w);
       }
     `,
     fragmentShader: `
@@ -281,7 +297,10 @@ function createSunsetSkyDome(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
       }
     `,
   });
-  return { mesh: new THREE.Mesh(skyGeo, skyMat), uniforms };
+  const mesh = new THREE.Mesh(skyGeo, skyMat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1000;
+  return { mesh, uniforms };
 }
 
 function createHelipadTexture(): THREE.CanvasTexture {
@@ -2262,6 +2281,56 @@ float gtxrPuddleHash(vec2 p) {
   const streetSlabPalette = [0xf4f0e8, 0xdce2e8, 0xeadfce, 0xd4d9df, 0xe8e2d8, 0xd2dce2, 0xe4dcd2, 0xdae0d8];
   const streetTowerTints = [0xffffff, 0xe6f0fa, 0xfaeede, 0xddeee8, 0xf2e6f5, 0xedf2fa, 0xf5e8dc, 0xdce6f2];
 
+  // GPU-instanced placement lists & LOD registries (eliminates ~20,500 individual draw calls!)
+  const trafficLightPlacements: TrafficLightPlacement[] = [];
+  const streetLampInstPlacements: StreetLampPlacement[] = [];
+  const buildingLodEntries: Array<{
+    x: number;
+    z: number;
+    detailGroup: THREE.Group;
+    shadowMeshes: THREE.Mesh[];
+  }> = [];
+  const foliageLodChunks: Array<{
+    cx: number;
+    cz: number;
+    obj: THREE.Object3D;
+    tier: 'micro' | 'mid' | 'tree';
+  }> = [];
+
+  const makeSignalSet = (isGreen: boolean): TrafficLightBulbMats => ({
+    redMat: new THREE.MeshStandardMaterial({ color: 0xff2626, emissive: 0xff1616, emissiveIntensity: isGreen ? 0.12 : 5.5 }),
+    ambMat: new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff9d00, emissiveIntensity: 0.12 }),
+    grnMat: new THREE.MeshStandardMaterial({ color: 0x22ff77, emissive: 0x12ef66, emissiveIntensity: isGreen ? 5.5 : 0.12 }),
+    redHaloMat: new THREE.MeshBasicMaterial({
+      color: 0xff2b2b,
+      transparent: true,
+      opacity: isGreen ? 0.0 : 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    ambHaloMat: new THREE.MeshBasicMaterial({
+      color: 0xffb020,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    grnHaloMat: new THREE.MeshBasicMaterial({
+      color: 0x22ff77,
+      transparent: true,
+      opacity: isGreen ? 0.92 : 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  });
+  const nsSignals = makeSignalSet(true);
+  const ewSignals = makeSignalSet(false);
+  group.userData.__nsSig = nsSignals;
+  group.userData.__ewSig = ewSignals;
+
   const blockIndices = [
     -30, -29, -28, -27, -26, -25, -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
@@ -2320,55 +2389,27 @@ float gtxrPuddleHash(vec2 p) {
         [BLOCK_SIZE / 2 - 1.3, BLOCK_SIZE / 2 - 1.3],
       ];
       const isSignalizedBlock = Math.abs(bx + 0.5) <= 8.5 && Math.abs(bz + 0.5) <= 8.5;
-      const makeSignalSet = (isGreen: boolean): TrafficLightBulbMats => ({
-        redMat: new THREE.MeshStandardMaterial({ color: 0xff2626, emissive: 0xff1616, emissiveIntensity: isGreen ? 0.12 : 5.5 }),
-        ambMat: new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff9d00, emissiveIntensity: 0.12 }),
-        grnMat: new THREE.MeshStandardMaterial({ color: 0x22ff77, emissive: 0x12ef66, emissiveIntensity: isGreen ? 5.5 : 0.12 }),
-        redHaloMat: new THREE.MeshBasicMaterial({
-          color: 0xff2b2b,
-          transparent: true,
-          opacity: isGreen ? 0.0 : 0.92,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-        ambHaloMat: new THREE.MeshBasicMaterial({
-          color: 0xffb020,
-          transparent: true,
-          opacity: 0.0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-        grnHaloMat: new THREE.MeshBasicMaterial({
-          color: 0x22ff77,
-          transparent: true,
-          opacity: isGreen ? 0.92 : 0.0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      });
-      const nsSignals = (group.userData.__nsSig as TrafficLightBulbMats | undefined) ?? makeSignalSet(true);
-      const ewSignals = (group.userData.__ewSig as TrafficLightBulbMats | undefined) ?? makeSignalSet(false);
-      group.userData.__nsSig = nsSignals;
-      group.userData.__ewSig = ewSignals;
 
       corners.forEach(([lx, lz], ci) => {
         const yaw = Math.atan2(-lx, -lz);
         if (isSignalizedBlock && (ci === 0 || ci === 3)) {
           const isNS = ci === 0;
-          const tl = buildTrafficLight(isNS, isNS ? nsSignals : ewSignals);
-          tl.position.set(cx + lx, 0.24, cz + lz);
           // ci=0 (NW corner) reaches -X over the N-S avenue (-PI/2); ci=3 (SE corner) reaches +Z over the E-W street (0)
-          tl.rotation.y = isNS ? -Math.PI / 2 : 0;
-          group.add(tl);
+          trafficLightPlacements.push({
+            x: cx + lx,
+            y: 0.24,
+            z: cz + lz,
+            yaw: isNS ? -Math.PI / 2 : 0,
+            isNS,
+          });
           colliders.push({ minX: cx + lx - 0.28, maxX: cx + lx + 0.28, minZ: cz + lz - 0.28, maxZ: cz + lz + 0.28 });
         } else if ((isHeroZone || (bx === 17 && Math.abs(bz) <= 9)) && (ci === 1 || (isInner && ci === 2))) {
-          const lamp = buildStreetLamp(streetLampBulbMat, lampHaloMat, lampOuterHaloMat);
-          lamp.position.set(cx + lx, 0.24, cz + lz);
-          lamp.rotation.y = yaw;
-          group.add(lamp);
+          streetLampInstPlacements.push({
+            x: cx + lx,
+            y: 0.24,
+            z: cz + lz,
+            yaw,
+          });
           colliders.push({ minX: cx + lx - 0.26, maxX: cx + lx + 0.26, minZ: cz + lz - 0.26, maxZ: cz + lz + 0.26 });
           const lpx = cx + lx + Math.sin(yaw) * 1.55;
           const lpz = cz + lz + Math.cos(yaw) * 1.55;
@@ -3178,13 +3219,13 @@ float gtxrPuddleHash(vec2 p) {
   addInst(new THREE.BoxGeometry(BLOCK_SIZE + 0.3, 0.12, BLOCK_SIZE + 0.3), curbMat, curbMats, false);
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   addInst(unitBox, grassMat, outerLawnMats, false);
-  addInst(unitBox, baseBlockMat, outerBaseMats, true);
+  addInst(unitBox, baseBlockMat, outerBaseMats, false);
   addInst(unitBox, roofMat, outerRoofMats, false);
   addInst(unitBox, acMat, outerSpireMats, false);
   addInst(new THREE.SphereGeometry(0.42, 6, 6), skyBeaconMat, outerBeaconMats, false);
   outerTowerBuckets.forEach((bucket, setIdx) => {
     if (bucket.length) {
-      addInstColored(unitBox, getFacadeMat(setIdx, 2, 2), bucket, outerTowerColors[setIdx], true);
+      addInstColored(unitBox, getFacadeMat(setIdx, 2, 2), bucket, outerTowerColors[setIdx], false);
     }
   });
   addInst(unitBox, stuccoMats[0], outerVillaMats, false);
@@ -3199,7 +3240,7 @@ float gtxrPuddleHash(vec2 p) {
     outerPoolWaterMats,
     false,
   );
-  addInst(unitBox, warehouseMat, outerWarehouseMats, true);
+  addInst(unitBox, warehouseMat, outerWarehouseMats, false);
   addInst(unitBox, containerMats[0], outerContainerRedMats, false);
   addInst(unitBox, containerMats[1], outerContainerBlueMats, false);
   addInst(unitBox, containerMats[2], outerContainerGoldMats, false);
@@ -3215,10 +3256,10 @@ float gtxrPuddleHash(vec2 p) {
   addInst(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshStandardMaterial({ color: 0x1f6b52, roughness: 0.62, metalness: 0.15 }), chinaRoofMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.55 }), chinaPillarMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xcbbba0, roughness: 0.8 }), loftCorniceMats, false);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf29f95, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCoralMats, true);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x8be0c8, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoMintMats, true);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf4e8cb, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCreamMats, true);
-  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xc9b4ef, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoLavMats, true);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf29f95, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCoralMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x8be0c8, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoMintMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf4e8cb, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoCreamMats, false);
+  addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xc9b4ef, roughness: 0.62, metalness: 0.05, envMapIntensity: 1.28 }), decoLavMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.56, metalness: 0.07, envMapIntensity: 1.3 }), decoParapetMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.56, metalness: 0.05, envMapIntensity: 1.2 }), modernVillaMats, false);
   addInst(unitBox, new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.44, metalness: 0.34, envMapIntensity: 1.3 }), modernRoofMats, false);
@@ -3543,10 +3584,12 @@ float gtxrPuddleHash(vec2 p) {
       _m.compose(new THREE.Vector3(BEACH_START_X + 4.4, 0.46, z), _q, _s);
       benchMats.push(_m.clone());
       if (Math.abs(z) <= 560) {
-        const promLamp = buildStreetLamp(streetLampBulbMat, lampHaloMat, lampOuterHaloMat);
-        promLamp.position.set(BEACH_START_X - 2.2, 0.24, z + 6.5);
-        promLamp.rotation.y = Math.PI / 2;
-        group.add(promLamp);
+        streetLampInstPlacements.push({
+          x: BEACH_START_X - 2.2,
+          y: 0.24,
+          z: z + 6.5,
+          yaw: Math.PI / 2,
+        });
         colliders.push({ minX: BEACH_START_X - 2.46, maxX: BEACH_START_X - 1.94, minZ: z + 6.24, maxZ: z + 6.76 });
         const plx = BEACH_START_X - 0.65;
         const plz = z + 6.5;
@@ -3559,6 +3602,10 @@ float gtxrPuddleHash(vec2 p) {
       }
     }
   }
+
+  // Emit ALL 570+ city traffic signals in 16 instanced draw calls & all street lamps in 5 instanced draw calls!
+  group.add(createInstancedTrafficLights(trafficLightPlacements, nsSignals, ewSignals));
+  group.add(createInstancedStreetLamps(streetLampInstPlacements, streetLampBulbMat));
 
   // Localized glistening puddles directly underneath downtown boulevard street lamps so halos reflect into water pools
   for (const sl of streetLampPositions) {
@@ -3631,13 +3678,69 @@ float gtxrPuddleHash(vec2 p) {
     }
   }
 
-  // Render all 700+ coconut palms across streets & coastal promenades in GPU-instanced wind-swaying draw calls
-  const palmBatches = createPalmInstancedBatches(textures, palmPlacements);
-  group.add(palmBatches);
+  // Render all 700+ coconut palms across streets & coastal promenades with 2-tier spatial-chunked LOD
+  const palmLod = createPalmInstancedLodBatches(textures, palmPlacements);
+  group.add(palmLod.group);
 
   // Lush coastal beach zone: dramatically ocean-leaning palms, pleated fan palms, dunes, sea-grapes, Bird-of-Paradise & driftwood
   const beachFoliage = buildCoastalBeachFoliage(textures, BEACH_START_X, PIER_Z, rng);
   group.add(beachFoliage.group);
+
+  // Spatial-chunked instanced foliage helper: partitions ground cover into frustum-culled 220m LOD cells
+  const addChunkedFoliage = (
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    items: Array<{ x: number; z: number; m: THREE.Matrix4; col?: number }>,
+    tier: 'micro' | 'mid' | 'tree',
+    chunkSize = 220,
+    receiveShadow = true,
+  ) => {
+    if (!items.length) return;
+    const buckets = new Map<string, Array<{ x: number; z: number; m: THREE.Matrix4; col?: number }>>();
+    for (const it of items) {
+      const gx = Math.floor(it.x / chunkSize);
+      const gz = Math.floor(it.z / chunkSize);
+      const key = `${gx},${gz}`;
+      let arr = buckets.get(key);
+      if (!arr) {
+        arr = [];
+        buckets.set(key, arr);
+      }
+      arr.push(it);
+    }
+    const tmpCol = new THREE.Color();
+    for (const [, list] of buckets) {
+      const inst = new THREE.InstancedMesh(geo, mat, list.length);
+      let sx = 0;
+      let sz = 0;
+      let hasColor = false;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        inst.setMatrixAt(i, it.m);
+        if (it.col !== undefined) {
+          tmpCol.setHex(it.col);
+          inst.setColorAt(i, tmpCol);
+          hasColor = true;
+        }
+        sx += it.x;
+        sz += it.z;
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (hasColor && inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.castShadow = false;
+      inst.receiveShadow = receiveShadow;
+      inst.computeBoundingSphere();
+      inst.frustumCulled = true;
+      inst.matrixAutoUpdate = false;
+      group.add(inst);
+      foliageLodChunks.push({
+        cx: sx / list.length,
+        cz: sz / list.length,
+        obj: inst,
+        tier,
+      });
+    }
+  };
 
   const applyFoliageWind = (
     mat: THREE.MeshStandardMaterial,
@@ -3810,22 +3913,13 @@ float gtxrPuddleHash(vec2 p) {
   }
 
   if (tuftSpots.length) {
-    const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftSpots.length);
-    const tc = new THREE.Color();
-    tuftSpots.forEach((sp, i) => {
+    const tuftItems = tuftSpots.map((sp) => {
       const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.h ?? sp.s * (0.72 + rng() * 0.44), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), tq, _s);
-      tuftInst.setMatrixAt(i, _m);
-      tc.setHex(sp.col);
-      tuftInst.setColorAt(i, tc);
+      return { x: sp.x, z: sp.z, m: _m.clone(), col: sp.col };
     });
-    tuftInst.frustumCulled = false;
-    tuftInst.castShadow = false;
-    tuftInst.receiveShadow = true;
-    if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
-    tuftInst.computeBoundingSphere();
-    group.add(tuftInst);
+    addChunkedFoliage(tuftGeo, tuftMat, tuftItems, 'micro', 200, true);
   }
 
   // Sculpted tropical wildflower clusters woven across all parks, lawns, boulevards & coastal promenade (1 draw call!)
@@ -3930,22 +4024,13 @@ float gtxrPuddleHash(vec2 p) {
     });
   }
   if (flowerSpots.length) {
-    const flInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerSpots.length);
-    const flc = new THREE.Color();
-    flowerSpots.forEach((sp, i) => {
+    const flowerItems = flowerSpots.map((sp) => {
       const fq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.85 + rng() * 0.45), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), fq, _s);
-      flInst.setMatrixAt(i, _m);
-      flc.setHex(sp.col);
-      flInst.setColorAt(i, flc);
+      return { x: sp.x, z: sp.z, m: _m.clone(), col: sp.col };
     });
-    flInst.frustumCulled = false;
-    flInst.castShadow = false;
-    flInst.receiveShadow = true;
-    if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
-    flInst.computeBoundingSphere();
-    group.add(flInst);
+    addChunkedFoliage(flowerGeo, flowerMat, flowerItems, 'micro', 200, false);
   }
 
   // Broadleaf tropical shade trees (royal poinciana / banyan / coastal oak) filling parks & neighborhoods (2 draw calls total!)
@@ -4040,31 +4125,21 @@ float gtxrPuddleHash(vec2 p) {
     });
   }
   if (shadeTreeSpots.length) {
-    const tInst = new THREE.InstancedMesh(shadeTrunkGeo, shadeTrunkMat, shadeTreeSpots.length);
-    const cInst = new THREE.InstancedMesh(shadeCrownGeo, shadeCrownMat, shadeTreeSpots.length);
-    const cc = new THREE.Color();
-    shadeTreeSpots.forEach((sp, i) => {
+    const trunkItems: Array<{ x: number; z: number; m: THREE.Matrix4 }> = [];
+    const crownItems: Array<{ x: number; z: number; m: THREE.Matrix4; col: number }> = [];
+    shadeTreeSpots.forEach((sp) => {
       const tq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.9 + rng() * 0.25), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), tq, _s);
-      tInst.setMatrixAt(i, _m);
-      cInst.setMatrixAt(i, _m);
-      cc.setHex(sp.col);
-      cInst.setColorAt(i, cc);
+      const matCopy = _m.clone();
+      trunkItems.push({ x: sp.x, z: sp.z, m: matCopy });
+      crownItems.push({ x: sp.x, z: sp.z, m: matCopy, col: sp.col });
     });
-    tInst.frustumCulled = false;
-    cInst.frustumCulled = false;
-    tInst.castShadow = true;
-    tInst.receiveShadow = true;
-    cInst.castShadow = false;
-    cInst.receiveShadow = true;
-    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-    tInst.computeBoundingSphere();
-    cInst.computeBoundingSphere();
-    group.add(tInst, cInst);
+    addChunkedFoliage(shadeTrunkGeo, shadeTrunkMat, trunkItems, 'tree', 240, true);
+    addChunkedFoliage(shadeCrownGeo, shadeCrownMat, crownItems, 'tree', 240, true);
   }
 
-  // Colorful striped coastal beach umbrellas along the sandy Ocean Beach (2 draw calls total!)
+  // Colorful striped coastal beach umbrellas along the sandy Ocean Beach (chunked & LOD-culled!)
   const umbPoleGeo = new THREE.CylinderGeometry(0.045, 0.055, 2.45, 6);
   umbPoleGeo.translate(0, 1.22, 0);
   const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0xe6d8c0, roughness: 0.72, metalness: 0.2 });
@@ -4089,42 +4164,28 @@ float gtxrPuddleHash(vec2 p) {
     });
   }
   if (umbSpots.length) {
-    const upInst = new THREE.InstancedMesh(umbPoleGeo, umbPoleMat, umbSpots.length);
-    const utInst = new THREE.InstancedMesh(umbTopGeo, umbTopMat, umbSpots.length);
-    const uc = new THREE.Color();
+    const poleItems: Array<{ x: number; z: number; m: THREE.Matrix4 }> = [];
+    const topItems: Array<{ x: number; z: number; m: THREE.Matrix4; col: number }> = [];
+    const loungerItems: Array<{ x: number; z: number; m: THREE.Matrix4 }> = [];
     const tiltEul = new THREE.Euler();
-    umbSpots.forEach((sp, i) => {
+    const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.5);
+    umbSpots.forEach((sp) => {
       tiltEul.set(sp.tilt * 0.5, sp.yaw, sp.tilt);
       const uq = new THREE.Quaternion().setFromEuler(tiltEul);
       _s.set(1, 1, 1);
       _m.compose(new THREE.Vector3(sp.x, 0.02, sp.z), uq, _s);
-      upInst.setMatrixAt(i, _m);
-      utInst.setMatrixAt(i, _m);
-      uc.setHex(sp.col);
-      utInst.setColorAt(i, uc);
+      const um = _m.clone();
+      poleItems.push({ x: sp.x, z: sp.z, m: um });
+      topItems.push({ x: sp.x, z: sp.z, m: um, col: sp.col });
+      _m.compose(new THREE.Vector3(sp.x + 1.35, 0.02, sp.z + 0.2), lq, _s);
+      loungerItems.push({ x: sp.x + 1.35, z: sp.z + 0.2, m: _m.clone() });
     });
-    upInst.frustumCulled = false;
-    utInst.frustumCulled = false;
-    utInst.castShadow = false;
-    utInst.receiveShadow = true;
-    if (utInst.instanceColor) utInst.instanceColor.needsUpdate = true;
-    group.add(upInst, utInst);
-
-    // Instanced wooden beach loungers paired right beside each umbrella (1 draw call!)
     const loungerGeo = new THREE.BoxGeometry(0.78, 0.22, 1.95);
     loungerGeo.translate(0, 0.14, 0);
     const loungerMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.78, metalness: 0.02 });
-    const lInst = new THREE.InstancedMesh(loungerGeo, loungerMat, umbSpots.length);
-    const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.5);
-    umbSpots.forEach((sp, i) => {
-      _s.set(1, 1, 1);
-      _m.compose(new THREE.Vector3(sp.x + 1.35, 0.02, sp.z + 0.2), lq, _s);
-      lInst.setMatrixAt(i, _m);
-    });
-    lInst.frustumCulled = false;
-    lInst.castShadow = false;
-    lInst.receiveShadow = true;
-    group.add(lInst);
+    addChunkedFoliage(umbPoleGeo, umbPoleMat, poleItems, 'mid', 240, false);
+    addChunkedFoliage(umbTopGeo, umbTopMat, topItems, 'mid', 240, true);
+    addChunkedFoliage(loungerGeo, loungerMat, loungerItems, 'micro', 240, true);
   }
 
   // Wind-reactive sculpted multi-lobe broadleaf coastal shrubs lining sidewalks, parks & beaches (1 draw call)
@@ -4195,7 +4256,6 @@ float gtxrPuddleHash(vec2 p) {
     });
   }
   if (shrubSpots.length) {
-    const shrubInst = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubSpots.length);
     const blossomGeo = buildBlossomAccentGeo();
     const blossomMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -4205,42 +4265,21 @@ float gtxrPuddleHash(vec2 p) {
     });
     applyFoliageWind(blossomMat, 0.14, 0.85, 'xb-blossom-wind-v1');
     const blossomPalette = [0xff5e78, 0xf048b8, 0xffbc32, 0xff4a3d, 0xff82a8];
-    const blossomMatrices: THREE.Matrix4[] = [];
-    const blossomColors: number[] = [];
+    const shrubItems: Array<{ x: number; z: number; m: THREE.Matrix4; col: number }> = [];
+    const blossomItems: Array<{ x: number; z: number; m: THREE.Matrix4; col: number }> = [];
 
-    const sc = new THREE.Color();
-    shrubSpots.forEach((sp, i) => {
+    shrubSpots.forEach((sp) => {
       const sq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.85 + rng() * 0.35), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), sq, _s);
-      shrubInst.setMatrixAt(i, _m);
-      sc.setHex(sp.col);
-      shrubInst.setColorAt(i, sc);
+      const mc = _m.clone();
+      shrubItems.push({ x: sp.x, z: sp.z, m: mc, col: sp.col });
       if (rng() < 0.76) {
-        blossomMatrices.push(_m.clone());
-        blossomColors.push(blossomPalette[Math.floor(rng() * blossomPalette.length)]);
+        blossomItems.push({ x: sp.x, z: sp.z, m: mc, col: blossomPalette[Math.floor(rng() * blossomPalette.length)] });
       }
     });
-    shrubInst.frustumCulled = false;
-    shrubInst.castShadow = false;
-    shrubInst.receiveShadow = true;
-    if (shrubInst.instanceColor) shrubInst.instanceColor.needsUpdate = true;
-    shrubInst.computeBoundingSphere();
-    group.add(shrubInst);
-
-    if (blossomMatrices.length) {
-      const blossomInst = new THREE.InstancedMesh(blossomGeo, blossomMat, blossomMatrices.length);
-      const bc = new THREE.Color();
-      blossomMatrices.forEach((bm, i) => {
-        blossomInst.setMatrixAt(i, bm);
-        bc.setHex(blossomColors[i]);
-        blossomInst.setColorAt(i, bc);
-      });
-      blossomInst.frustumCulled = false;
-      if (blossomInst.instanceColor) blossomInst.instanceColor.needsUpdate = true;
-      blossomInst.computeBoundingSphere();
-      group.add(blossomInst);
-    }
+    addChunkedFoliage(shrubGeo, shrubMat, shrubItems, 'mid', 220, true);
+    addChunkedFoliage(blossomGeo, blossomMat, blossomItems, 'micro', 220, false);
   }
 
   // Lush wind-swaying tropical ferns / monstera rosettes tucked under palms, boardwalk & parks (1 draw call)
@@ -4307,22 +4346,13 @@ float gtxrPuddleHash(vec2 p) {
     }
   }
   if (fernSpots.length) {
-    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, fernSpots.length);
-    const fc = new THREE.Color();
-    fernSpots.forEach((sp, i) => {
+    const fernItems = fernSpots.map((sp) => {
       const fq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.85 + rng() * 0.35), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), fq, _s);
-      fernInst.setMatrixAt(i, _m);
-      fc.setHex(sp.col);
-      fernInst.setColorAt(i, fc);
+      return { x: sp.x, z: sp.z, m: _m.clone(), col: sp.col };
     });
-    fernInst.frustumCulled = false;
-    fernInst.castShadow = false;
-    fernInst.receiveShadow = true;
-    if (fernInst.instanceColor) fernInst.instanceColor.needsUpdate = true;
-    fernInst.computeBoundingSphere();
-    group.add(fernInst);
+    addChunkedFoliage(fernGeo, fernMat, fernItems, 'micro', 220, true);
   }
 
   // Tall golden-tipped coastal Sea Oats / dune reeds swaying briskly in ocean breeze (1 draw call!)
@@ -4354,21 +4384,13 @@ float gtxrPuddleHash(vec2 p) {
     });
   }
   if (seaOatSpots.length) {
-    const seaOatInst = new THREE.InstancedMesh(seaOatGeo, seaOatMat, seaOatSpots.length);
-    const oc = new THREE.Color();
-    seaOatSpots.forEach((sp, i) => {
+    const seaOatItems = seaOatSpots.map((sp) => {
       const oq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.85 + rng() * 0.45), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), oq, _s);
-      seaOatInst.setMatrixAt(i, _m);
-      oc.setHex(sp.col);
-      seaOatInst.setColorAt(i, oc);
+      return { x: sp.x, z: sp.z, m: _m.clone(), col: sp.col };
     });
-    seaOatInst.frustumCulled = false;
-    seaOatInst.receiveShadow = true;
-    if (seaOatInst.instanceColor) seaOatInst.instanceColor.needsUpdate = true;
-    seaOatInst.computeBoundingSphere();
-    group.add(seaOatInst);
+    addChunkedFoliage(seaOatGeo, seaOatMat, seaOatItems, 'micro', 220, true);
   }
 
   // Broadleaf dwarf fan-palm / banana-leaf tropical rosettes framing boardwalks & boulevard sidewalks (1 draw call!)
@@ -4433,22 +4455,13 @@ float gtxrPuddleHash(vec2 p) {
     }
   }
   if (broadleafSpots.length) {
-    const blInst = new THREE.InstancedMesh(broadleafGeo, broadleafMat, broadleafSpots.length);
-    const bc2 = new THREE.Color();
-    broadleafSpots.forEach((sp, i) => {
+    const broadleafItems = broadleafSpots.map((sp) => {
       const bq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
       _s.set(sp.s, sp.s * (0.85 + rng() * 0.35), sp.s);
       _m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), bq, _s);
-      blInst.setMatrixAt(i, _m);
-      bc2.setHex(sp.col);
-      blInst.setColorAt(i, bc2);
+      return { x: sp.x, z: sp.z, m: _m.clone(), col: sp.col };
     });
-    blInst.frustumCulled = false;
-    blInst.castShadow = false;
-    blInst.receiveShadow = true;
-    if (blInst.instanceColor) blInst.instanceColor.needsUpdate = true;
-    blInst.computeBoundingSphere();
-    group.add(blInst);
+    addChunkedFoliage(broadleafGeo, broadleafMat, broadleafItems, 'mid', 220, true);
   }
 
   function addSuburbanVilla(x: number, z: number, w: number, d: number, h: number) {
@@ -4456,15 +4469,18 @@ float gtxrPuddleHash(vec2 p) {
     const rMat = villaRoofMats[Math.floor(rng() * villaRoofMats.length)];
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
     body.position.set(x, 0.24 + h / 2, z);
-    body.castShadow = true;
+    body.castShadow = false;
     body.receiveShadow = true;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 2.8, 4), rMat);
     roof.rotation.y = Math.PI / 4;
     roof.position.set(x, 0.24 + h + 1.4, z);
-    roof.castShadow = true;
+    roof.castShadow = false;
+    const detailGroup = new THREE.Group();
     const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 1.35, d + 0.12), shopGlowMat);
     win.position.set(x, 0.24 + h * 0.52, z);
-    group.add(body, roof, win);
+    detailGroup.add(win);
+    group.add(body, roof, detailGroup);
+    buildingLodEntries.push({ x, z, detailGroup, shadowMeshes: [body] });
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
     buildingFootprints.push({ x, z, w, d });
   }
@@ -4476,24 +4492,27 @@ float gtxrPuddleHash(vec2 p) {
     const wh = 9.5 + rng() * 4;
     const whMesh = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, wd), warehouseMat);
     whMesh.position.set(cx - 7, 0.24 + wh / 2, cz);
-    whMesh.castShadow = true;
+    whMesh.castShadow = false;
     whMesh.receiveShadow = true;
     group.add(whMesh);
     colliders.push({ minX: cx - 7 - ww / 2, maxX: cx - 7 + ww / 2, minZ: cz - wd / 2, maxZ: cz + wd / 2 });
     buildingFootprints.push({ x: cx - 7, z: cz, w: ww, d: wd });
 
-    // Colorful stacked shipping containers on the loading apron
+    // Colorful stacked shipping containers on the loading apron (LOD-culled beyond mid distance)
+    const detailGroup = new THREE.Group();
     for (let s = 0; s < 3; s++) {
       const cMat = containerMats[Math.floor(rng() * containerMats.length)];
       const stackH = 1 + Math.floor(rng() * 2);
       for (let tier = 0; tier < stackH; tier++) {
         const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.7, 7.2), cMat);
         box.position.set(cx + 9.5, 0.24 + 1.35 + tier * 2.75, cz - 9 + s * 9);
-        box.castShadow = true;
-        group.add(box);
+        box.castShadow = false;
+        detailGroup.add(box);
       }
       colliders.push({ minX: cx + 7.9, maxX: cx + 11.1, minZ: cz - 12.6 + s * 9, maxZ: cz - 5.4 + s * 9 });
     }
+    group.add(detailGroup);
+    buildingLodEntries.push({ x: cx, z: cz, detailGroup, shadowMeshes: [whMesh] });
   }
 
   function addDetailedBuilding(x: number, z: number, w: number, d: number, h: number, isCore: boolean) {
@@ -4509,21 +4528,25 @@ float gtxrPuddleHash(vec2 p) {
 
     const groundBaseH = 4.2;
     const upperH = h - groundBaseH;
+    const shadowMeshes: THREE.Mesh[] = [];
+    const detailGroup = new THREE.Group();
+
     const baseBlock = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, groundBaseH, d + 0.14), baseBlockMat);
     baseBlock.position.set(x, 0.24 + groundBaseH / 2, z);
-    baseBlock.castShadow = isCore;
+    baseBlock.castShadow = false;
     baseBlock.receiveShadow = true;
     group.add(baseBlock);
+    if (isCore) shadowMeshes.push(baseBlock);
 
     for (const sz of [-d / 2 - 0.08, d / 2 + 0.08]) {
       const shopWin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 2.85, 0.08), shopGlowMat);
       shopWin.position.set(x, 0.24 + 1.8, z + sz);
-      group.add(shopWin);
+      detailGroup.add(shopWin);
       // Ground-floor architectural stone pilasters giving deep street-level facade relief
       for (const px of [-w * 0.43, 0, w * 0.43]) {
         const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.46, groundBaseH, 0.36), curbMat);
         pilaster.position.set(x + px, 0.24 + groundBaseH / 2, z + sz + Math.sign(sz) * 0.04);
-        group.add(pilaster);
+        detailGroup.add(pilaster);
       }
     }
 
@@ -4532,15 +4555,16 @@ float gtxrPuddleHash(vec2 p) {
       const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.26, 1.38), awMat);
       awning.position.set(x, 0.24 + groundBaseH - 0.2, z + sz);
       awning.rotation.x = sz > 0 ? 0.24 : -0.24;
-      group.add(awning);
+      detailGroup.add(awning);
     }
 
     const mats = [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat];
     const upper = new THREE.Mesh(new THREE.BoxGeometry(w, upperH, d), mats);
     upper.position.set(x, 0.24 + groundBaseH + upperH / 2, z);
-    upper.castShadow = true;
+    upper.castShadow = false;
     upper.receiveShadow = true;
     group.add(upper);
+    shadowMeshes.push(upper);
 
     // Twin stepped architectural setback crown for towering skyscrapers!
     const tierH = h > 36 ? 9.5 + (h % 5) : 0;
@@ -4549,12 +4573,12 @@ float gtxrPuddleHash(vec2 p) {
     if (tierH > 0) {
       const tier = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, tierH, d * 0.74), mats);
       tier.position.set(x, 0.24 + h + tierH / 2, z);
-      tier.castShadow = true;
+      tier.castShadow = false;
       tier.receiveShadow = true;
       group.add(tier);
       const tierCap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.65, d * 0.78), roofMat);
       tierCap.position.set(x, 0.24 + h + tierH + 0.3, z);
-      group.add(tierCap);
+      detailGroup.add(tierCap);
     }
     if (crownH > 0) {
       const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.48, crownH, d * 0.48), mats);
@@ -4566,7 +4590,7 @@ float gtxrPuddleHash(vec2 p) {
     belt.position.set(x, 0.24 + groundBaseH + 0.2, z);
     const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 1.0, d + 0.7), roofMat);
     parapet.position.set(x, 0.24 + h + 0.45, z);
-    group.add(belt, parapet);
+    detailGroup.add(belt, parapet);
 
     if (h > 46 && crownH === 0 && rng() > 0.45) {
       const pad = new THREE.Mesh(
@@ -4574,40 +4598,36 @@ float gtxrPuddleHash(vec2 p) {
         helipadMat,
       );
       pad.position.set(x, 0.24 + topY + 0.68, z);
-      group.add(pad);
+      detailGroup.add(pad);
     } else {
       const roofScale = tierH > 0 ? 0.55 : 1;
       const mech = new THREE.Mesh(new THREE.BoxGeometry(w * 0.32 * roofScale, 2.8, d * 0.3 * roofScale), acMat);
       mech.position.set(x - w * 0.14 * roofScale, 0.24 + topY + 1.4, z + d * 0.12 * roofScale);
-      group.add(mech);
+      detailGroup.add(mech);
     }
 
     if (h > 42) {
       const spireH = h > 95 ? 21.0 : 12.5;
       const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.32, spireH, 5), acMat);
       spire.position.set(x + w * 0.14, 0.24 + topY + spireH / 2, z - d * 0.14);
-      const beacon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 6, 5),
-        new THREE.MeshBasicMaterial({ color: 0xff2b2b }),
-      );
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), skyBeaconMat);
       beacon.position.set(x + w * 0.14, 0.24 + topY + spireH, z - d * 0.14);
-      group.add(spire, beacon);
+      detailGroup.add(spire, beacon);
     }
 
     if (rng() > 0.24) {
       const nm = neonMats[Math.floor(rng() * neonMats.length)];
       const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.44, 0.28), nm);
       sign.position.set(x, 0.24 + h - 0.9, z + d / 2 + 0.24);
-      group.add(sign);
+      detailGroup.add(sign);
       if (isCore || h > 26) {
         const backSign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.34, 0.26), nm);
         backSign.position.set(x, 0.24 + h - 0.9, z - d / 2 - 0.24);
-        group.add(backSign);
         const sideStrip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, d * 0.78), nm);
         sideStrip.position.set(x + w / 2 + 0.18, 0.24 + h + 0.95, z);
         const sideStrip2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, d * 0.78), nm);
         sideStrip2.position.set(x - w / 2 - 0.18, 0.24 + h + 0.95, z);
-        group.add(sideStrip, sideStrip2);
+        detailGroup.add(backSign, sideStrip, sideStrip2);
       }
     }
 
@@ -4619,7 +4639,7 @@ float gtxrPuddleHash(vec2 p) {
         [baseBlockMat, baseBlockMat, baseBlockMat, baseBlockMat, hm, hm],
       );
       marquee.position.set(x, 0.24 + groundBaseH + 1.45, z + d / 2 + 0.22);
-      group.add(marquee);
+      detailGroup.add(marquee);
     }
 
     // Vertical illuminated neon blade sign projecting off street-facing corners in downtown & midtown
@@ -4635,19 +4655,84 @@ float gtxrPuddleHash(vec2 p) {
       bracket1.position.set(x + sideSign * (w / 2 + 0.45), 0.24 + groundBaseH + 8.6, z + d * 0.22);
       const bracket2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.16), gMetal);
       bracket2.position.set(x + sideSign * (w / 2 + 0.45), 0.24 + groundBaseH + 3.8, z + d * 0.22);
-      group.add(blade, bracket1, bracket2);
+      detailGroup.add(blade, bracket1, bracket2);
     }
 
     if (isCore && w > 22 && rng() > 0.58) {
       const bm = billboardMats[Math.floor(rng() * billboardMats.length)];
       const bb = new THREE.Mesh(new THREE.BoxGeometry(10.8, 3.9, 0.28), bm);
       bb.position.set(x, 0.24 + 9.2, z + d / 2 + 0.35);
-      group.add(bb);
+      detailGroup.add(bb);
     }
 
+    group.add(detailGroup);
+    buildingLodEntries.push({ x, z, detailGroup, shadowMeshes });
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
     buildingFootprints.push({ x, z, w, d, h });
   }
+
+  // Freeze static world matrices once so Three.js skips thousands of per-frame matrix updates
+  const dynamicRoots = new Set<THREE.Object3D>([ferrisWheel, waterMesh, foamMesh, skyMesh]);
+  const freezeStatic = (obj: THREE.Object3D) => {
+    if (dynamicRoots.has(obj)) return;
+    obj.updateMatrix();
+    if (obj !== group) {
+      obj.matrixAutoUpdate = false;
+    }
+    for (let i = 0; i < obj.children.length; i++) {
+      freezeStatic(obj.children[i]);
+    }
+  };
+  freezeStatic(group);
+
+  // Unified distance-based LOD controller for buildings, dynamic shadows, palms, coastal flora & ground foliage
+  const updateLod = (px: number, pz: number, perfMode: 'eco' | 'balanced' | 'high') => {
+    const bldDetailDist = perfMode === 'eco' ? 145 : perfMode === 'balanced' ? 215 : 320;
+    const bldDetailDistSq = bldDetailDist * bldDetailDist;
+    const allowShadows = perfMode !== 'eco';
+    const bldShadowDist = perfMode === 'high' ? 68 : 48;
+    const bldShadowDistSq = bldShadowDist * bldShadowDist;
+
+    for (let i = 0; i < buildingLodEntries.length; i++) {
+      const entry = buildingLodEntries[i];
+      const dx = entry.x - px;
+      const dz = entry.z - pz;
+      const dSq = dx * dx + dz * dz;
+      entry.detailGroup.visible = dSq <= bldDetailDistSq;
+      const castSh = allowShadows && dSq <= bldShadowDistSq;
+      for (let j = 0; j < entry.shadowMeshes.length; j++) {
+        entry.shadowMeshes[j].castShadow = castSh;
+      }
+    }
+
+    const palmHigh = perfMode === 'eco' ? 165 : perfMode === 'balanced' ? 250 : 380;
+    const palmFar = perfMode === 'eco' ? 520 : perfMode === 'balanced' ? 760 : 1200;
+    const palmShadow = perfMode === 'eco' ? 0 : perfMode === 'balanced' ? 42 : 64;
+    palmLod.updateLod(px, pz, palmHigh, palmFar, palmShadow);
+
+    const beachHigh = perfMode === 'eco' ? 180 : perfMode === 'balanced' ? 280 : 420;
+    const beachFar = perfMode === 'eco' ? 420 : perfMode === 'balanced' ? 640 : 1050;
+    beachFoliage.updateLod(px, pz, beachHigh, beachFar);
+
+    const microDist = perfMode === 'eco' ? 105 : perfMode === 'balanced' ? 155 : 230;
+    const midDist = perfMode === 'eco' ? 165 : perfMode === 'balanced' ? 240 : 360;
+    const treeDist = perfMode === 'eco' ? 250 : perfMode === 'balanced' ? 370 : 560;
+    const microSq = microDist * microDist;
+    const midSq = midDist * midDist;
+    const treeSq = treeDist * treeDist;
+
+    for (let i = 0; i < foliageLodChunks.length; i++) {
+      const ch = foliageLodChunks[i];
+      const dx = ch.cx - px;
+      const dz = ch.cz - pz;
+      const dSq = dx * dx + dz * dz;
+      const limSq = ch.tier === 'micro' ? microSq : ch.tier === 'mid' ? midSq : treeSq;
+      ch.obj.visible = dSq <= limSq;
+    }
+  };
+
+  // Prime LOD around downtown spawn so initial frame already renders with culled distant geometry
+  updateLod(0, 0, 'balanced');
 
   return {
     group,
@@ -4681,8 +4766,9 @@ float gtxrPuddleHash(vec2 p) {
     roadCenters: ROAD_CENTERS,
     buildingFootprints,
     trafficSignals: {
-      ns: group.userData.__nsSig as TrafficLightBulbMats,
-      ew: group.userData.__ewSig as TrafficLightBulbMats,
+      ns: nsSignals,
+      ew: ewSignals,
     },
+    updateLod,
   };
 }

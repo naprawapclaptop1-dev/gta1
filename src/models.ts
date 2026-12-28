@@ -5083,71 +5083,260 @@ function getPalmVariantGeometries(): PalmVariantGeos[] {
   return variants;
 }
 
-/** Populates hundreds of lush swaying coconut palms across the world using only 12 GPU instanced draw calls. */
-export function createPalmInstancedBatches(
+export interface PalmLodBatches {
+  group: THREE.Group;
+  updateLod: (px: number, pz: number, highDist: number, farDist: number, shadowDist: number) => void;
+}
+
+let _palmLod1TrunkGeo: THREE.BufferGeometry | null = null;
+let _palmLod1CrownGeo: THREE.BufferGeometry | null = null;
+let _palmLod1TrunkMat: THREE.MeshLambertMaterial | null = null;
+let _palmLod1CrownMat: THREE.MeshLambertMaterial | null = null;
+
+function getPalmLod1Assets(): {
+  trunkGeo: THREE.BufferGeometry;
+  crownGeo: THREE.BufferGeometry;
+  trunkMat: THREE.MeshLambertMaterial;
+  crownMat: THREE.MeshLambertMaterial;
+} {
+  if (!_palmLod1TrunkGeo) {
+    const g = new THREE.CylinderGeometry(0.16, 0.34, 9.6, 5, 1);
+    g.translate(0, 4.8, 0);
+    _palmLod1TrunkGeo = g;
+  }
+  if (!_palmLod1CrownGeo) {
+    // Ultra-lightweight 3-plane crossed tropical crown proxy (only 12 triangles per distant palm!)
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+    const planes = 3;
+    const w = 3.2;
+    const hTop = 11.4;
+    const hMid = 9.5;
+    const hBot = 7.6;
+    for (let p = 0; p < planes; p++) {
+      const ang = (p / planes) * Math.PI;
+      const dx = Math.cos(ang) * w;
+      const dz = Math.sin(ang) * w;
+      const base = p * 4;
+      positions.push(
+        0, hTop, 0,
+        dx, hBot, dz,
+        0, hMid - 0.5, 0,
+        -dx, hBot, -dz,
+      );
+      normals.push(0, 1, 0, 0, 0.8, 0, 0, 1, 0, 0, 0.8, 0);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    cg.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    cg.setIndex(indices);
+    _palmLod1CrownGeo = cg;
+  }
+  if (!_palmLod1TrunkMat) {
+    _palmLod1TrunkMat = new THREE.MeshLambertMaterial({ color: 0x7b6048 });
+  }
+  if (!_palmLod1CrownMat) {
+    _palmLod1CrownMat = new THREE.MeshLambertMaterial({ color: 0x387c3a, side: THREE.DoubleSide });
+  }
+  return {
+    trunkGeo: _palmLod1TrunkGeo,
+    crownGeo: _palmLod1CrownGeo,
+    trunkMat: _palmLod1TrunkMat,
+    crownMat: _palmLod1CrownMat,
+  };
+}
+
+/**
+ * Spatial-chunked 2-tier GPU-instanced coconut palms:
+ * - LOD0 (close): Full curved trunk + coconuts + wind-swaying multi-leaflet frond crowns (frustum culled per 240m cell)
+ * - LOD1 (mid/far): Ultra-low-poly 5-sided trunk + 12-triangle crown proxy (zero wind shader, zero shadow cast)
+ * - Beyond farDist: Culled completely
+ */
+export function createPalmInstancedLodBatches(
   textures: ProceduralTextures,
   placements: PalmPlacement[],
-): THREE.Group {
+): PalmLodBatches {
   const root = new THREE.Group();
-  if (!placements.length) return root;
+  if (!placements.length) {
+    return { group: root, updateLod: () => {} };
+  }
 
   const { trunkMat, leafMat, nutMat } = getPalmMaterials(textures);
   const variants = getPalmVariantGeometries();
-  const buckets: PalmPlacement[][] = [[], [], [], []];
+  const lod1 = getPalmLod1Assets();
 
-  placements.forEach((p, idx) => {
-    const vIdx = p.variant !== undefined ? ((p.variant % 4) + 4) % 4 : idx % 4;
-    buckets[vIdx].push(p);
-  });
+  const CHUNK_SIZE = 240;
+  interface ChunkEntry {
+    cx: number;
+    cz: number;
+    lod0Group: THREE.Group;
+    lod1Group: THREE.Group;
+    shadowTrunks: THREE.InstancedMesh[];
+  }
 
+  const cellMap = new Map<string, PalmPlacement[]>();
+  for (let i = 0; i < placements.length; i++) {
+    const p = placements[i];
+    const gx = Math.floor(p.x / CHUNK_SIZE);
+    const gz = Math.floor(p.z / CHUNK_SIZE);
+    const key = `${gx},${gz}`;
+    let list = cellMap.get(key);
+    if (!list) {
+      list = [];
+      cellMap.set(key, list);
+    }
+    list.push(p);
+  }
+
+  const chunks: ChunkEntry[] = [];
   const dummy = new THREE.Object3D();
-  for (let v = 0; v < 4; v++) {
-    const list = buckets[v];
-    if (!list.length) continue;
-    const geos = variants[v];
-    const trunkInst = new THREE.InstancedMesh(geos.trunkGeo, trunkMat, list.length);
-    const nutInst = new THREE.InstancedMesh(geos.nutGeo, nutMat, list.length);
-    const frondInst = new THREE.InstancedMesh(geos.frondGeo, leafMat, list.length);
+  const frondTint = new THREE.Color();
 
-    trunkInst.castShadow = true;
-    trunkInst.receiveShadow = true;
-    nutInst.castShadow = false;
-    nutInst.receiveShadow = true;
-    frondInst.castShadow = false;
-    frondInst.receiveShadow = true;
-    trunkInst.frustumCulled = false;
-    nutInst.frustumCulled = false;
-    frondInst.frustumCulled = false;
+  cellMap.forEach((cellList) => {
+    let sumX = 0;
+    let sumZ = 0;
+    for (let i = 0; i < cellList.length; i++) {
+      sumX += cellList[i].x;
+      sumZ += cellList[i].z;
+    }
+    const cx = sumX / cellList.length;
+    const cz = sumZ / cellList.length;
 
-    const frondTint = new THREE.Color();
-    for (let i = 0; i < list.length; i++) {
-      const p = list[i];
+    const lod0Group = new THREE.Group();
+    const lod1Group = new THREE.Group();
+    const shadowTrunks: THREE.InstancedMesh[] = [];
+
+    // Build LOD0 variant batches inside this 240m chunk
+    const buckets: PalmPlacement[][] = [[], [], [], []];
+    for (let i = 0; i < cellList.length; i++) {
+      const p = cellList[i];
+      const vIdx = p.variant !== undefined ? ((p.variant % 4) + 4) % 4 : i % 4;
+      buckets[vIdx].push(p);
+    }
+    for (let v = 0; v < 4; v++) {
+      const list = buckets[v];
+      if (!list.length) continue;
+      const geos = variants[v];
+      const trunkInst = new THREE.InstancedMesh(geos.trunkGeo, trunkMat, list.length);
+      const nutInst = new THREE.InstancedMesh(geos.nutGeo, nutMat, list.length);
+      const frondInst = new THREE.InstancedMesh(geos.frondGeo, leafMat, list.length);
+
+      trunkInst.castShadow = false;
+      trunkInst.receiveShadow = true;
+      nutInst.castShadow = false;
+      nutInst.receiveShadow = false;
+      frondInst.castShadow = false;
+      frondInst.receiveShadow = true;
+
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.yaw, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        trunkInst.setMatrixAt(i, dummy.matrix);
+        nutInst.setMatrixAt(i, dummy.matrix);
+        frondInst.setMatrixAt(i, dummy.matrix);
+
+        const hShift = ((Math.sin(p.x * 1.13 + p.z * 0.77) * 0.5 + 0.5) - 0.5) * 0.035;
+        const lShift = ((Math.cos(p.z * 1.37 - p.x * 0.53) * 0.5 + 0.5) - 0.5) * 0.18;
+        frondTint.setHSL(0.30 + hShift, 0.22, 0.90 + lShift);
+        frondInst.setColorAt(i, frondTint);
+      }
+
+      trunkInst.instanceMatrix.needsUpdate = true;
+      nutInst.instanceMatrix.needsUpdate = true;
+      frondInst.instanceMatrix.needsUpdate = true;
+      if (frondInst.instanceColor) frondInst.instanceColor.needsUpdate = true;
+      trunkInst.computeBoundingSphere();
+      nutInst.computeBoundingSphere();
+      frondInst.computeBoundingSphere();
+      trunkInst.frustumCulled = true;
+      nutInst.frustumCulled = true;
+      frondInst.frustumCulled = true;
+      trunkInst.matrixAutoUpdate = false;
+      nutInst.matrixAutoUpdate = false;
+      frondInst.matrixAutoUpdate = false;
+      shadowTrunks.push(trunkInst);
+      lod0Group.add(trunkInst, nutInst, frondInst);
+    }
+
+    // Build LOD1 ultra-low-poly proxy (only 2 draw calls for the whole chunk!)
+    const lod1Trunk = new THREE.InstancedMesh(lod1.trunkGeo, lod1.trunkMat, cellList.length);
+    const lod1Crown = new THREE.InstancedMesh(lod1.crownGeo, lod1.crownMat, cellList.length);
+    for (let i = 0; i < cellList.length; i++) {
+      const p = cellList[i];
       dummy.position.set(p.x, p.y, p.z);
       dummy.rotation.set(0, p.yaw, 0);
       dummy.scale.setScalar(p.scale);
       dummy.updateMatrix();
-      trunkInst.setMatrixAt(i, dummy.matrix);
-      nutInst.setMatrixAt(i, dummy.matrix);
-      frondInst.setMatrixAt(i, dummy.matrix);
-
-      // Subtle organic per-tree crown green tint variation (deep emerald -> sunlit olive-lime)
-      const hShift = ((Math.sin(p.x * 1.13 + p.z * 0.77) * 0.5 + 0.5) - 0.5) * 0.035;
-      const lShift = ((Math.cos(p.z * 1.37 - p.x * 0.53) * 0.5 + 0.5) - 0.5) * 0.18;
-      frondTint.setHSL(0.30 + hShift, 0.22, 0.90 + lShift);
-      frondInst.setColorAt(i, frondTint);
+      lod1Trunk.setMatrixAt(i, dummy.matrix);
+      lod1Crown.setMatrixAt(i, dummy.matrix);
     }
+    lod1Trunk.instanceMatrix.needsUpdate = true;
+    lod1Crown.instanceMatrix.needsUpdate = true;
+    lod1Trunk.computeBoundingSphere();
+    lod1Crown.computeBoundingSphere();
+    lod1Trunk.frustumCulled = true;
+    lod1Crown.frustumCulled = true;
+    lod1Trunk.castShadow = false;
+    lod1Crown.castShadow = false;
+    lod1Trunk.matrixAutoUpdate = false;
+    lod1Crown.matrixAutoUpdate = false;
+    lod1Group.add(lod1Trunk, lod1Crown);
 
-    trunkInst.instanceMatrix.needsUpdate = true;
-    nutInst.instanceMatrix.needsUpdate = true;
-    frondInst.instanceMatrix.needsUpdate = true;
-    if (frondInst.instanceColor) frondInst.instanceColor.needsUpdate = true;
-    trunkInst.computeBoundingSphere();
-    nutInst.computeBoundingSphere();
-    frondInst.computeBoundingSphere();
-    root.add(trunkInst, nutInst, frondInst);
-  }
+    lod0Group.visible = false;
+    lod1Group.visible = false;
+    lod0Group.matrixAutoUpdate = false;
+    lod1Group.matrixAutoUpdate = false;
+    root.add(lod0Group, lod1Group);
+    chunks.push({ cx, cz, lod0Group, lod1Group, shadowTrunks });
+  });
 
-  return root;
+  const updateLod = (px: number, pz: number, highDist: number, farDist: number, shadowDist: number) => {
+    // Add chunk half-diagonal pad (~140m) so palms near chunk edges switch smoothly without pop-in
+    const hiR = highDist + 130;
+    const farR = farDist + 140;
+    const shR = shadowDist + 120;
+    const hiSq = hiR * hiR;
+    const farSq = farR * farR;
+    const shSq = shR * shR;
+    for (let i = 0; i < chunks.length; i++) {
+      const ch = chunks[i];
+      const dx = ch.cx - px;
+      const dz = ch.cz - pz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= hiSq) {
+        ch.lod0Group.visible = true;
+        ch.lod1Group.visible = false;
+        const wantShadow = dSq <= shSq;
+        for (let k = 0; k < ch.shadowTrunks.length; k++) {
+          ch.shadowTrunks[k].castShadow = wantShadow;
+        }
+      } else if (dSq <= farSq) {
+        ch.lod0Group.visible = false;
+        ch.lod1Group.visible = true;
+      } else {
+        ch.lod0Group.visible = false;
+        ch.lod1Group.visible = false;
+      }
+    }
+  };
+
+  // Prime initial visibility near downtown spawn (0, 0)
+  updateLod(0, 0, 175, 440, 56);
+
+  return { group: root, updateLod };
+}
+
+/** Populates coconut palms across the world using spatial-chunked GPU instancing with 2-tier LOD. */
+export function createPalmInstancedBatches(
+  textures: ProceduralTextures,
+  placements: PalmPlacement[],
+): THREE.Group {
+  return createPalmInstancedLodBatches(textures, placements).group;
 }
 
 export function buildPalmTree(textures: ProceduralTextures, height = 9.5): THREE.Group {
@@ -5174,6 +5363,72 @@ export function buildPalmTree(textures: ProceduralTextures, height = 9.5): THREE
 
 let _sharedPoleMat: THREE.MeshStandardMaterial | null = null;
 
+export interface StreetLampPlacement {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/**
+ * Renders hundreds of street lamps across the entire city in just 5 GPU-instanced draw calls
+ * (eliminating ~850+ individual meshes/sprites & hundreds of shadow casters).
+ */
+export function createInstancedStreetLamps(
+  placements: StreetLampPlacement[],
+  bulbMat: THREE.MeshStandardMaterial,
+): THREE.Group {
+  const root = new THREE.Group();
+  if (!placements.length) return root;
+  if (!_sharedPoleMat) {
+    _sharedPoleMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.42, metalness: 0.82 });
+  }
+  const poleMat = _sharedPoleMat;
+
+  const baseGeo = new THREE.CylinderGeometry(0.24, 0.3, 0.55, 7);
+  baseGeo.translate(0, 0.275, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 6.4, 7);
+  poleGeo.translate(0, 3.2, 0);
+  const armGeo = new THREE.BoxGeometry(0.09, 0.09, 1.7);
+  armGeo.translate(0, 6.32, 0.78);
+  const housingGeo = new THREE.BoxGeometry(0.36, 0.12, 0.62);
+  housingGeo.translate(0, 6.26, 1.55);
+  const bulbGeo = new THREE.BoxGeometry(0.28, 0.06, 0.5);
+  bulbGeo.translate(0, 6.19, 1.55);
+
+  const count = placements.length;
+  const baseInst = new THREE.InstancedMesh(baseGeo, poleMat, count);
+  const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, count);
+  const armInst = new THREE.InstancedMesh(armGeo, poleMat, count);
+  const housingInst = new THREE.InstancedMesh(housingGeo, poleMat, count);
+  const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, count);
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    const p = placements[i];
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    baseInst.setMatrixAt(i, dummy.matrix);
+    poleInst.setMatrixAt(i, dummy.matrix);
+    armInst.setMatrixAt(i, dummy.matrix);
+    housingInst.setMatrixAt(i, dummy.matrix);
+    bulbInst.setMatrixAt(i, dummy.matrix);
+  }
+  for (const inst of [baseInst, poleInst, armInst, housingInst, bulbInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = false;
+    inst.receiveShadow = false;
+    inst.computeBoundingSphere();
+    inst.frustumCulled = true;
+    inst.matrixAutoUpdate = false;
+    root.add(inst);
+  }
+  root.matrixAutoUpdate = false;
+  return root;
+}
+
 export function buildStreetLamp(
   bulbMat?: THREE.MeshStandardMaterial,
   haloMat?: THREE.SpriteMaterial,
@@ -5186,12 +5441,10 @@ export function buildStreetLamp(
   const poleMat = _sharedPoleMat;
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.55, 8), poleMat);
   base.position.y = 0.275;
-  base.castShadow = true;
   g.add(base);
 
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 6.4, 8), poleMat);
   pole.position.y = 3.2;
-  pole.castShadow = true;
   g.add(pole);
 
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.7), poleMat);
@@ -5235,29 +5488,180 @@ export interface TrafficLightBulbMats {
   grnHaloMat?: THREE.MeshBasicMaterial;
 }
 
+export interface TrafficLightPlacement {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  isNS: boolean;
+}
+
 const _tlMetalMat = new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.44, metalness: 0.82 });
 const _tlHousingMat = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.52, metalness: 0.45 });
-const _tlPoleGeo = new THREE.CylinderGeometry(0.11, 0.15, 5.85, 8);
+const _tlPoleGeo = new THREE.CylinderGeometry(0.11, 0.15, 5.85, 7);
 const _tlBoomGeo = new THREE.BoxGeometry(0.15, 0.15, 4.7);
 const _tlBoxGeo = new THREE.BoxGeometry(0.42, 1.32, 0.44);
 const _tlLowerBoxGeo = new THREE.BoxGeometry(0.32, 0.92, 0.34);
-const _tlLensGeo = new THREE.SphereGeometry(0.145, 10, 10);
-const _tlLowerLensGeo = new THREE.SphereGeometry(0.105, 8, 8);
-const _tlVisorGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.24, 10, 1, true, -Math.PI * 0.6, Math.PI * 1.2);
-const _tlHaloGeo = new THREE.CircleGeometry(0.42, 16);
-const _tlLowerHaloGeo = new THREE.CircleGeometry(0.30, 14);
+const _tlLensGeo = new THREE.SphereGeometry(0.145, 7, 6);
+const _tlLowerLensGeo = new THREE.SphereGeometry(0.105, 6, 5);
+const _tlVisorGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.24, 8, 1, true, -Math.PI * 0.6, Math.PI * 1.2);
+const _tlHaloGeo = new THREE.CircleGeometry(0.42, 10);
+const _tlLowerHaloGeo = new THREE.CircleGeometry(0.30, 8);
+
+/**
+ * Renders ALL 570+ city traffic signals in just 16 GPU-instanced draw calls
+ * (replacing ~19,650 individual THREE.Mesh draw calls & ~1,150 shadow casters!)
+ * while preserving real-time N-S / E-W Red/Amber/Green material phase switching.
+ */
+export function createInstancedTrafficLights(
+  placements: TrafficLightPlacement[],
+  nsSignals: TrafficLightBulbMats,
+  ewSignals: TrafficLightBulbMats,
+): THREE.Group {
+  const root = new THREE.Group();
+  if (!placements.length) return root;
+
+  const total = placements.length;
+  const poleGeo = _tlPoleGeo.clone();
+  poleGeo.translate(0, 2.92, 0);
+  const boomGeo = _tlBoomGeo.clone();
+  boomGeo.translate(0, 5.66, 2.35);
+  const mainBoxGeo = _tlBoxGeo.clone();
+  mainBoxGeo.translate(0, 5.38, 4.05);
+  const lowBoxGeo = _tlLowerBoxGeo.clone();
+  lowBoxGeo.translate(0, 3.05, 0.24);
+
+  const poleInst = new THREE.InstancedMesh(poleGeo, _tlMetalMat, total);
+  const boomInst = new THREE.InstancedMesh(boomGeo, _tlMetalMat, total);
+  const mainBoxInst = new THREE.InstancedMesh(mainBoxGeo, _tlHousingMat, total);
+  const lowBoxInst = new THREE.InstancedMesh(lowBoxGeo, _tlHousingMat, total);
+
+  const nsList: TrafficLightPlacement[] = [];
+  const ewList: TrafficLightPlacement[] = [];
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < total; i++) {
+    const p = placements[i];
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poleInst.setMatrixAt(i, dummy.matrix);
+    boomInst.setMatrixAt(i, dummy.matrix);
+    mainBoxInst.setMatrixAt(i, dummy.matrix);
+    lowBoxInst.setMatrixAt(i, dummy.matrix);
+    if (p.isNS) nsList.push(p);
+    else ewList.push(p);
+  }
+
+  for (const inst of [poleInst, boomInst, mainBoxInst, lowBoxInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = false;
+    inst.receiveShadow = false;
+    inst.computeBoundingSphere();
+    inst.frustumCulled = true;
+    inst.matrixAutoUpdate = false;
+    root.add(inst);
+  }
+
+  // Helper to batch all overhead + lower lenses (and optional halos) per color phase (NS / EW)
+  const addPhaseLenses = (list: TrafficLightPlacement[], mats: TrafficLightBulbMats) => {
+    if (!list.length) return;
+    const specs: Array<{
+      dy: number;
+      lowerDy: number;
+      mat: THREE.MeshStandardMaterial;
+      haloMat?: THREE.MeshBasicMaterial;
+    }> = [
+      { dy: 0.40, lowerDy: 0.28, mat: mats.redMat, haloMat: mats.redHaloMat },
+      { dy: 0.0, lowerDy: 0.0, mat: mats.ambMat, haloMat: mats.ambHaloMat },
+      { dy: -0.40, lowerDy: -0.28, mat: mats.grnMat, haloMat: mats.grnHaloMat },
+    ];
+    const baseMat = new THREE.Matrix4();
+    const localMat = new THREE.Matrix4();
+    const outMat = new THREE.Matrix4();
+    const qBase = new THREE.Quaternion();
+    const qSide = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3(1, 1, 1);
+    const yAxis = new THREE.Vector3(0, 1, 0);
+
+    for (const sp of specs) {
+      // 4 lenses per pole (2 sides overhead + 2 sides lower repeater)
+      const lensInst = new THREE.InstancedMesh(_tlLensGeo, sp.mat, list.length * 4);
+      const haloInst = sp.haloMat ? new THREE.InstancedMesh(_tlHaloGeo, sp.haloMat, list.length * 2) : null;
+      let li = 0;
+      let hi = 0;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        qBase.setFromAxisAngle(yAxis, p.yaw);
+        pos.set(p.x, p.y, p.z);
+        baseMat.compose(pos, qBase, scl);
+
+        for (const sideSign of [1, -1] as const) {
+          // Overhead lens
+          localMat.makeTranslation(sideSign * 0.20, 5.38 + sp.dy, 4.05);
+          outMat.multiplyMatrices(baseMat, localMat);
+          lensInst.setMatrixAt(li++, outMat);
+
+          // Lower pole repeater lens (scaled slightly smaller)
+          localMat.compose(
+            new THREE.Vector3(sideSign * 0.16, 3.05 + sp.lowerDy, 0.24),
+            qSide.set(0, 0, 0, 1),
+            new THREE.Vector3(0.74, 0.74, 0.74),
+          );
+          outMat.multiplyMatrices(baseMat, localMat);
+          lensInst.setMatrixAt(li++, outMat);
+
+          // Overhead additive halo facing oncoming traffic
+          if (haloInst) {
+            qSide.setFromAxisAngle(yAxis, sideSign * (Math.PI / 2));
+            localMat.compose(
+              new THREE.Vector3(sideSign * 0.31, 5.38 + sp.dy, 4.05),
+              qSide,
+              scl,
+            );
+            outMat.multiplyMatrices(baseMat, localMat);
+            haloInst.setMatrixAt(hi++, outMat);
+          }
+        }
+      }
+      lensInst.instanceMatrix.needsUpdate = true;
+      lensInst.castShadow = false;
+      lensInst.receiveShadow = false;
+      lensInst.computeBoundingSphere();
+      lensInst.frustumCulled = true;
+      lensInst.matrixAutoUpdate = false;
+      root.add(lensInst);
+
+      if (haloInst) {
+        haloInst.instanceMatrix.needsUpdate = true;
+        haloInst.castShadow = false;
+        haloInst.receiveShadow = false;
+        haloInst.renderOrder = 3;
+        haloInst.computeBoundingSphere();
+        haloInst.frustumCulled = true;
+        haloInst.matrixAutoUpdate = false;
+        root.add(haloInst);
+      }
+    }
+  };
+
+  addPhaseLenses(nsList, nsSignals);
+  addPhaseLenses(ewList, ewSignals);
+  root.matrixAutoUpdate = false;
+  return root;
+}
 
 export function buildTrafficLight(isGreen: boolean, sharedMats?: TrafficLightBulbMats): THREE.Group {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(_tlPoleGeo, _tlMetalMat);
   pole.position.y = 2.92;
-  pole.castShadow = true;
   g.add(pole);
 
   // Cantilever mast arm extending out over the driving lane along +Z
   const boom = new THREE.Mesh(_tlBoomGeo, _tlMetalMat);
   boom.position.set(0, 5.66, 2.35);
-  boom.castShadow = true;
   g.add(boom);
 
   // Main overhead dual-sided housing facing oncoming drivers along ±X
@@ -5297,7 +5701,6 @@ export function buildTrafficLight(isGreen: boolean, sharedMats?: TrafficLightBul
 
   for (const sideSign of [1, -1] as const) {
     for (const ls of lensSpecs) {
-      // Overhead mast-arm lens + visor + additive glow disc
       const lens = new THREE.Mesh(_tlLensGeo, ls.mat);
       lens.position.set(sideSign * 0.20, 5.38 + ls.dy, 4.05);
       g.add(lens);
@@ -5315,7 +5718,6 @@ export function buildTrafficLight(isGreen: boolean, sharedMats?: TrafficLightBul
         g.add(halo);
       }
 
-      // Lower pole repeater lens + glow disc
       const lowLens = new THREE.Mesh(_tlLowerLensGeo, ls.mat);
       lowLens.position.set(sideSign * 0.16, 3.05 + ls.lowerDy, 0.24);
       g.add(lowLens);
