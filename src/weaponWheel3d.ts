@@ -32,6 +32,7 @@ function wrapWheelAngle(angle: number): number {
 interface SectorVisual {
   spec: WeaponWheelSlotSpec;
   index: number;
+  originalMidAngle: number;
   midAngle: number; // radians, 0 = top (+Y), clockwise around screen
   basePos: THREE.Vector3;
   wedgeMesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshStandardMaterial>;
@@ -360,6 +361,7 @@ export class WeaponWheel3D {
       this.sectors.push({
         spec,
         index: idx,
+        originalMidAngle: midAngle,
         midAngle,
         basePos,
         wedgeMesh,
@@ -446,18 +448,29 @@ export class WeaponWheel3D {
       if (dist <= minSide * 0.495) {
         this.raycaster.setFromCamera(this.pointerNdc, this.camera);
         const hits = this.raycaster.intersectObjects(this.hitTargets, false);
-        if (hits.length > 0) {
-          const wid = hits[0].object.userData.weaponId as WeaponId | undefined;
-          if (wid) return wid;
+        for (let hi = 0; hi < hits.length; hi++) {
+          const obj = hits[hi].object;
+          if (!obj.visible) continue;
+          const wid = obj.userData.weaponId as WeaponId | undefined;
+          if (wid && this.enabledSet.has(wid)) return wid;
         }
       }
 
-      // Polar fallback so flicking toward any sector feels instantaneous (GTA-style radial select)
+      // Polar fallback so flicking toward any active sector feels instantaneous (GTA-style radial select)
       const angle = Math.atan2(clientX - cx, -(clientY - cy)); // 0=top, clockwise
       const norm = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const step = (Math.PI * 2) / this.sectors.length;
-      const idx = Math.round(norm / step) % this.sectors.length;
-      return this.sectors[idx].spec.id;
+      let bestId: WeaponId = this.sectors[0].spec.id;
+      let bestDiff = Infinity;
+      for (let si = 0; si < this.sectors.length; si++) {
+        const sec = this.sectors[si];
+        if (!this.enabledSet.has(sec.spec.id)) continue;
+        const diff = Math.abs(wrapWheelAngle(norm - sec.midAngle));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestId = sec.spec.id;
+        }
+      }
+      return bestId;
     };
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -568,6 +581,10 @@ export class WeaponWheel3D {
       if (isVis) {
         const midAngle = idx * step;
         sec.midAngle = midAngle;
+        const rotDelta = -(midAngle - sec.originalMidAngle);
+        sec.wedgeMesh.rotation.z = rotDelta;
+        sec.rimMesh.rotation.z = rotDelta;
+        sec.hitMesh.rotation.z = rotDelta;
         const rPos = 2.28;
         const px = Math.sin(midAngle) * rPos;
         const py = Math.cos(midAngle) * rPos;

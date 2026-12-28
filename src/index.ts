@@ -83,7 +83,7 @@ function showStartupError(err: unknown) {
   el.style.cssText =
     'position:fixed;inset:24px;display:flex;align-items:center;justify-content:center;background:rgba(10,16,28,0.92);color:#fff;font-family:"Segoe UI",sans-serif;padding:24px;border-radius:14px;border:1px solid rgba(255,90,90,0.6);z-index:99999;text-align:center;';
   const msg = (err instanceof Error ? err.message : String(err)).replace(/[<>]/g, '');
-  el.innerHTML = `<div><div style="font-size:20px;font-weight:700;color:#ff6b6b;margin-bottom:8px;">Nie udało się uruchomić grafiki 3D</div><div style="font-size:13px;opacity:0.85;max-width:480px;margin-bottom:14px;">${msg}</div><button id="gtxr-boot-reload" type="button" style="background:#26e6ff;color:#06131f;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;">Odśwież grę</button></div>`;
+  el.innerHTML = `<div><div style="font-size:20px;font-weight:700;color:#ff6b6b;margin-bottom:8px;">Failed to start 3D graphics</div><div style="font-size:13px;opacity:0.85;max-width:480px;margin-bottom:14px;">${msg}</div><button id="gtxr-boot-reload" type="button" style="background:#26e6ff;color:#06131f;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;">Reload Game</button></div>`;
   document.body.appendChild(el);
   el.querySelector('#gtxr-boot-reload')?.addEventListener('click', () => {
     clearReloadState();
@@ -106,7 +106,7 @@ function boot() {
     options.enableVR();
     options.xrButton.appTitle = 'Grand Theft XR';
     options.xrButton.appDescription =
-      'Otwarty świat w stylu GTA z fizyką jazdy, kradzieżą aut i pościgami policyjnymi.';
+      'Open-world GTA-style city with vehicle physics, carjacking, weapons, and police chases.';
     options.xrButton.alwaysAutostartSimulator = true;
     options.usePostprocessing = true;
     options.simulator.instructions.enabled = false;

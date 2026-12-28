@@ -146,6 +146,10 @@ export interface VehicleEntity {
   panicSpeedMul?: number;
   pullOverTimer?: number;
   pullOverSide?: number;
+  sirenYieldTimer?: number;
+  panicOriginX?: number;
+  panicOriginZ?: number;
+  panicTurnCooldown?: number;
   // Enhanced civilian AI navigation, intersection queueing & responsive honking
   driverPersonality?: 'polite' | 'normal' | 'impatient';
   plannedTurnKey?: string;
@@ -167,6 +171,8 @@ export interface VehicleEntity {
   driftMultiplier?: number;
   driftGraceTimer?: number;
   driftBoostTimer?: number;
+  blownTires?: [boolean, boolean, boolean, boolean]; // FL, FR, RL, RR
+  engineStallTimer?: number;
 }
 
 export type PedAiState =
@@ -183,6 +189,7 @@ export type PedAiState =
   | 'shield'
   | 'gawk'
   | 'angry'
+  | 'greet'
   | 'knocked'
   | 'dive'
   | 'cower';
@@ -253,6 +260,11 @@ export interface PedestrianEntity {
   ragRestRLegZ?: number;
   ragRecoverTimer?: number;
   startleTimer?: number;
+  wanderSeed?: number;
+  wanderOffset?: number;
+  bumpCooldown?: number;
+  interactCooldown?: number;
+  greetTimer?: number;
 }
 
 export interface PickupEntity {
@@ -306,8 +318,8 @@ export interface WeaponConfig {
 export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   unarmed: {
     id: 'unarmed',
-    name: 'PIĘŚCI',
-    shortName: 'PIĘŚĆ',
+    name: 'FISTS',
+    shortName: 'FIST',
     key: '1',
     kind: 'melee',
     category: 'melee',
@@ -321,8 +333,8 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   bat: {
     id: 'bat',
-    name: 'KIJ BASEBALLOWY',
-    shortName: 'KIJ',
+    name: 'BASEBALL BAT',
+    shortName: 'BAT',
     key: '2',
     kind: 'melee',
     category: 'melee',
@@ -336,7 +348,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   katana: {
     id: 'katana',
-    name: 'KATANA YAKUZY',
+    name: 'YAKUZA KATANA',
     shortName: 'KATANA',
     key: '3',
     kind: 'melee',
@@ -383,7 +395,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   shotgun: {
     id: 'shotgun',
-    name: 'STRZELBA SPAS-12',
+    name: 'SPAS-12 SHOTGUN',
     shortName: 'SPAS',
     key: '6',
     kind: 'firearm',
@@ -399,7 +411,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   rifle: {
     id: 'rifle',
-    name: 'KARABIN M4',
+    name: 'M4 CARBINE',
     shortName: 'M4',
     key: '7',
     kind: 'firearm',
@@ -414,7 +426,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   rpg: {
     id: 'rpg',
-    name: 'WYRZUTNIA RPG-7',
+    name: 'RPG-7 LAUNCHER',
     shortName: 'RPG',
     key: '8',
     kind: 'firearm',
@@ -430,7 +442,7 @@ export const WEAPON_PRESETS: Record<WeaponId, WeaponConfig> = {
   },
   grenade: {
     id: 'grenade',
-    name: 'GRANAT M67',
+    name: 'M67 GRENADE',
     shortName: 'GRN',
     key: '9',
     kind: 'explosive',
@@ -512,6 +524,8 @@ export interface HudSnapshot {
   weaponMaxAmmos?: Record<WeaponId, number>;
   reloading: boolean;
   reloadProgress: number; // 0..1
+  muzzleFlashActive?: boolean;
+  muzzleFlashColor?: string;
   hitMarkerActive: boolean;
   hitMarkerCritical?: boolean;
   aiming?: boolean;
@@ -594,6 +608,8 @@ export interface HudSnapshot {
   radioMixFilterCutoff?: number;
   radioSpatialMode?: 'dashboard' | 'portable_3d' | 'car_exterior_3d' | 'off';
   radioSpatialHint?: string;
+  radioCabinBass?: boolean;
+  radioSpeedFx?: number;
   scannerState?: ScannerSnapshot;
   ammunationBlip?: { x: number; z: number };
   ownedAttachments?: AttachmentId[];
@@ -979,6 +995,22 @@ export interface HudSnapshot {
   mpRace?: MpRaceState | null;
   mpHeist?: MpHeistState | null;
   mpSharedWaypoint?: MpSharedWaypoint | null;
+  worldEvent?: {
+    title: string;
+    subtitle: string;
+    color: string;
+    x: number;
+    z: number;
+    distMeters: number;
+    kind: 'armored_truck' | 'exotic_export';
+  } | null;
+  blownTires?: [boolean, boolean, boolean, boolean];
+  rangeChallenge?: {
+    active: boolean;
+    timeLeft: number;
+    hits: number;
+    bestHits: number;
+  } | null;
 }
 
 export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
@@ -1032,7 +1064,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   taxi: {
     kind: 'taxi',
-    name: 'TAXI MIASTO',
+    name: 'METRO CAB',
     bodyColor: 0xf4c41c,
     accentColor: 0x1c1c1e,
     maxSpeed: 40,
@@ -1048,7 +1080,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   police: {
     kind: 'police',
-    name: 'RADIOWÓZ LSPD',
+    name: 'LSPD CRUISER',
     bodyColor: 0x141923,
     accentColor: 0xf5f7fa,
     maxSpeed: 50,
@@ -1064,7 +1096,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   ambulance: {
     kind: 'ambulance',
-    name: 'KARETKA LSFD',
+    name: 'LSFD AMBULANCE',
     bodyColor: 0xf4f7fb,
     accentColor: 0xe02432,
     maxSpeed: 43,
@@ -1081,7 +1113,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   bus: {
     kind: 'bus',
-    name: 'AUTOBUS EXPRESS',
+    name: 'EXPRESS BUS',
     bodyColor: 0x0ec4b8,
     accentColor: 0xfff3e0,
     maxSpeed: 48,
@@ -1113,7 +1145,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   scooter: {
     kind: 'scooter',
-    name: 'FAGGIO SKUTER',
+    name: 'FAGGIO SCOOTER',
     bodyColor: 0x1bc4b8,
     accentColor: 0xf4f0e4,
     maxSpeed: 30,
@@ -1128,7 +1160,7 @@ export const VEHICLE_PRESETS: Record<VehicleKind, VehicleConfig> = {
   },
   escooter: {
     kind: 'escooter',
-    name: 'VOLT HULAJNOGA',
+    name: 'VOLT E-SCOOTER',
     bodyColor: 0x1d232d,
     accentColor: 0x3eff8a,
     maxSpeed: 19,

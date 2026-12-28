@@ -99,6 +99,7 @@ interface TerritoryDef {
 
 interface GangFighter {
   mesh: THREE.Group;
+  shirtMat: THREE.MeshStandardMaterial;
   leftLeg: THREE.Object3D;
   rightLeg: THREE.Object3D;
   leftArm: THREE.Object3D;
@@ -110,6 +111,9 @@ interface GangFighter {
   hp: number;
   maxHp: number;
   fireCooldown: number;
+  burstLeft: number;
+  telegraphTimer: number;
+  staggerTimer: number;
   muzzleTimer: number;
   strafePhase: number;
   strafeDir: number;
@@ -181,7 +185,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1200,
     initialDefenders: 4,
     perkId: 'cash_boost',
-    perkLabel: '+25% HARACZ',
+    perkLabel: '+25% TURF CUT',
     perkIcon: '$',
     weaponDrop: 'smg',
   },
@@ -198,7 +202,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1500,
     initialDefenders: 3,
     perkId: 'hp_regen',
-    perkLabel: 'REGENERACJA HP',
+    perkLabel: 'HP REGEN',
     perkIcon: '+',
     weaponDrop: 'shotgun',
   },
@@ -215,7 +219,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 1800,
     initialDefenders: 4,
     perkId: 'fast_reload',
-    perkLabel: 'SZYBKIE PRZEŁADOWANIE',
+    perkLabel: 'FAST RELOAD',
     perkIcon: 'R',
     weaponDrop: 'smg',
   },
@@ -232,7 +236,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2000,
     initialDefenders: 4,
     perkId: 'armor_regen',
-    perkLabel: 'PANCERZ +25%/35s',
+    perkLabel: 'ARMOR +25%/35s',
     perkIcon: 'A',
     weaponDrop: 'rifle',
   },
@@ -249,7 +253,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2500,
     initialDefenders: 4,
     perkId: 'wanted_decay',
-    perkLabel: 'MNIEJSZY POŚCIG ★',
+    perkLabel: 'FASTER EVASION ★',
     perkIcon: '★',
     weaponDrop: 'rifle',
   },
@@ -283,7 +287,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2800,
     initialDefenders: 4,
     perkId: 'damage_boost',
-    perkLabel: 'OBRAŻENIA +20%',
+    perkLabel: 'DAMAGE +20%',
     perkIcon: '⚔',
     weaponDrop: 'katana',
   },
@@ -300,7 +304,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3200,
     initialDefenders: 5,
     perkId: 'vehicle_armor',
-    perkLabel: 'PANCERZ AUTA +30%',
+    perkLabel: 'CAR ARMOR +30%',
     perkIcon: 'V',
     weaponDrop: 'shotgun',
   },
@@ -317,7 +321,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2700,
     initialDefenders: 4,
     perkId: 'mag_boost',
-    perkLabel: 'MAGAZYNKI +30%',
+    perkLabel: 'MAG SIZE +30%',
     perkIcon: 'M',
     weaponDrop: 'rifle',
   },
@@ -334,7 +338,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3600,
     initialDefenders: 5,
     perkId: 'garage_discount',
-    perkLabel: 'GARAŻ -30%',
+    perkLabel: 'GARAGE -30%',
     perkIcon: 'G',
     weaponDrop: 'rpg',
   },
@@ -351,7 +355,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 2900,
     initialDefenders: 4,
     perkId: 'ammo_drop',
-    perkLabel: 'SZYBSZE ZRZUTY',
+    perkLabel: 'FASTER DROPS',
     perkIcon: '📦',
     weaponDrop: 'shotgun',
   },
@@ -368,7 +372,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3100,
     initialDefenders: 5,
     perkId: 'damage_boost',
-    perkLabel: 'OBRAŻENIA +15%',
+    perkLabel: 'DAMAGE +15%',
     perkIcon: '⚔',
     weaponDrop: 'rpg',
   },
@@ -385,7 +389,7 @@ const TERRITORY_DEFS: TerritoryDef[] = [
     reward: 3800,
     initialDefenders: 5,
     perkId: 'cash_boost',
-    perkLabel: 'HARACZ +$500',
+    perkLabel: 'PROTECTION +$500',
     perkIcon: '$',
     weaponDrop: 'rifle',
   },
@@ -691,6 +695,7 @@ export class GangTerritoryManager {
     const maxHp = isBoss ? 250 : isAlly ? 115 : isReinforcement ? 105 : 75;
     return {
       mesh: g,
+      shirtMat,
       leftLeg,
       rightLeg,
       leftArm,
@@ -702,6 +707,9 @@ export class GangTerritoryManager {
       hp: maxHp,
       maxHp,
       fireCooldown: 0.7 + Math.random() * 1.0,
+      burstLeft: 0,
+      telegraphTimer: 0,
+      staggerTimer: 0,
       muzzleTimer: 0,
       strafePhase: Math.random() * Math.PI * 2,
       strafeDir: Math.random() < 0.5 ? -1 : 1,
@@ -794,7 +802,10 @@ export class GangTerritoryManager {
     const hitPoint = origin.clone().addScaledVector(dir, bestT);
     const headshot = hitPoint.y - bestFighter.pos.y >= (bestFighter.isBoss ? 1.65 : 1.32);
     bestFighter.hp -= headshot ? damage * headshotMult : damage;
-    bestFighter.hitFlash = 0.14;
+    bestFighter.hitFlash = 0.16;
+    bestFighter.staggerTimer = bestFighter.isBoss ? 0.12 : 0.28;
+    bestFighter.telegraphTimer = 0;
+    bestFighter.burstLeft = 0;
     if (!bestTr.contested && !bestTr.underAttack && bestTr.owner !== 'player') {
       bestTr.contested = true;
       bestTr.reinforceTimer = 8.0;
@@ -1043,7 +1054,7 @@ export class GangTerritoryManager {
             this.spawnShockwave(tr.def.x, tr.def.z, PLAYER_COLOR_HEX, tr.def.radius * 1.15);
             const bonus = Math.round(950 * perks.cashMult);
             cb.onTerritoryDefended?.(tr.def.name, tr.def.factionLabel, bonus);
-            cb.onWeaponDrop?.(tr.def.weaponDrop, tr.def.x, tr.def.z, `OBRONA ${tr.def.name}`);
+            cb.onWeaponDrop?.(tr.def.weaponDrop, tr.def.x, tr.def.z, `DEFENSE ${tr.def.name}`);
             continue;
           }
           // Defense failed: rival gang retakes the block!
@@ -1076,7 +1087,7 @@ export class GangTerritoryManager {
                 tr.def.weaponDrop,
                 tr.def.x + (Math.random() - 0.5) * 6,
                 tr.def.z + (Math.random() - 0.5) * 6,
-                `DOSTAWA Z ${tr.def.name}`,
+                `TURF SUPPLY (${tr.def.name})`,
               );
             }
           }
@@ -1127,7 +1138,7 @@ export class GangTerritoryManager {
                   tr.def.weaponDrop,
                   tr.def.x + (Math.random() - 0.5) * 8,
                   tr.def.z + (Math.random() - 0.5) * 8,
-                  `ZRZUT TAKTYCZNY (${tr.def.name})`,
+                  `TACTICAL DROP (${tr.def.name})`,
                 );
               }
             }
@@ -1192,7 +1203,22 @@ export class GangTerritoryManager {
           f.muzzleTimer -= dt;
           if (f.muzzleTimer <= 0) f.muzzleFlash.visible = false;
         }
-        if (f.hitFlash > 0) f.hitFlash -= dt;
+        if (f.hitFlash > 0) {
+          f.hitFlash = Math.max(0, f.hitFlash - dt);
+          f.shirtMat.emissive.setHex(0xffffff);
+          f.shirtMat.emissiveIntensity = 0.85 * (f.hitFlash / 0.16);
+        } else {
+          f.shirtMat.emissive.setHex(f.isAlly ? 0x0f5c35 : f.isBoss ? 0x3b1010 : 0x000000);
+          f.shirtMat.emissiveIntensity = f.isAlly || f.isBoss ? 0.3 : 0;
+        }
+        if (f.staggerTimer > 0) {
+          f.staggerTimer = Math.max(0, f.staggerTimer - dt);
+          f.mesh.rotation.x = -0.22 * (f.staggerTimer / 0.28);
+          f.muzzleFlash.visible = false;
+          continue;
+        } else {
+          f.mesh.rotation.x = THREE.MathUtils.lerp(f.mesh.rotation.x, 0, Math.min(1, dt * 14));
+        }
         if (f.bossRing) {
           f.bossRing.rotation.z += dt * 1.8;
           const bPulse = 1 + Math.sin(this.elapsed * 7) * 0.1;
@@ -1208,18 +1234,32 @@ export class GangTerritoryManager {
           f.yaw = targetYaw;
           f.mesh.rotation.y = f.yaw;
 
-          f.strafePhase += dt * (f.isBoss ? 1.8 : 1.4);
-          const desiredDist = f.isBoss ? 12 : f.isReinforcement ? 14 : 11;
-          const moveFwd = dPlayer > desiredDist + 4 ? 1 : dPlayer < desiredDist - 4 ? -0.6 : 0;
-          const strafe = Math.sin(f.strafePhase) * f.strafeDir;
-          const moveSpd = f.isBoss ? 4.8 : f.isReinforcement ? 4.4 : 3.4;
+          const lowHp = f.hp < f.maxHp * 0.45;
+          f.strafePhase += dt * (f.isBoss ? 2.1 : lowHp ? 2.3 : 1.5);
+          const desiredDist = lowHp ? 17 : f.isBoss ? 12 : f.isReinforcement ? 14 : 11;
+          const moveFwd = dPlayer > desiredDist + 4 ? 1 : dPlayer < desiredDist - 3.5 ? -0.78 : 0;
+          const strafe = Math.sin(f.strafePhase) * f.strafeDir * (dPlayer < 9 || lowHp ? 1.25 : 0.82);
+          const moveSpd = f.isBoss ? 5.0 : f.isReinforcement ? 4.6 : 3.6;
 
           const fwdX = Math.sin(f.yaw);
           const fwdZ = Math.cos(f.yaw);
           const rightX = -fwdZ;
           const rightZ = fwdX;
-          f.pos.x += (fwdX * moveFwd + rightX * strafe * 0.72) * moveSpd * dt;
-          f.pos.z += (fwdZ * moveFwd + rightZ * strafe * 0.72) * moveSpd * dt;
+          let sepX = 0;
+          let sepZ = 0;
+          for (const other of tr.fighters) {
+            if (other === f || !other.alive) continue;
+            const ox = f.pos.x - other.pos.x;
+            const oz = f.pos.z - other.pos.z;
+            const od = Math.hypot(ox, oz);
+            if (od > 0.01 && od < 2.4) {
+              const push = (2.4 - od) / 2.4;
+              sepX += (ox / od) * push * 3.2;
+              sepZ += (oz / od) * push * 3.2;
+            }
+          }
+          f.pos.x += (fwdX * moveFwd + rightX * strafe + sepX) * moveSpd * dt;
+          f.pos.z += (fwdZ * moveFwd + rightZ * strafe + sepZ) * moveSpd * dt;
 
           const hx = f.pos.x - tr.def.x;
           const hz = f.pos.z - tr.def.z;
@@ -1234,27 +1274,53 @@ export class GangTerritoryManager {
           f.leftLeg.rotation.x = swing;
           f.rightLeg.rotation.x = -swing;
 
-          f.fireCooldown -= dt;
-          if (f.fireCooldown <= 0 && dPlayer < 50) {
-            f.fireCooldown = (f.isBoss ? 0.52 : f.isReinforcement ? 0.74 : 1.05) + Math.random() * 0.55;
+          // Telegraphed burst firing: warm aim-up telegraph before a 2-3 round burst
+          if (f.telegraphTimer > 0) {
+            f.telegraphTimer -= dt;
+            f.rightArm.rotation.x = -1.55;
             f.muzzleFlash.visible = true;
-            f.muzzleTimer = 0.065;
-            cb.onGangsterShot();
+            f.muzzleFlash.scale.setScalar(0.55);
+            if (f.telegraphTimer <= 0) {
+              f.muzzleFlash.scale.setScalar(1.0);
+              f.muzzleFlash.visible = false;
+              f.burstLeft = f.isBoss ? 3 : 2;
+              f.fireCooldown = 0.02;
+            }
+          } else {
+            f.rightArm.rotation.x = -1.35;
+            f.fireCooldown -= dt;
+            if (f.fireCooldown <= 0 && dPlayer < 50) {
+              if (f.burstLeft <= 0) {
+                f.telegraphTimer = f.isBoss ? 0.18 : 0.24;
+              } else {
+                f.burstLeft -= 1;
+                f.fireCooldown =
+                  f.burstLeft > 0
+                    ? 0.14
+                    : (f.isBoss ? 0.72 : f.isReinforcement ? 0.95 : 1.25) + Math.random() * 0.55;
+                f.muzzleFlash.scale.setScalar(1.0);
+                f.muzzleFlash.visible = true;
+                f.muzzleTimer = 0.065;
+                cb.onGangsterShot();
 
-            const startPt = new THREE.Vector3(f.pos.x + fwdX * 0.5, f.pos.y + (f.isBoss ? 1.65 : 1.38), f.pos.z + fwdZ * 0.5);
-            const spread = dPlayer > 22 ? 2.4 : 1.25;
-            const endPt = new THREE.Vector3(
-              playerPos.x + (Math.random() - 0.5) * spread,
-              playerPos.y + 1.15 + (Math.random() - 0.5) * 0.6,
-              playerPos.z + (Math.random() - 0.5) * spread,
-            );
-            this.spawnEnemyTracer(startPt, endPt, false);
-            const hitChance = dPlayer < 18 ? 0.58 : dPlayer < 32 ? 0.36 : 0.18;
-            if (Math.random() < hitChance) {
-              cb.onPlayerDamage(f.isBoss ? 11.0 : f.isReinforcement ? 7.5 : 5.0);
+                const startPt = new THREE.Vector3(f.pos.x + fwdX * 0.5, f.pos.y + (f.isBoss ? 1.65 : 1.38), f.pos.z + fwdZ * 0.5);
+                const spread = dPlayer > 22 ? 2.4 : 1.25;
+                const endPt = new THREE.Vector3(
+                  playerPos.x + (Math.random() - 0.5) * spread,
+                  playerPos.y + 1.15 + (Math.random() - 0.5) * 0.6,
+                  playerPos.z + (Math.random() - 0.5) * spread,
+                );
+                this.spawnEnemyTracer(startPt, endPt, false);
+                const hitChance = dPlayer < 18 ? 0.56 : dPlayer < 32 ? 0.34 : 0.16;
+                if (Math.random() < hitChance) {
+                  cb.onPlayerDamage(f.isBoss ? 9.5 : f.isReinforcement ? 6.5 : 4.5);
+                }
+              }
             }
           }
         } else {
+          f.telegraphTimer = 0;
+          f.burstLeft = 0;
           f.strafePhase += dt * 0.55;
           const px = tr.def.x + Math.cos(f.strafePhase) * (tr.def.radius * 0.45);
           const pz = tr.def.z + Math.sin(f.strafePhase) * (tr.def.radius * 0.45);

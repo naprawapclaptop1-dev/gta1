@@ -2213,7 +2213,7 @@ export function buildVehicleModel(
   if (isPolice) {
     const door = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.02, beltH * 0.72, len * 0.4), accentMat);
     door.position.set(0, rideY + beltH * 0.46, -0.05);
-    door.castShadow = true;
+    door.castShadow = false;
     bodyPivot.add(door);
   }
 
@@ -2294,7 +2294,7 @@ export function buildVehicleModel(
     isPolice ? accentMat : paintMat,
   );
   roofCap.position.set(0, rideY + beltH + cabH, roofZ);
-  roofCap.castShadow = true;
+  roofCap.castShadow = false;
   bodyPivot.add(roofCap);
 
   // Subtle crowned roof skin + shark-fin antenna for authentic automotive silhouette
@@ -2886,14 +2886,20 @@ let _calfGeo: THREE.LatheGeometry | null = null;
 let _upperArmGeo: THREE.LatheGeometry | null = null;
 let _forearmGeo: THREE.LatheGeometry | null = null;
 
+const _faceTextureCache = new Map<string, THREE.CanvasTexture>();
+
 function createFaceCanvasTexture(
   skinHex: number,
   hairHex: number,
   hasBeard: boolean,
   hasBandana: boolean,
 ): THREE.CanvasTexture {
-  const W = 512;
-  const H = 256;
+  const cacheKey = `${skinHex}_${hairHex}_${hasBeard ? 1 : 0}_${hasBandana ? 1 : 0}`;
+  const cached = _faceTextureCache.get(cacheKey);
+  if (cached) return cached;
+
+  const W = 256;
+  const H = 128;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -3049,7 +3055,8 @@ function createFaceCanvasTexture(
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 2;
+  _faceTextureCache.set(cacheKey, tex);
   return tex;
 }
 
@@ -3716,22 +3723,24 @@ export function buildCharacterModel(
   pelvis.receiveShadow = isPlayer;
   group.add(pelvis);
 
-  // Snug contoured leather belt hugging waist
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.017, isPlayer ? 10 : 5, isPlayer ? 24 : 12), leatherMat);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.11, 0.76, 1.15);
-  belt.position.set(0, 0.968, 0);
-  group.add(belt);
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.032, 0.016), _chromeMat);
-  buckle.position.set(0, 0.968, 0.118);
-  group.add(buckle);
+  // Snug contoured leather belt hugging waist (player detail only to save NPC draw calls)
+  if (isPlayer) {
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.017, 10, 24), leatherMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.scale.set(1.11, 0.76, 1.15);
+    belt.position.set(0, 0.968, 0);
+    group.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.032, 0.016), _chromeMat);
+    buckle.position.set(0, 0.968, 0.118);
+    group.add(buckle);
+  }
 
   // Athletic sculpted V-taper torso
   const torso = new THREE.Mesh(torsoGeo, outfit === 'jacket' || outfit === 'suit' ? innerTeeMat : shirtMat);
   torso.scale.set(1.14, 1.0, 0.72);
   torso.position.set(0, 0.955, 0);
-  torso.castShadow = true;
-  torso.receiveShadow = true;
+  torso.castShadow = isPlayer;
+  torso.receiveShadow = isPlayer;
   group.add(torso);
 
   // Tailored outer clothing fitted seamlessly around the torso (zero gap or floating boxes!)
@@ -3757,73 +3766,73 @@ export function buildCharacterModel(
     outerShell.receiveShadow = isPlayer;
     group.add(outerShell);
 
-    // Rolled collar wrapping neck base snugly
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.02, isPlayer ? 10 : 5, isPlayer ? 20 : 10, Math.PI * 1.42), shirtMat);
-    collar.rotation.x = Math.PI * 0.47;
-    collar.rotation.z = Math.PI * 0.79;
-    collar.position.set(0, 1.445, -0.008);
-    group.add(collar);
+    // Rolled collar & tailored lapels (player-only micro-detail; NPCs keep crisp silhouette at 1/5 draw calls)
+    if (isPlayer) {
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.02, 10, 20, Math.PI * 1.42), shirtMat);
+      collar.rotation.x = Math.PI * 0.47;
+      collar.rotation.z = Math.PI * 0.79;
+      collar.position.set(0, 1.445, -0.008);
+      group.add(collar);
 
-    // Ribbed bottom waist hem for bomber/street jacket
-    if (outfit === 'jacket') {
-      const hem = new THREE.Mesh(
-        new THREE.TorusGeometry(0.154, 0.018, 8, 24, Math.PI * 1.72),
-        _darkTrimMat,
-      );
-      hem.rotation.x = Math.PI / 2;
-      hem.rotation.z = Math.PI * 0.64;
-      hem.scale.set(1.14, 0.75, 1.0);
-      hem.position.set(0, 0.96, -0.004);
-      group.add(hem);
-    }
-
-    // Tailored snug lapels contoured cleanly along outer front jacket opening
-    for (const side of [-1, 1]) {
-      const lapelShape = new THREE.Shape();
-      lapelShape.moveTo(0, 0.13);
-      lapelShape.lineTo(0.036, 0.115);
-      lapelShape.lineTo(0.024, 0.03);
-      lapelShape.lineTo(0.002, -0.09);
-      lapelShape.lineTo(-0.008, -0.08);
-      lapelShape.closePath();
-      const lapelGeo = new THREE.ExtrudeGeometry(lapelShape, {
-        depth: 0.012,
-        bevelEnabled: true,
-        bevelThickness: 0.003,
-        bevelSize: 0.003,
-        bevelSegments: 2,
-      });
-      if (side < 0) lapelGeo.scale(-1, 1, 1);
-      let lapelMat = shirtMat;
-      if (outfit === 'suit') {
-        lapelMat = shirtMat.clone();
-        lapelMat.roughness = 0.42;
-        lapelMat.color.multiplyScalar(0.86);
+      if (outfit === 'jacket') {
+        const hem = new THREE.Mesh(
+          new THREE.TorusGeometry(0.154, 0.018, 8, 24, Math.PI * 1.72),
+          _darkTrimMat,
+        );
+        hem.rotation.x = Math.PI / 2;
+        hem.rotation.z = Math.PI * 0.64;
+        hem.scale.set(1.14, 0.75, 1.0);
+        hem.position.set(0, 0.96, -0.004);
+        group.add(hem);
       }
-      const lapel = new THREE.Mesh(lapelGeo, lapelMat);
-      lapel.position.set(side * 0.068, 1.305, 0.122);
-      lapel.rotation.y = side * -0.24;
-      lapel.rotation.x = -0.08;
-      group.add(lapel);
-    }
 
-    if (outfit === 'suit') {
-      const tieKnot = new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 0), accentMat);
-      tieKnot.scale.set(0.95, 1.0, 0.62);
-      tieKnot.position.set(0, 1.405, 0.124);
-      const tieBlade = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.025, 0.27, 6), accentMat);
-      tieBlade.scale.set(1.0, 1.0, 0.28);
-      tieBlade.position.set(0, 1.258, 0.127);
-      tieBlade.rotation.x = -0.04;
-      const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.018, 0.008), accentMat);
-      pocketSq.position.set(-0.096, 1.325, 0.124);
-      pocketSq.rotation.y = -0.26;
-      group.add(tieKnot, tieBlade, pocketSq);
-    } else {
-      for (const sx of [-0.072, 0.072]) {
-        const zip = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.42, 0.007), _chromeMat);
-        zip.position.set(sx, 1.18, 0.122);
-        group.add(zip);
+      for (const side of [-1, 1]) {
+        const lapelShape = new THREE.Shape();
+        lapelShape.moveTo(0, 0.13);
+        lapelShape.lineTo(0.036, 0.115);
+        lapelShape.lineTo(0.024, 0.03);
+        lapelShape.lineTo(0.002, -0.09);
+        lapelShape.lineTo(-0.008, -0.08);
+        lapelShape.closePath();
+        const lapelGeo = new THREE.ExtrudeGeometry(lapelShape, {
+          depth: 0.012,
+          bevelEnabled: true,
+          bevelThickness: 0.003,
+          bevelSize: 0.003,
+          bevelSegments: 2,
+        });
+        if (side < 0) lapelGeo.scale(-1, 1, 1);
+        let lapelMat = shirtMat;
+        if (outfit === 'suit') {
+          lapelMat = shirtMat.clone();
+          lapelMat.roughness = 0.42;
+          lapelMat.color.multiplyScalar(0.86);
+        }
+        const lapel = new THREE.Mesh(lapelGeo, lapelMat);
+        lapel.position.set(side * 0.068, 1.305, 0.122);
+        lapel.rotation.y = side * -0.24;
+        lapel.rotation.x = -0.08;
+        group.add(lapel);
+      }
+
+      if (outfit === 'suit') {
+        const tieKnot = new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 0), accentMat);
+        tieKnot.scale.set(0.95, 1.0, 0.62);
+        tieKnot.position.set(0, 1.405, 0.124);
+        const tieBlade = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.025, 0.27, 6), accentMat);
+        tieBlade.scale.set(1.0, 1.0, 0.28);
+        tieBlade.position.set(0, 1.258, 0.127);
+        tieBlade.rotation.x = -0.04;
+        const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.018, 0.008), accentMat);
+        pocketSq.position.set(-0.096, 1.325, 0.124);
+        pocketSq.rotation.y = -0.26;
+        group.add(tieKnot, tieBlade, pocketSq);
+      } else {
+        for (const sx of [-0.072, 0.072]) {
+          const zip = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.42, 0.007), _chromeMat);
+          zip.position.set(sx, 1.18, 0.122);
+          group.add(zip);
+        }
       }
     }
   } else if (outfit === 'vest') {
@@ -3831,29 +3840,32 @@ export function buildCharacterModel(
       color: 0x222832,
       roughness: 0.62,
       metalness: 0.24,
-      bumpMap: fabricBump,
+      bumpMap: isPlayer ? fabricBump : undefined,
       bumpScale: 0.012,
     });
-    const vestWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.194, 0.165, 0.36, 22), armorMat);
+    const vestWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.194, 0.165, 0.36, isPlayer ? 22 : 10), armorMat);
     vestWrap.scale.set(1.14, 1.0, 0.78);
     vestWrap.position.set(0, 1.22, 0);
-    vestWrap.castShadow = true;
-    const plateF = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.3, 0.03), armorMat);
-    plateF.position.set(0, 1.23, 0.132);
-    const patch = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.032, 0.01), accentMat);
-    patch.position.set(0, 1.335, 0.15);
-    for (const px of [-0.08, 0, 0.08]) {
-      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.098, 0.038), _darkTrimMat);
-      pouch.position.set(px, 1.115, 0.152);
-      group.add(pouch);
+    vestWrap.castShadow = isPlayer;
+    group.add(vestWrap);
+    if (isPlayer) {
+      const plateF = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.3, 0.03), armorMat);
+      plateF.position.set(0, 1.23, 0.132);
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.032, 0.01), accentMat);
+      patch.position.set(0, 1.335, 0.15);
+      for (const px of [-0.08, 0, 0.08]) {
+        const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.098, 0.038), _darkTrimMat);
+        pouch.position.set(px, 1.115, 0.152);
+        group.add(pouch);
+      }
+      for (const sx of [-0.105, 0.105]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.038, 0.23), armorMat);
+        strap.position.set(sx, 1.435, 0);
+        group.add(strap);
+      }
+      group.add(plateF, patch);
     }
-    for (const sx of [-0.105, 0.105]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.038, 0.23), armorMat);
-      strap.position.set(sx, 1.435, 0);
-      group.add(strap);
-    }
-    group.add(vestWrap, plateF, patch);
-  } else {
+  } else if (isPlayer) {
     const crew = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.015, 8, 22), accentMat);
     crew.rotation.x = Math.PI * 0.48;
     crew.position.set(0, 1.442, 0.004);
@@ -3889,33 +3901,36 @@ export function buildCharacterModel(
     const packMat = new THREE.MeshStandardMaterial({
       color: 0x262b35,
       roughness: 0.84,
-      bumpMap: fabricBump,
+      bumpMap: isPlayer ? fabricBump : undefined,
       bumpScale: 0.01,
     });
-    const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.16, 6, 16), packMat);
+    const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.16, isPlayer ? 6 : 3, isPlayer ? 16 : 8), packMat);
     pack.scale.set(1.14, 1.0, 0.56);
     pack.position.set(0, 1.23, -0.155);
-    pack.castShadow = true;
-    const pocket = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.09, 4, 12), _darkTrimMat);
-    pocket.scale.set(1.22, 0.9, 0.48);
-    pocket.position.set(0, 1.13, -0.215);
-    for (const sx of [-0.102, 0.102]) {
-      const strapCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx, 1.41, -0.11),
-        new THREE.Vector3(sx * 1.02, 1.445, 0.0),
-        new THREE.Vector3(sx * 0.94, 1.32, 0.125),
-        new THREE.Vector3(sx * 0.94, 1.11, 0.122),
-      ]);
-      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 14, 0.014, 6, false), packMat);
-      group.add(strap);
+    pack.castShadow = isPlayer;
+    group.add(pack);
+    if (isPlayer) {
+      const pocket = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.09, 4, 12), _darkTrimMat);
+      pocket.scale.set(1.22, 0.9, 0.48);
+      pocket.position.set(0, 1.13, -0.215);
+      for (const sx of [-0.102, 0.102]) {
+        const strapCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(sx, 1.41, -0.11),
+          new THREE.Vector3(sx * 1.02, 1.445, 0.0),
+          new THREE.Vector3(sx * 0.94, 1.32, 0.125),
+          new THREE.Vector3(sx * 0.94, 1.11, 0.122),
+        ]);
+        const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 14, 0.014, 6, false), packMat);
+        group.add(strap);
+      }
+      group.add(pocket);
     }
-    group.add(pack, pocket);
   }
 
   // Natural contoured neck bridging collarbone into jaw
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.125, 16), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.125, isPlayer ? 16 : 8), skinMat);
   neck.position.set(0, 1.495, 0.002);
-  neck.castShadow = true;
+  neck.castShadow = isPlayer;
   group.add(neck);
 
   // Stylized-realistic head with painted expressive facial canvas texture (no bead-dot eyes!)
@@ -3924,35 +3939,43 @@ export function buildCharacterModel(
   group.add(headGroup);
 
   const faceTex = createFaceCanvasTexture(skinColor, hairColor, !!opts.hasBeard, !!opts.hasBandana);
-  const headMat = new THREE.MeshPhysicalMaterial({
-    map: faceTex,
-    roughness: 0.58,
-    metalness: 0.0,
-    sheen: 0.32,
-    sheenRoughness: 0.68,
-    sheenColor: new THREE.Color(0xffc2a3),
-    clearcoat: 0.05,
-    clearcoatRoughness: 0.6,
-  });
+  const headMat: THREE.MeshStandardMaterial = isPlayer
+    ? new THREE.MeshPhysicalMaterial({
+        map: faceTex,
+        roughness: 0.58,
+        metalness: 0.0,
+        sheen: 0.32,
+        sheenRoughness: 0.68,
+        sheenColor: new THREE.Color(0xffc2a3),
+        clearcoat: 0.05,
+        clearcoatRoughness: 0.6,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: faceTex,
+        roughness: 0.62,
+        metalness: 0.0,
+      });
   const headMesh = new THREE.Mesh(headGeo, headMat);
   headMesh.scale.set(0.95, 1.0, 1.06);
-  headMesh.castShadow = true;
-  headMesh.receiveShadow = true;
+  headMesh.castShadow = isPlayer;
+  headMesh.receiveShadow = isPlayer;
   headGroup.add(headMesh);
 
-  // Sculpted subtle nose bridge
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.044, 10), skinMat);
-  nose.rotation.x = Math.PI * 0.44;
-  nose.scale.set(0.82, 1.0, 0.68);
-  nose.position.set(0, -0.005, 0.112);
-  headGroup.add(nose);
+  if (isPlayer) {
+    // Sculpted subtle nose bridge
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.044, 10), skinMat);
+    nose.rotation.x = Math.PI * 0.44;
+    nose.scale.set(0.82, 1.0, 0.68);
+    nose.position.set(0, -0.005, 0.112);
+    headGroup.add(nose);
 
-  // Subtle rounded ears tucked naturally to head sides
-  for (const sx of [-0.098, 0.098]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), skinMat);
-    ear.scale.set(0.48, 1.15, 0.72);
-    ear.position.set(sx, 0.004, -0.008);
-    headGroup.add(ear);
+    // Subtle rounded ears tucked naturally to head sides
+    for (const sx of [-0.098, 0.098]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), skinMat);
+      ear.scale.set(0.48, 1.15, 0.72);
+      ear.position.set(sx, 0.004, -0.008);
+      headGroup.add(ear);
+    }
   }
 
   // Headwear & hairstyle — fitted cleanly so hair NEVER clips through hats!

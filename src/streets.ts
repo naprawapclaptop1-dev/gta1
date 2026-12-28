@@ -192,7 +192,7 @@ function nearestRoadIndex(v: number): number {
 }
 
 export function getDistrictName(x: number, z: number): string {
-  if (x > BEACH_START_X + 10) return 'PLAŻA / PROMENADA MORSKA';
+  if (x > BEACH_START_X + 10) return 'BEACH / OCEAN BOARDWALK';
   if (x > BEACH_START_X - 110) return 'OCEAN DRIVE (ART DECO)';
   const bx = Math.floor(x / CELL_STRIDE);
   const bz = Math.floor(z / CELL_STRIDE);
@@ -201,32 +201,32 @@ export function getDistrictName(x: number, z: number): string {
   if (bx <= -21 && bz <= -14) return 'SOLAR BADLANDS';
   if (bx <= -21 && bz >= 14) return 'EMERALD CANYON ESTATES';
   if (bx >= 14 && bz >= 10) return 'GRAND MARINA';
-  if (bx <= -16 && bz <= -10) return 'PUSTYNNE KANIONY';
-  if (bx <= -15 && bz >= 10) return 'ZIELONE DOLINY';
-  if (bx >= 12 && bz <= -12) return 'SKYPORT LOGISTYKA';
+  if (bx <= -16 && bz <= -10) return 'DESERT CANYONS';
+  if (bx <= -15 && bz >= 10) return 'EMERALD VALLEYS';
+  if (bx >= 12 && bz <= -12) return 'SKYPORT LOGISTICS';
   if (bx >= 6 && bx <= 13 && bz >= 1 && bz <= 9) return 'SUNSET ARTS DISTRICT';
   if (bx >= -10 && bx <= -5 && bz >= -10 && bz <= -3) return 'NEO-BRUTALIST QUARTER';
   if (bx >= -10 && bx <= -4 && bz >= 4 && bz <= 10) return 'OLD TOWN COURTYARDS';
-  if (bx <= -11 || (bz <= -11 && bx < 2)) return 'WZGÓRZA VINEWOOD';
-  if (bx >= 4 && bz <= -4) return 'PORT PRZEMYSŁOWY';
+  if (bx <= -11 || (bz <= -11 && bx < 2)) return 'VINEWOOD HILLS';
+  if (bx >= 4 && bz <= -4) return 'INDUSTRIAL PORT';
   if (bx >= 2 && bx <= 7 && bz >= -3 && bz <= 0) return 'CHINATOWN / LITTLE TOKYO';
   if (bx === -2 || bx === -1 || bz === -2) return 'CYBER STRIP';
   if (bz === 1 || bz === 2 || bx === -3 || bx === -4) return 'MIDTOWN LOFTS';
-  if (bx <= -6 || bz >= 8 || (bx >= 9 && bz >= 4)) return 'PRZEDMIEŚCIA RANCHO';
-  if (Math.abs(bx + 0.5) <= 2.6 && Math.abs(bz + 0.5) <= 2.6) return 'CENTRUM FINANSOWE';
-  if (bz < -1) return 'ŚRÓDMIEŚCIE';
-  return 'ZATOKA PALM';
+  if (bx <= -6 || bz >= 8 || (bx >= 9 && bz >= 4)) return 'RANCHO SUBURBS';
+  if (Math.abs(bx + 0.5) <= 2.6 && Math.abs(bz + 0.5) <= 2.6) return 'FINANCIAL DISTRICT';
+  if (bz < -1) return 'DOWNTOWN';
+  return 'PALM BAY';
 }
 
 const STREET_STYLES: Array<{ label: string; accent: string }> = [
   { label: 'CYBER NEON • 90 KM/H', accent: '#26e6ff' },
-  { label: 'ŚCIEŻKA ROWEROWA • 50 KM/H', accent: '#22c55e' },
-  { label: 'BUS-PAS EKSPRES • 70 KM/H', accent: '#f43f5e' },
-  { label: 'ALEJA ART DECO • 60 KM/H', accent: '#fbbf24' },
-  { label: 'BULWAR MIAMI • 65 KM/H', accent: '#ff5ec4' },
-  { label: 'SZLAK KANIONU • 100 KM/H', accent: '#fb923c' },
-  { label: 'PROMENADA ARTS • 45 KM/H', accent: '#a855f7' },
-  { label: 'KORYTARZ TRAMWAJOWY • 60 KM/H', accent: '#38bdf8' },
+  { label: 'BIKE LANE • 50 KM/H', accent: '#22c55e' },
+  { label: 'EXPRESS BUS LANE • 70 KM/H', accent: '#f43f5e' },
+  { label: 'ART DECO AVENUE • 60 KM/H', accent: '#fbbf24' },
+  { label: 'MIAMI BOULEVARD • 65 KM/H', accent: '#ff5ec4' },
+  { label: 'CANYON HIGHWAY • 100 KM/H', accent: '#fb923c' },
+  { label: 'ARTS PROMENADE • 45 KM/H', accent: '#a855f7' },
+  { label: 'TRAM CORRIDOR • 60 KM/H', accent: '#38bdf8' },
 ];
 
 export function getStreetTheme(coord: number, axis: 'x' | 'z'): { label: string; accent: string; index: number } {

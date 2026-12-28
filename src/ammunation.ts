@@ -69,6 +69,19 @@ export class AmmuNationManager {
   private beaconMat!: THREE.MeshBasicMaterial;
   private neonSignMat!: THREE.MeshBasicMaterial;
   private elapsed = 0;
+  private rangeTargets: Array<{
+    group: THREE.Group;
+    cardMat: THREE.MeshStandardMaterial;
+    x: number;
+    y: number;
+    z: number;
+    flipTimer: number;
+    flashTimer: number;
+  }> = [];
+  private rangeChallengeActive = false;
+  private rangeChallengeTimer = 0;
+  private rangeChallengeHits = 0;
+  private rangeBestHits = 0;
 
   private geos: THREE.BufferGeometry[] = [];
   private mats: THREE.Material[] = [];
@@ -166,6 +179,74 @@ export class AmmuNationManager {
 
   public isNearShop(x: number, z: number, maxDist = 9.5): boolean {
     return Math.hypot(x - AMMUNATION_POS.x, z - (AMMUNATION_POS.z + 3.2)) <= maxDist;
+  }
+
+  public isInsideRange(x: number, z: number): boolean {
+    return Math.hypot(x - AMMUNATION_POS.x, z - AMMUNATION_POS.z) <= 8.5;
+  }
+
+  public startRangeChallenge(): boolean {
+    if (this.rangeChallengeActive) return false;
+    this.rangeChallengeActive = true;
+    this.rangeChallengeTimer = 30.0;
+    this.rangeChallengeHits = 0;
+    for (const rt of this.rangeTargets) {
+      rt.flipTimer = 0;
+      rt.group.rotation.x = 0;
+    }
+    return true;
+  }
+
+  public getRangeChallengeState(): {
+    active: boolean;
+    timeLeft: number;
+    hits: number;
+    bestHits: number;
+  } | null {
+    if (!this.rangeChallengeActive) return null;
+    return {
+      active: true,
+      timeLeft: this.rangeChallengeTimer,
+      hits: this.rangeChallengeHits,
+      bestHits: this.rangeBestHits,
+    };
+  }
+
+  public hitRangeTarget(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    maxDist: number,
+  ): { hit: boolean; hitPoint?: THREE.Vector3; bullseye?: boolean; hits?: number; started?: boolean } {
+    let bestT = maxDist;
+    let bestRt: (typeof this.rangeTargets)[number] | null = null;
+    let bestCenterDistSq = 999;
+    const toC = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    for (const rt of this.rangeTargets) {
+      if (rt.flipTimer > 0.22) continue;
+      center.set(rt.x, rt.y, rt.z);
+      toC.copy(center).sub(origin);
+      const proj = toC.dot(dir);
+      if (proj < 0.2 || proj > bestT) continue;
+      const dSq = toC.lengthSq() - proj * proj;
+      if (dSq <= 0.48 * 0.48) {
+        bestT = proj;
+        bestRt = rt;
+        bestCenterDistSq = dSq;
+      }
+    }
+    if (!bestRt) return { hit: false };
+
+    const hitPoint = origin.clone().addScaledVector(dir, bestT);
+    const bullseye = bestCenterDistSq <= 0.19 * 0.19;
+    bestRt.flipTimer = 1.15;
+    bestRt.flashTimer = 0.25;
+    const started = this.startRangeChallenge();
+    this.rangeChallengeHits += bullseye ? 2 : 1;
+    if (this.rangeChallengeHits > this.rangeBestHits) {
+      this.rangeBestHits = this.rangeChallengeHits;
+    }
+    return { hit: true, hitPoint, bullseye, hits: this.rangeChallengeHits, started };
   }
 
   public getBlip(): { x: number; z: number } {
@@ -356,15 +437,28 @@ export class AmmuNationManager {
     laneDivider.position.set(sx + 1.5, 1.24, sz - 1.7);
     this.group.add(laneDivider);
 
-    const tgtMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.85 }));
+    const tgtGeo = this.trackGeo(new THREE.BoxGeometry(0.65, 0.9, 0.04));
+    const bullGeo = this.trackGeo(new THREE.CircleGeometry(0.16, 14));
     const bullMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b4a }));
     for (let i = 0; i < 2; i++) {
       const tx = sx + 3.0 + i * 1.55;
-      const card = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.65, 0.9, 0.04)), tgtMat);
-      card.position.set(tx, 2.15, sz - 4.02);
-      const bull = new THREE.Mesh(this.trackGeo(new THREE.CircleGeometry(0.16, 14)), bullMat);
-      bull.position.set(tx, 2.24, sz - 3.98);
-      this.group.add(card, bull);
+      const cardMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.85 }));
+      const tgtGroup = new THREE.Group();
+      tgtGroup.position.set(tx, 2.15, sz - 4.02);
+      const card = new THREE.Mesh(tgtGeo, cardMat);
+      const bull = new THREE.Mesh(bullGeo, bullMat);
+      bull.position.set(0, 0.09, 0.03);
+      tgtGroup.add(card, bull);
+      this.group.add(tgtGroup);
+      this.rangeTargets.push({
+        group: tgtGroup,
+        cardMat,
+        x: tx,
+        y: 2.15,
+        z: sz - 4.02,
+        flipTimer: 0,
+        flashTimer: 0,
+      });
     }
 
     // Pulsing street entrance beacon ring
@@ -382,11 +476,39 @@ export class AmmuNationManager {
     this.group.add(this.beaconRing);
   }
 
-  public update(dt: number) {
+  public update(
+    dt: number,
+    onRangeFinished?: (hits: number, rewardCash: number, best: boolean) => void,
+  ) {
     this.elapsed += dt;
     const pulse = 1 + 0.08 * Math.sin(this.elapsed * 3.8);
     this.beaconRing.scale.set(pulse, pulse, 1);
     this.beaconMat.opacity = 0.55 + 0.25 * Math.sin(this.elapsed * 3.8);
+
+    for (const rt of this.rangeTargets) {
+      if (rt.flipTimer > 0) {
+        rt.flipTimer = Math.max(0, rt.flipTimer - dt);
+        const tilt = rt.flipTimer > 0.2 ? -Math.PI * 0.44 : 0;
+        rt.group.rotation.x = THREE.MathUtils.damp(rt.group.rotation.x, tilt, 18, dt);
+      } else {
+        rt.group.rotation.x = THREE.MathUtils.damp(rt.group.rotation.x, 0, 14, dt);
+      }
+      if (rt.flashTimer > 0) {
+        rt.flashTimer = Math.max(0, rt.flashTimer - dt);
+        rt.cardMat.emissive.setHex(rt.flashTimer > 0 ? 0xffaa33 : 0x000000);
+        rt.cardMat.emissiveIntensity = rt.flashTimer > 0 ? 0.65 : 0;
+      }
+    }
+
+    if (this.rangeChallengeActive) {
+      this.rangeChallengeTimer = Math.max(0, this.rangeChallengeTimer - dt);
+      if (this.rangeChallengeTimer <= 0) {
+        this.rangeChallengeActive = false;
+        const hits = this.rangeChallengeHits;
+        const reward = hits > 0 ? Math.min(450, 100 + hits * 20) : 0;
+        onRangeFinished?.(hits, reward, hits > 0 && hits >= this.rangeBestHits);
+      }
+    }
   }
 
   public dispose() {

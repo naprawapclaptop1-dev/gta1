@@ -1,15 +1,16 @@
 // Zero-dependency procedural Web Audio radio station player + FM tuner + DJ voice engine for Grand Theft XR
 
-export type RadioGenreGroup = 'ALL' | 'SYNTHWAVE' | 'LATIN' | 'TRAP' | 'POP' | 'REGGAE' | 'HIP-HOP' | 'CHILL' | 'ROCK' | 'TALK';
+export type RadioGenreGroup = 'ALL' | 'FEATURED' | 'SYNTHWAVE' | 'HIP-HOP' | 'TRAP' | 'POP' | 'LATIN' | 'REGGAE' | 'CHILL' | 'ROCK' | 'TALK';
 
 export const RADIO_GENRE_GROUPS: Array<{ id: RadioGenreGroup; label: string; color: string }> = [
+  { id: 'FEATURED', label: '★ SYNTH & HIP-HOP', color: '#ff5ec4' },
   { id: 'ALL', label: 'ALL', color: '#e2e8f0' },
   { id: 'SYNTHWAVE', label: 'SYNTHWAVE', color: '#ff5ec4' },
-  { id: 'LATIN', label: 'LATIN POP', color: '#ff6b35' },
+  { id: 'HIP-HOP', label: 'HIP-HOP', color: '#ffb830' },
   { id: 'TRAP', label: 'TRAP', color: '#a855f7' },
   { id: 'POP', label: '80s POP', color: '#ff9e2c' },
+  { id: 'LATIN', label: 'LATIN POP', color: '#ff6b35' },
   { id: 'REGGAE', label: 'REGGAE', color: '#22e58b' },
-  { id: 'HIP-HOP', label: 'HIP-HOP', color: '#ffb830' },
   { id: 'CHILL', label: 'CHILL', color: '#2ee6d6' },
   { id: 'ROCK', label: 'ROCK', color: '#ff6242' },
   { id: 'TALK', label: 'TALK', color: '#38bdf8' },
@@ -220,9 +221,10 @@ export interface RadioStation {
   frequency: string;
   freqMhz: number;
   genre: string;
-  genreGroup: Exclude<RadioGenreGroup, 'ALL'> | 'OFF';
+  genreGroup: Exclude<RadioGenreGroup, 'ALL' | 'FEATURED'> | 'OFF';
   color: string;
   bpm: number;
+  isSpotlight?: boolean;
   isOff?: boolean;
   isRock?: boolean;
   isSynthwave?: boolean;
@@ -258,6 +260,7 @@ export interface RadioState {
   stationGenre: string;
   stationGenreGroup: RadioStation['genreGroup'];
   stationColor: string;
+  isSpotlight: boolean;
   trackIndex: number;
   trackTitle: string;
   trackArtist: string;
@@ -284,6 +287,8 @@ export interface RadioState {
   mixFilterCutoff: number;
   spatialMode: 'dashboard' | 'portable_3d' | 'car_exterior_3d' | 'off';
   spatialDistance: number;
+  cabinBassActive: boolean;
+  speedFxLevel: number;
 }
 
 export const RADIO_STATIONS: RadioStation[] = [
@@ -296,6 +301,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     genreGroup: 'SYNTHWAVE',
     color: '#ff5ec4',
     bpm: 114,
+    isSpotlight: true,
     isSynthwave: true,
     djName: 'DJ NOVA',
     djTagline: 'Ocean Drive neon & sunset chrome',
@@ -397,6 +403,30 @@ export const RADIO_STATIONS: RadioStation[] = [
         arpPattern:  [12,17,19,24, 15,19,22,27, 12,19,24,29, 24,22,19,17],
         melody:      [19,null,22,24, null,27,24,22, 19,null,15,17, 19,null,22,null],
         leadWave: 'triangle',
+      },
+      {
+        title: 'Miami Starlight',
+        artist: 'Solaris 84',
+        year: 1984,
+        duration: 48,
+        rootMidi: 45, // A2
+        progression: [0, -5, -4, -2],
+        bassPattern: [1,0.8,0.95,0.75, 1,0.8,0.95,0.8, 1,0.8,0.95,0.75, 1,0.85,1,0.9],
+        arpPattern:  [12,19,24,27, 24,19,12,19, 14,21,26,29, 26,21,15,22],
+        melody:      [24,null,27,24, 22,null,19,17, 19,null,22,24, 27,24,22,null],
+        leadWave: 'sawtooth',
+      },
+      {
+        title: 'Outrun Telemetry',
+        artist: 'Kavinsky Coast',
+        year: 1987,
+        duration: 46,
+        rootMidi: 43, // G2
+        progression: [0, -3, -5, -2],
+        bassPattern: [1,0.9,1,0.8, 1,0.85,1,0.75, 1,0.9,1,0.8, 1,0.9,0.95,1],
+        arpPattern:  [12,24,19,24, 15,24,19,24, 17,24,22,24, 19,27,24,22],
+        melody:      [19,22,null,24, 27,null,24,22, 19,17,null,15, 19,null,22,24],
+        leadWave: 'sawtooth',
       },
     ],
   },
@@ -559,16 +589,17 @@ export const RADIO_STATIONS: RadioStation[] = [
     genreGroup: 'HIP-HOP',
     color: '#ffb830',
     bpm: 93,
+    isSpotlight: true,
     isHipHop: true,
     djName: 'BIG TRAY',
     djTagline: 'Classic LS bounce & G-funk 808s',
     djVoicePitch: 0.78,
     djVoiceRate: 0.94,
     djSnippets: [
-      'Tak jest, Big Tray przy mikrofonie — 93 i 5 West Coast Beats, prosto z dzielnicy!',
-      'Hydraulika skacze na Grove Street! Podkręć ten bas 808 do oporu!',
-      'Policja słyszy ten subwoofer z dwóch śmigłowców. Trzymaj styl, Los Santos.',
-      'Prawdziwa klasyka Zachodniego Wybrzeża, g-funkowy gwizd i pełen klimat.',
+      'That is right, Big Tray on the mic — 93.5 West Coast Beats, straight from the block!',
+      'Hydraulics bouncing down Grove Street! Crank that 808 bass all the way up!',
+      'The cops can hear that subwoofer from two choppers up. Stay stylish, Los Santos.',
+      'True West Coast classic, G-funk whistle, and pure cruiser energy.',
     ],
     kickPattern:  [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0.85],
     snarePattern: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
@@ -642,6 +673,32 @@ export const RADIO_STATIONS: RadioStation[] = [
         swing: 0.15,
         leadWave: 'square',
       },
+      {
+        title: 'Crenshaw 808',
+        artist: 'South Central Wax',
+        year: 1994,
+        duration: 46,
+        rootMidi: 40, // E2
+        progression: [0, -3, -5, -2],
+        bassPattern: [1,0,0,0.85, 0,0,0.95,0, 1,0,0.7,0, 0.85,0,0,0.9],
+        melody:      [24,null,22,19, null,24,27,24, 22,null,19,15, 19,null,22,null],
+        subGlide: true,
+        swing: 0.17,
+        leadWave: 'sine',
+      },
+      {
+        title: 'Pacific Lowlife',
+        artist: 'G-Funk Syndicate',
+        year: 1997,
+        duration: 45,
+        rootMidi: 43, // G2
+        progression: [0, 3, -2, -4],
+        bassPattern: [1,0,0.75,0, 0,0.85,0,0, 1,0,0,0.8, 0,0.85,0.7,0.9],
+        melody:      [27,24,null,22, 19,null,22,24, null,27,24,22, 19,null,null,22],
+        subGlide: true,
+        swing: 0.16,
+        leadWave: 'sine',
+      },
     ],
   },
   {
@@ -653,6 +710,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     genreGroup: 'TRAP',
     color: '#ff8a24',
     bpm: 134,
+    isSpotlight: true,
     isHipHop: true,
     isTrap: true,
     djName: 'RICO FLEX',
@@ -660,10 +718,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 0.84,
     djVoiceRate: 1.05,
     djSnippets: [
-      'Rico Flex na 96 i 7 Southside 808 — najcięższy trapowy bas w całym mieście!',
-      'Ten numer kruszy szyby w centrum! Roluj po autostradzie w rytmie trapu.',
-      'Potrójne hi-haty i sub-bas 808 prosto z nocnego studia w South Los Santos.',
-      'Zostaw pościg w tyle i podkręć radio w pojeździe na pełną moc!',
+      'Rico Flex on 96.7 Southside 808 — the heaviest trap bass in the whole city!',
+      'This track rattles windows downtown! Roll down the highway in trap rhythm.',
+      'Triplet hi-hats and 808 sub-bass straight from the late-night South LS studio.',
+      'Leave the pursuit in the rearview and turn your ride radio up to max!',
     ],
     kickPattern:  [1,0,0,0.85, 0,0,0,0, 1,0,1,0, 0,0,0.8,0],
     snarePattern: [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0.35],
@@ -720,6 +778,30 @@ export const RADIO_STATIONS: RadioStation[] = [
         subGlide: true,
         leadWave: 'triangle',
       },
+      {
+        title: 'Chrome Boulevard',
+        artist: '808 Cartel',
+        year: 2025,
+        duration: 44,
+        rootMidi: 36, // C2
+        progression: [0, 1, -4, -2],
+        bassPattern: [1,0,0,0.92, 0,0,0.85,0, 1,0,0.9,0, 0,0,0.88,0.75],
+        melody:      [24,null,27,25, 24,null,19,22, 24,null,25,27, 24,null,19,null],
+        subGlide: true,
+        leadWave: 'triangle',
+      },
+      {
+        title: 'Nightcrawler 808',
+        artist: 'Vinewood Ghost',
+        year: 2026,
+        duration: 43,
+        rootMidi: 39, // Eb2
+        progression: [0, -2, -5, -4],
+        bassPattern: [1,0,0.85,0, 0,0.8,0,0, 1,0,0,0.9, 0.8,0,0.85,0],
+        melody:      [19,24,null,27, 25,24,null,19, 22,null,24,27, 24,null,22,null],
+        subGlide: true,
+        leadWave: 'sawtooth',
+      },
     ],
   },
   {
@@ -731,6 +813,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     genreGroup: 'TRAP',
     color: '#a855f7',
     bpm: 142,
+    isSpotlight: true,
     isHipHop: true,
     isTrap: true,
     djName: 'MC KRONOS',
@@ -738,10 +821,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 0.79,
     djVoiceRate: 1.04,
     djSnippets: [
-      'Night Trap 99 i 9 — mroczny trap, szybkie hi-haty i ciężki sub-bas na nocny przejazd!',
-      'Przełącz na kolejny bit, kiedy wjeżdżasz w aleję neonów na pełnym gazie.',
-      'MC Kronos wita wszystkich nocnych kierowców i fanów ciężkiego trapu 808!',
-      'Zero litości na głośnikach — niech asfalt zadrży od basu!',
+      'Night Trap 99.9 — dark trap, rapid hi-hats, and heavy sub-bass for the midnight run!',
+      'Switch to the next beat as you tear down Neon Boulevard at full throttle.',
+      'MC Kronos welcomes all night drivers and heavy 808 trap heads!',
+      'No mercy on the speakers — let the asphalt shake from the low end!',
     ],
     kickPattern:  [1,0,0,0.9, 0,0,1,0, 0,0,1,0, 0,0.8,0,0.7],
     snarePattern: [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0.4,0],
@@ -815,10 +898,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 1.18,
     djVoiceRate: 1.0,
     djSnippets: [
-      'Aloha Vice City! Kapitan Kira nadaje na żywo z molo Ocean Beach.',
-      'Złoty zachód czy ciepły tropikalny deszcz — Palm Coast Radio zawsze trzyma luz.',
-      'Pozdrowienia dla wszystkich krążących pod palmami na 104,1 FM Tropical House!',
-      'Weź głęboki oddech, podkręć marimby i leć wybrzeżem.',
+      'Aloha Vice City! Captain Kira broadcasting live from Ocean Beach Pier.',
+      'Golden sunset or warm tropical rain — Palm Coast Radio always keeps it breezy.',
+      'Shoutout to everyone cruising under the palms on 104.1 FM Tropical House!',
+      'Take a deep breath, turn up the marimbas, and glide down the coast.',
     ],
     kickPattern:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
     snarePattern: [0,0,0,0, 0.85,0,0,0, 0,0,0,0, 0.85,0,0.25,0],
@@ -886,16 +969,17 @@ export const RADIO_STATIONS: RadioStation[] = [
     genreGroup: 'SYNTHWAVE',
     color: '#3ee6ff',
     bpm: 128,
+    isSpotlight: true,
     isSynthwave: true,
     djName: 'KRYPTIX',
     djTagline: 'High-voltage darksynth & chase anthems',
     djVoicePitch: 0.92,
     djVoiceRate: 1.12,
     djSnippets: [
-      'Sygnał złapany na 107 i 9 Radio X-Tream. Uwaga: ekstremalne obroty przed tobą!',
-      'Pięć gwiazdek na radarze? Świetnie! Ten synthwave drop nakręci twoją ucieczkę.',
-      'Kryptix nadaje z centrum Los Santos. Odpalaj nitro właśnie teraz!',
-      'Szybsze bity, neonowe zakręty i zero zahamowań.',
+      'Signal locked on 107.9 Radio X-Tream. Warning: extreme RPM ahead!',
+      'Five stars on the radar? Even better! This synthwave drop fuels your getaway.',
+      'Kryptix broadcasting from Downtown Los Santos. Hit the nitro right now!',
+      'Faster beats, neon corners, and zero hesitation.',
     ],
     kickPattern:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
     snarePattern: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0],
@@ -976,6 +1060,18 @@ export const RADIO_STATIONS: RadioStation[] = [
         melody:      [27,null,24,22, 19,22,24,null, 15,19,22,null, 24,22,19,15],
         leadWave: 'square',
       },
+      {
+        title: 'Synthblade Pursuit',
+        artist: 'Neon Interceptor',
+        year: 2026,
+        duration: 42,
+        rootMidi: 41, // F2
+        progression: [0, -2, -5, -4],
+        bassPattern: [1,0.85,1,0.75, 1,0.8,1,0.85, 1,0.85,1,0.75, 1,0.9,1,0.95],
+        arpPattern:  [12,15,19,24, 27,24,19,15, 12,17,22,24, 27,24,22,19],
+        melody:      [24,null,27,29, 27,24,22,null, 19,22,24,null, 27,24,22,19],
+        leadWave: 'sawtooth',
+      },
     ],
   },
   {
@@ -993,10 +1089,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 0.72,
     djVoiceRate: 0.98,
     djSnippets: [
-      'Bruce Axe Vance rozrywa eter na 101 i 7 Vinewood Rock!',
-      'Nic nie przebije ryku V8 i przesterowanych gitar na górskich trasach.',
-      'Ten kawałek leci dla każdego, kto właśnie atakuje rampy kaskaderskie w mieście!',
-      'Zapnij skórzaną kurtkę i wciśnij gaz prosto w podłogę!',
+      'Bruce Axe Vance tearing up the airwaves on 101.7 Vinewood Rock!',
+      'Nothing beats the roar of a V8 and overdriven guitars on canyon runs.',
+      'This track goes out to everyone hitting stunt ramps across the city!',
+      'Zip up the leather jacket and stomp the gas pedal straight to the floor!',
     ],
     kickPattern:  [1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,0,0],
     snarePattern: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
@@ -1054,10 +1150,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 1.04,
     djVoiceRate: 0.9,
     djSnippets: [
-      'Witaj ponownie w 88 i 7 Ocean Chill z Luną Bay. Zwolnij na chwilę.',
-      'Deszcz na szybie, światła miasta rozmyte w złocie — po prostu słuchaj.',
-      'Żaden pościg nie przyspieszy tego tempa. Miękkie akordy aż do świtu.',
-      'Zakurzony winyl, ciepły szum taśmy i ciche ulice po północy.',
+      'Welcome back to 88.7 Ocean Chill with Luna Bay. Slow down for a moment.',
+      'Rain on the windshield, city lights blurred in gold — just listen.',
+      'No pursuit can rush this tempo. Mellow chords all the way till dawn.',
+      'Dusty vinyl, warm tape hiss, and quiet streets past midnight.',
     ],
     kickPattern:  [1,0,0,0, 0,0,0,0, 1,0,1,0, 0,0,0,0],
     snarePattern: [0,0,0,0, 0.7,0,0,0, 0,0,0,0, 0.7,0,0,0],
@@ -1119,10 +1215,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     djVoicePitch: 0.96,
     djVoiceRate: 1.02,
     djSnippets: [
-      'Mirror Park FM 95 i 1 — dobrana selekcja zanim kradzież sportowych aut stała się modna.',
-      'Łap mrożoną kawę i przejedź się wieczorem po wschodnim bulwarze.',
-      'Analogowe syntezatory, chrupiący bas i maksimum miejskiego luzu.',
-      'Ten numer usłyszałeś jako pierwszy w Mirror Park, Los Santos.',
+      'Mirror Park FM 95.1 — curated cuts before boosting sports cars was cool.',
+      'Grab an iced coffee and take an evening cruise down East Boulevard.',
+      'Analog synths, crunchy bass, and effortless downtown cool.',
+      'You heard this track first right here in Mirror Park, Los Santos.',
     ],
     kickPattern:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
     snarePattern: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
@@ -1542,7 +1638,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     djTagline: 'Engine roar only',
     djVoicePitch: 1,
     djVoiceRate: 1,
-    djSnippets: ['Radio wyłączone. Naciśnij Q lub otwórz tuner, aby wrócić na antenę.'],
+    djSnippets: ['Radio off. Press Q or open the tuner to get back on air.'],
     kickPattern: [],
     snarePattern: [],
     hatPattern: [],
@@ -1622,17 +1718,21 @@ export class RadioPlayer {
   })();
 
   private stationIndex = 0;
+  private lastActiveStationIndex = 0;
   private tunedMhz = RADIO_STATIONS[0].freqMhz;
   private signalStrength = 1.0;
   private trackIndex = 0;
   private stepIndex = 0;
   private barIndex = 0;
+  private phraseBar = 0;
   private stepTimer = 0;
   private trackElapsed = 0;
   private beatEnergy = 0;
   private bassEnergy = 0;
   private midEnergy = 0;
   private highEnergy = 0;
+  private cabinBassActive = false;
+  private speedFxLevel = 0;
   private isPlaying = false;
   private volume = (() => {
     try {
@@ -2195,10 +2295,17 @@ export class RadioPlayer {
     sourceZ: number;
     mode: 'dashboard' | 'portable_3d' | 'car_exterior_3d' | 'off';
     distanceMeters?: number;
+    isOpenCockpit?: boolean;
+    speedKmh?: number;
     ambientSource?: { x: number; y: number; z: number; distance: number } | null;
   }) {
     this.spatialMode = opts.mode;
     this.spatialDistance = opts.distanceMeters ?? 0;
+    const stNow = this.getStation();
+    const inDash = opts.mode === 'dashboard' && !stNow.isOff;
+    this.cabinBassActive = inDash && !opts.isOpenCockpit;
+    const spd = opts.speedKmh ?? 0;
+    this.speedFxLevel = inDash ? Math.max(0, Math.min(1, (spd - 35) / 145)) : 0;
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
@@ -2234,11 +2341,25 @@ export class RadioPlayer {
       this.spatialPanner.rolloffFactor = opts.mode === 'car_exterior_3d' ? 1.45 : opts.mode === 'portable_3d' ? 0.55 : 0.45;
     }
 
+    if (this.bassBoostNode) {
+      const cabinShelfBoost = this.cabinBassActive ? 3.5 : 0;
+      const speedPunch = this.speedFxLevel * 1.6;
+      const effBassGain = Math.min(13.5, this.mixBassBoostDb + cabinShelfBoost + speedPunch);
+      this.bassBoostNode.gain.setTargetAtTime(effBassGain, now, 0.08);
+    }
+
     if (this.mixFilterNode) {
       let targetCutoff = this.mixFilterCutoff;
       if (opts.mode === 'car_exterior_3d') {
         const d = Math.max(0, this.spatialDistance);
         targetCutoff = Math.max(680, Math.min(this.mixFilterCutoff, 5200 * Math.exp(-d * 0.055)));
+      } else if (inDash) {
+        // Closed cabin rolls extreme brittle highs slightly while high speed FX opens energetic sparkle
+        const cabinBase = this.cabinBassActive ? Math.min(this.mixFilterCutoff, 8600) : this.mixFilterCutoff;
+        targetCutoff = Math.min(12800, cabinBase + this.speedFxLevel * 3200);
+        this.mixFilterNode.Q.setTargetAtTime(0.85 + (this.cabinBassActive ? 0.25 : 0) + this.speedFxLevel * 0.35, now, 0.08);
+      } else {
+        this.mixFilterNode.Q.setTargetAtTime(0.85, now, 0.08);
       }
       this.mixFilterNode.frequency.setTargetAtTime(targetCutoff, now, 0.06);
     }
@@ -2268,6 +2389,7 @@ export class RadioPlayer {
     this.stationIndex = normalized;
     const st = this.getStation();
     if (!st.isOff) {
+      this.lastActiveStationIndex = normalized;
       this.tunedMhz = st.freqMhz;
       this.signalStrength = 1.0;
     } else {
@@ -2430,17 +2552,34 @@ export class RadioPlayer {
     return this.setTrack(this.stationIndex, this.trackIndex - 1);
   }
 
-  public onVehicleEnter(): RadioState {
-    const st = this.getStation();
+  public onVehicleEnter(opts?: { isOpenCockpit?: boolean }): RadioState {
+    let st = this.getStation();
+    if (st.isOff) {
+      const resumeIdx = RADIO_STATIONS[this.lastActiveStationIndex] && !RADIO_STATIONS[this.lastActiveStationIndex].isOff
+        ? this.lastActiveStationIndex
+        : 0;
+      this.setStation(resumeIdx, false);
+      st = this.getStation();
+    } else {
+      this.lastActiveStationIndex = this.stationIndex;
+    }
+    this.cabinBassActive = !opts?.isOpenCockpit && !st.isOff;
     if (!st.isOff) {
       this.playLockChirp();
+      const tr = this.getTrack();
+      this.activeSpeaker = st.djName;
+      this.djLine = `${st.name} • ${tr.title} — ${tr.artist}`;
+      this.djLineTimer = 4.2;
     }
     return this.getState();
   }
 
   public tuneToGenre(group: Exclude<RadioGenreGroup, 'ALL'>): RadioState {
     const matches = RADIO_STATIONS.map((s, idx) => ({ s, idx })).filter(
-      (x) => x.s.genreGroup === group || (group === 'HIP-HOP' && !!x.s.isHipHop),
+      (x) =>
+        group === 'FEATURED'
+          ? !!x.s.isSpotlight
+          : x.s.genreGroup === group || (group === 'HIP-HOP' && !!x.s.isHipHop),
     );
     if (matches.length === 0) return this.getState();
     const curPos = matches.findIndex((x) => x.idx === this.stationIndex);
@@ -2454,7 +2593,7 @@ export class RadioPlayer {
         ? RADIO_STATIONS[((stationIdx % RADIO_STATIONS.length) + RADIO_STATIONS.length) % RADIO_STATIONS.length]
         : this.getStation();
     if (st.isOff) {
-      this.djLine = 'Brak wybranej stacji — najpierw ustaw częstotliwość!';
+      this.djLine = 'No station selected — tune a frequency first!';
       this.djLineTimer = 3.5;
       return this.getState();
     }
@@ -2471,7 +2610,7 @@ export class RadioPlayer {
     if (introStyle) {
       text = st.isTalkRadio
         ? `${st.frequency} ${st.name}, hosted by ${st.djName}. Coming up: ${tr.title}.`
-        : `${st.frequency.replace('.', ' i ')} ${st.name}, przy mikrofonie ${st.djName}. Teraz gra ${tr.title}, wykonuje ${tr.artist}.`;
+        : `${st.frequency} ${st.name}, ${st.djName} on the mic. Now playing ${tr.title} by ${tr.artist}.`;
     } else {
       text = st.djSnippets[this.djSnippetIdx % st.djSnippets.length];
       this.djSnippetIdx += 1;
@@ -2507,7 +2646,7 @@ export class RadioPlayer {
 
     this.djSpeaking = true;
     const textNow = line.text;
-    const langNow = st.talkLang ?? 'pl-PL';
+    const langNow = st.talkLang ?? 'en-US';
     const pitchNow = line.pitch ?? st.djVoicePitch;
     const rateNow = line.rate ?? st.djVoiceRate;
     const volNow = Math.max(0.22, Math.min(1, this.volume * (st.isTalkRadio ? 1.0 : 0.95)));
@@ -2657,6 +2796,7 @@ export class RadioPlayer {
   private resetPlaybackCursor() {
     this.stepIndex = 0;
     this.barIndex = 0;
+    this.phraseBar = 0;
     this.stepTimer = 0;
     this.trackElapsed = 0;
     this.talkLineIdx = 0;
@@ -2861,6 +3001,7 @@ export class RadioPlayer {
       this.trackIndex = (this.trackIndex + 1) % st.tracks.length;
       this.trackElapsed = 0;
       this.barIndex = 0;
+      this.phraseBar = 0;
       this.stepIndex = 0;
       this.talkLineIdx = 0;
       this.talkPauseTimer = 0.25;
@@ -2936,6 +3077,7 @@ export class RadioPlayer {
       if (this.stepIndex >= 16) {
         this.stepIndex = 0;
         this.barIndex = (this.barIndex + 1) % track.progression.length;
+        this.phraseBar += 1;
       }
     }
   }
@@ -2948,12 +3090,18 @@ export class RadioPlayer {
     const effSynth = track.customStyle ? track.customStyle === 'synthwave' : !!st.isSynthwave;
     const effTrap = track.customStyle ? track.customStyle === 'trap' : !!st.isTrap;
     const effHipHop = track.customStyle ? (track.customStyle === 'hiphop' || track.customStyle === 'trap') : !!st.isHipHop;
+    // 16-bar arrangement cycle: 0=Groove, 1=Chorus Lift, 2=Bridge Breakdown, 3=Full Drop Finale
+    const sectionIdx = Math.floor(this.phraseBar / 4) % 4;
+    const isChorusOrDrop = sectionIdx === 1 || sectionIdx === 3;
+    const isBridge = sectionIdx === 2;
+    const speedLift = this.speedFxLevel;
     const effKickPattern = track.customKick ?? st.kickPattern;
     const effSnarePattern = track.customSnare ?? st.snarePattern;
     const effHatPattern = track.customHat ?? st.hatPattern;
 
-    // Kick / 808 Sub-Kick
-    const kick = effKickPattern[step] ?? 0;
+    // Kick / 808 Sub-Kick (bridges thin kick on bar 1 for tension, drops hit harder with speed FX)
+    const rawKick = effKickPattern[step] ?? 0;
+    const kick = isBridge && step > 0 && step < 12 && this.phraseBar % 4 < 2 ? 0 : rawKick * (isChorusOrDrop ? 1.06 : 1.0);
     if (kick > 0) {
       this.beatEnergy = Math.max(this.beatEnergy, 0.96);
       this.bassEnergy = Math.max(this.bassEnergy, 0.98 * kick);
@@ -3317,27 +3465,47 @@ export class RadioPlayer {
       osc.stop(now + dur + 0.06);
     }
 
-    // Running Synthwave 16th Arpeggiator
+    // Running Synthwave 16th Arpeggiator (adds shimmering upper-octave sparkle on Chorus/Drop & high speed FX)
     const arpOff = track.arpPattern?.[step];
     if (arpOff !== null && arpOff !== undefined && effSynth && track.customArpEnabled !== false) {
-      const sidechain = kick > 0 ? 0.48 : 1.0;
-      const arpFreq = midiToFreq(barRoot + arpOff);
+      const sidechain = kick > 0 ? 0.45 : 1.0;
+      const octaveLift = sectionIdx === 3 && step % 4 === 2 ? 12 : 0;
+      const arpFreq = midiToFreq(barRoot + arpOff + octaveLift);
       const osc = this.ctx.createOscillator();
       const filter = this.ctx.createBiquadFilter();
       const g = this.ctx.createGain();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(arpFreq, now);
       filter.type = 'lowpass';
-      filter.Q.value = 3.4;
-      filter.frequency.setValueAtTime(2800, now);
+      filter.Q.value = isBridge ? 4.4 : 3.4;
+      const topFreq = (isChorusOrDrop ? 3400 : isBridge ? 2200 : 2700) + speedLift * 1400;
+      filter.frequency.setValueAtTime(topFreq, now);
       filter.frequency.exponentialRampToValueAtTime(620, now + stepDur * 0.88);
-      g.gain.setValueAtTime(0.055 * sidechain, now);
+      g.gain.setValueAtTime((isChorusOrDrop ? 0.064 : 0.052) * sidechain, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.9);
       osc.connect(filter);
       filter.connect(g);
       g.connect(bus);
       osc.start(now);
       osc.stop(now + stepDur);
+    }
+
+    // Boom-bap & West Coast Hip-Hop ghost rim/vinyl bounce on odd off-beats + G-funk octave counter-harmony
+    if (effHipHop && !effTrap && isChorusOrDrop && (step === 7 || step === 15) && this.noiseBuffer) {
+      const gSrc = this.ctx.createBufferSource();
+      gSrc.buffer = this.noiseBuffer;
+      const gBp = this.ctx.createBiquadFilter();
+      gBp.type = 'bandpass';
+      gBp.frequency.value = 1850;
+      gBp.Q.value = 2.4;
+      const gg = this.ctx.createGain();
+      gg.gain.setValueAtTime(0.042, now);
+      gg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      gSrc.connect(gBp);
+      gBp.connect(gg);
+      gg.connect(bus);
+      gSrc.start(now);
+      gSrc.stop(now + 0.05);
     }
 
     // Lead Melody / Steel-Pan Marimba Tropical House Pluck / G-Funk Whistle / Guitar Riff
@@ -3410,9 +3578,23 @@ export class RadioPlayer {
           osc.stop(startTime + dur + 0.05);
           osc2.stop(startTime + dur + 0.05);
         };
-        playLead(now, effSynth ? 0.075 : st.isLatinPop ? 0.088 : 0.072);
+        playLead(now, effSynth ? (isChorusOrDrop ? 0.084 : 0.072) : st.isLatinPop ? 0.088 : 0.074);
         if (effSynth || st.isLatinPop) {
-          playLead(now + stepDur * 3.0, st.isLatinPop ? 0.032 : 0.026);
+          playLead(now + stepDur * 3.0, st.isLatinPop ? 0.032 : isChorusOrDrop ? 0.034 : 0.024);
+        }
+        // Synthwave Chorus/Drop octave shimmer harmonic & G-Funk West Coast whistling harmonic
+        if ((effSynth && isChorusOrDrop) || (st.id === 'west_coast' && isChorusOrDrop && step % 4 === 0)) {
+          const harmOsc = this.ctx.createOscillator();
+          const harmGain = this.ctx.createGain();
+          harmOsc.type = st.id === 'west_coast' ? 'sine' : 'triangle';
+          harmOsc.frequency.setValueAtTime(freq * 2, now);
+          harmGain.gain.setValueAtTime(0.001, now);
+          harmGain.gain.linearRampToValueAtTime(0.03, now + 0.015);
+          harmGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.9);
+          harmOsc.connect(harmGain);
+          harmGain.connect(bus);
+          harmOsc.start(now);
+          harmOsc.stop(now + stepDur * 1.95);
         }
         // Dark Trap metallic bell pluck + octave echo
         if (effTrap) {
@@ -3420,7 +3602,7 @@ export class RadioPlayer {
           const bellGain = this.ctx.createGain();
           bellOsc.type = 'sine';
           bellOsc.frequency.setValueAtTime(freq * 2, now);
-          bellGain.gain.setValueAtTime(0.048, now);
+          bellGain.gain.setValueAtTime(isChorusOrDrop ? 0.056 : 0.044, now);
           bellGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.35);
           bellOsc.connect(bellGain);
           bellGain.connect(bus);
@@ -3445,6 +3627,7 @@ export class RadioPlayer {
       stationGenre: st.genre,
       stationGenreGroup: st.genreGroup,
       stationColor: st.color,
+      isSpotlight: !!st.isSpotlight,
       trackIndex: this.trackIndex % st.tracks.length,
       trackTitle: tr.title,
       trackArtist: tr.artist,
@@ -3471,6 +3654,8 @@ export class RadioPlayer {
       mixFilterCutoff: this.mixFilterCutoff,
       spatialMode: this.spatialMode,
       spatialDistance: this.spatialDistance,
+      cabinBassActive: this.cabinBassActive,
+      speedFxLevel: this.speedFxLevel,
     };
   }
 

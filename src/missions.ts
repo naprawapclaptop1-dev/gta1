@@ -264,14 +264,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
     id: 'story_package',
     kind: 'story',
     chapterNum: 1,
-    title: 'FABUŁA I: PRZESYŁKA EKSPRESOWA',
+    title: 'STORY I: EXPRESS COURIER',
     npcName: 'MARCUS',
-    npcRole: 'KURJER PODZIEMIA',
-    npcBrief: 'Odbierz gorącą paczkę ze wschodnich doków i dowieź ją do kryjówki przed upływem czasu!',
+    npcRole: 'UNDERGROUND COURIER',
+    npcBrief: 'Pick up the hot package from the East Docks and get it to the safehouse before time runs out!',
     npcShirt: 0xd97706,
     npcPants: 0x181c24,
     npcSkin: 0x8f5b3a,
-    description: 'Misja fabularna (3 etapy): Odbierz ładunek, przebij się przez patrol i dostarcz paczkę na czas.',
+    description: 'Story mission (3 stages): Grab the cargo, punch through police patrols, and deliver on time.',
     reward: 2400,
     timeLimit: 85,
     startPos: { x: 52, z: 52 },
@@ -284,25 +284,25 @@ export const MISSION_CONTRACTS: MissionContract[] = [
       {
         kind: 'hold',
         holdSeconds: 1.4,
-        label: 'Odbierz paczkę ze strefy dokowej',
-        objective: 'Podjedź do skrzyni kurierskiej i odbierz ładunek (1.4s)',
-        dialogue: 'MARCUS: Skrzynia leży na wschodzie przy magazynach. Zgarnij ją i patrz na zegar!',
+        label: 'Pick up crate at the dockyard',
+        objective: 'Pull up to the courier crate and grab the cargo (1.4s)',
+        dialogue: 'MARCUS: The crate is stashed east by the warehouses. Grab it and watch the clock!',
         target: { x: 156, z: -104 },
       },
       {
         kind: 'goto',
-        label: 'Przebij się przez punkt kontrolny',
-        objective: 'Jedź szybko na południowy bulwar — uwaga na policję!',
-        dialogue: 'MARCUS: Paczka ma nadajnik! Służby właśnie namierzyły trasę — wciśnij gaz!',
+        label: 'Break through the checkpoint',
+        objective: 'Floor it down South Boulevard — watch out for police!',
+        dialogue: 'MARCUS: That package has a tracker! Units just locked onto your route — hit the gas!',
         target: { x: 52, z: 156 },
         wantedTrigger: 2,
         timeBonus: 28,
       },
       {
         kind: 'goto',
-        label: 'Dostarcz paczkę do kryjówki',
-        objective: 'Dowieź paczkę do zachodniej dziupli przed końcem czasu!',
-        dialogue: 'MARCUS: Już prawie! Zostaw przesyłkę w zachodniej kryjówce i zgarnij wypłatę!',
+        label: 'Deliver package to safehouse',
+        objective: 'Deliver the package to the West Stash before the timer expires!',
+        dialogue: 'MARCUS: Almost there! Drop the parcel at the west safehouse and collect your cut!',
         target: { x: -104, z: 52 },
         timeBonus: 18,
       },
@@ -312,14 +312,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
     id: 'story_mafia_car',
     kind: 'story',
     chapterNum: 2,
-    title: 'FABUŁA II: KRADZIEŻ WOZU MAFII',
+    title: 'STORY II: MAFIA RIDE BOOST',
     npcName: 'VIKTOR',
-    npcRole: 'BOSS SYNDYKATU',
-    npcBrief: 'Mafia trzyma unikalnego Infernusa GT na północy. Rozwal straż, ukradnij wóz i dostarcz do dziupli!',
+    npcRole: 'SYNDICATE BOSS',
+    npcBrief: 'The mob is guarding a custom Infernus GT up north. Take out the guards, boost the car, and stash it!',
     npcShirt: 0x1b202b,
     npcPants: 0x0f131b,
     npcSkin: 0xe0b692,
-    description: 'Misja fabularna (3 etapy): Zlikwiduj ochronę, ukradnij czarny wóz mafii, zgub pościg i ukryj go w garażu.',
+    description: 'Story mission (3 stages): Wipe out the guards, steal the black Mafia Infernus, lose the cops, and park it.',
     reward: 3600,
     timeLimit: 0,
     startPos: { x: -52, z: 52 },
@@ -331,23 +331,23 @@ export const MISSION_CONTRACTS: MissionContract[] = [
     storyStages: [
       {
         kind: 'steal_car',
-        label: 'Ukradnij wóz mafii (pokonaj ochronę)',
-        objective: 'Zlikwiduj gangsterów i wsiądź [E] do czarnego Infernusa GT!',
-        dialogue: 'VIKTOR: Ludzie Don Morettiego pilnują jego ulubionego Infernusa GT. Wyeliminuj straż i bierz furę!',
+        label: 'Boost the Mafia ride (clear guards)',
+        objective: 'Eliminate the guards and enter [E] the black Infernus GT!',
+        dialogue: "VIKTOR: Don Moretti's crew is watching his prized Infernus GT. Drop the guards and take the keys!",
         target: { x: 104, z: -156 },
       },
       {
         kind: 'evade_wanted',
-        label: 'Zgub pościg policyjny ★',
-        objective: 'Ucieknij policji skradzionym wozem (gwiazdki pościgu muszą zniknąć!)',
-        dialogue: 'VIKTOR: Alarm wozu wyje! Zgub radiowozy w zaułkach, zanim przywieziesz go do naszego warsztatu!',
+        label: 'Lose the police pursuit ★',
+        objective: 'Escape the police in the stolen ride (clear all wanted stars!)',
+        dialogue: 'VIKTOR: The car alarm is screaming! Shake the cruisers in the alleys before bringing it to our chop shop!',
         wantedTrigger: 3,
       },
       {
         kind: 'deliver_car',
-        label: 'Dostarcz wóz mafii do dziupli',
-        objective: 'Wjedź skradzionym Infernusem GT do strefy garażu na południowym zachodzie!',
-        dialogue: 'VIKTOR: Czysto! Teraz wstaw ten klejnot do kryjówki — uważaj, żeby go nie rozbić!',
+        label: 'Deliver Mafia ride to stash',
+        objective: 'Drive the stolen Infernus GT into the Southwest Garage zone!',
+        dialogue: "VIKTOR: Coast is clear! Bring that beauty into the safehouse — try not to scratch it!",
         target: { x: -156, z: 156 },
         setStageTimer: 85,
       },
@@ -357,14 +357,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
     id: 'story_escape',
     kind: 'story',
     chapterNum: 3,
-    title: 'FABUŁA III: UCIECZKA PRZED POŚCIGIEM',
+    title: 'STORY III: HEAT ESCAPE',
     npcName: 'ELENA',
-    npcRole: 'INFORMATOR',
-    npcBrief: 'Odbierz szyfrowane akta w śródmieściu i przetrwaj obławę SWAT na 4 gwiazdkach!',
+    npcRole: 'FIXER & INTEL',
+    npcBrief: 'Grab the encrypted files downtown and survive a 4-star SWAT manhunt!',
     npcShirt: 0x9b2868,
     npcPants: 0x1a1e28,
     npcSkin: 0xd4a47e,
-    description: 'Misja fabularna (3 etapy): Przechwyć dysk z danymi, zgub 4-gwiazdkowy pościg i ucieknij na wybrzeże.',
+    description: 'Story mission (3 stages): Intercept the data drive, shake a 4-star pursuit, and reach the coast.',
     reward: 4200,
     timeLimit: 0,
     startPos: { x: -52, z: -52 },
@@ -377,24 +377,24 @@ export const MISSION_CONTRACTS: MissionContract[] = [
       {
         kind: 'hold',
         holdSeconds: 1.2,
-        label: 'Odbierz zaszyfrowany dysk',
-        objective: 'Podejdź do punktu spotkania w centrum i zabierz dysk (1.2s)',
-        dialogue: 'ELENA: Dane czekają w śródmieściu. Zabierz nośnik — miej auto w gotowości, pachnie zasadzką!',
+        label: 'Grab the encrypted drive',
+        objective: 'Move to the downtown meet point and grab the drive (1.2s)',
+        dialogue: 'ELENA: The drive is waiting downtown. Grab it fast — keep a getaway car ready, it smells like a setup!',
         target: { x: 0, z: -104 },
       },
       {
         kind: 'evade_wanted',
-        label: 'Przetrwaj i zgub obławę ★★★★',
-        objective: 'Zgub wszystkie 4 gwiazdki pościgu (unikaj radiowozów i śmigłowca!)',
-        dialogue: 'ELENA: TO PUŁAPKA! Jednostki specjalne zamykają ulice! Uciekaj bocznymi alejami aż ucichnie obława!',
+        label: 'Survive & lose the ★★★★ manhunt',
+        objective: 'Clear all 4 wanted stars (dodge squad cars and the chopper!)',
+        dialogue: 'ELENA: IT IS AN AMBUSH! SWAT units are locking down the blocks! Cut through side streets until the heat dies!',
         wantedTrigger: 4,
         setStageTimer: 135,
       },
       {
         kind: 'goto',
-        label: 'Dotrzyj do przystani na wybrzeżu',
-        objective: 'Jedź do bezpiecznego punktu ewakuacji na wschodnim wybrzeżu',
-        dialogue: 'ELENA: Służby odpuściły! Spotkajmy się na południowo-wschodnim wybrzeżu po twoją dolę.',
+        label: 'Reach the coastal extraction pier',
+        objective: 'Drive to the safe extraction point on the East Coast',
+        dialogue: 'ELENA: Units called off the search! Meet me on the southeast coast for your payout.',
         target: { x: 208, z: 156 },
         setStageTimer: 75,
       },
@@ -404,14 +404,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
     id: 'story_syndicate',
     kind: 'story',
     chapterNum: 4,
-    title: 'FABUŁA IV: NOCNY PRZERZUT',
+    title: 'STORY IV: MIDNIGHT RUN',
     npcName: 'DANTE',
-    npcRole: 'OFICER TAKTYCZNY',
-    npcBrief: 'Wielki finał! Przejmij skrzynię syndykatu, zgub obławę i dostarcz towar na molo Ocean Beach!',
+    npcRole: 'TACTICAL OFFICER',
+    npcBrief: 'Grand finale! Hijack the Syndicate crate, shake the heat, and deliver to Ocean Beach Pier!',
     npcShirt: 0xe65319,
     npcPants: 0x181c24,
     npcSkin: 0xc08a62,
-    description: 'Finał kampanii (3 etapy): Przechwyć transport syndykatu, przetrwaj pościg i ucieknij nad ocean.',
+    description: 'Campaign finale (3 stages): Hijack the Syndicate cargo, survive the crackdown, and escape to the ocean.',
     reward: 5500,
     timeLimit: 0,
     startPos: { x: 104, z: 52 },
@@ -424,24 +424,24 @@ export const MISSION_CONTRACTS: MissionContract[] = [
       {
         kind: 'hold',
         holdSeconds: 1.8,
-        label: 'Przechwyć skrzynię syndykatu',
-        objective: 'Zabezpiecz główną skrzynię ładunkową na północnym zachodzie (1.8s)',
-        dialogue: 'DANTE: Ostatni konwój z lewą gotówką stoi na północnym zachodzie. Przejmujemy ten ładunek!',
+        label: 'Hijack the Syndicate crate',
+        objective: 'Secure the main cargo crate in the northwest yard (1.8s)',
+        dialogue: 'DANTE: The last dirty-cash convoy is parked northwest. We are taking that cargo!',
         target: { x: -208, z: -156 },
       },
       {
         kind: 'evade_wanted',
-        label: 'Zgub pościg po przechwyceniu ★★★★',
-        objective: 'Wystrzel w gaz i wyzeruj poziom pościgu (0 ★), zanim udasz się na molo!',
-        dialogue: 'DANTE: Cała policja siedzi ci na zderzaku! Zgub ogon za wszelką cenę!',
+        label: 'Lose the ★★★★ crackdown',
+        objective: 'Hit the throttle and drop your wanted level to 0★ before heading to the pier!',
+        dialogue: 'DANTE: Every unit in the city is on your bumper! Shake the tail at all costs!',
         wantedTrigger: 4,
         setStageTimer: 140,
       },
       {
         kind: 'goto',
-        label: 'Dostarcz towar nad Ocean Beach',
-        objective: 'Dowieź przejęty ładunek do wschodniego punktu na Ocean Highway',
-        dialogue: 'DANTE: Czysta robota! Pędź na wschód w stronę Ocean Beach — kończymy tę grę!',
+        label: 'Deliver cargo to Ocean Beach',
+        objective: 'Deliver the hijacked cargo to the east drop on Ocean Highway',
+        dialogue: 'DANTE: Clean work! Burn rubber east toward Ocean Beach — time to cash out!',
         target: { x: 260, z: -104 },
         setStageTimer: 80,
       },
@@ -450,14 +450,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'heist_bank',
     kind: 'heist',
-    title: 'NAPAD: BANK CENTRALNY',
+    title: 'HEIST: CENTRAL BANK',
     npcName: 'VIKTOR',
-    npcRole: 'BOSS MAFII',
-    npcBrief: 'Skarbiec w centrum jest słabo chroniony — zgarnij gotówkę i uciekaj!',
+    npcRole: 'CRIME BOSS',
+    npcBrief: 'Downtown vault security is thin — grab the cash and get out!',
     npcShirt: 0x1e2530,
     npcPants: 0x11151d,
     npcSkin: 0xe0b692,
-    description: 'Złam skarbiec w centrum i dostarcz łup na wschodni bulwar.',
+    description: 'Crack the downtown vault and deliver the haul to East Boulevard.',
     reward: 2500,
     timeLimit: 0,
     wantedOnPickup: 3,
@@ -470,14 +470,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'heist_convoy',
     kind: 'heist',
-    title: 'NAPAD: SKARBIEC KONWOJU',
+    title: 'HEIST: CONVOY VAULT',
     npcName: 'ELENA',
-    npcRole: 'INFORMATOR',
-    npcBrief: 'Przechwyć konwój na przedmieściach i zgub pościg przy autostradzie.',
+    npcRole: 'INFORMANT',
+    npcBrief: 'Intercept the armored convoy in the suburbs and shake pursuit near the highway.',
     npcShirt: 0x8c2d5e,
     npcPants: 0x1e222a,
     npcSkin: 0xd4a47e,
-    description: 'Przechwyć gotówkę na zachodzie i dostarcz ją do północnych doków.',
+    description: 'Seize the cash west of downtown and deliver it to the North Docks.',
     reward: 3500,
     timeLimit: 0,
     wantedOnPickup: 3,
@@ -490,14 +490,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'heist_docks',
     kind: 'heist',
-    title: 'KURIER: PRZESYŁKA DOKOWA',
+    title: 'COURIER: DOCKYARD RUN',
     npcName: 'MARCUS',
-    npcRole: 'PRZEMYTNIK',
-    npcBrief: 'Odbierz kontener w strefie przemysłowej i zawieź na południowe molo!',
+    npcRole: 'SMUGGLER',
+    npcBrief: 'Pick up the container at the Industrial Docks and haul it to the South Pier!',
     npcShirt: 0x2a6649,
     npcPants: 0x262930,
     npcSkin: 0x8f5b3a,
-    description: 'Szybki transport ładunku z doków na przedmieścia (90s).',
+    description: 'High-speed cargo run from the docks to the south suburbs (90s).',
     reward: 2900,
     timeLimit: 90,
     wantedOnPickup: 2,
@@ -510,14 +510,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'race_ocean',
     kind: 'race',
-    title: 'WYŚCIG: NOCNY NEON OCEAN',
+    title: 'RACE: NEON OCEAN SPRINT',
     npcName: 'RICO',
-    npcRole: 'ORGANIZATOR',
-    npcBrief: 'Nielegalny sprint neonową aleją! Każdy punkt kontrolny daje bonusowy czas.',
+    npcRole: 'PROMOTER',
+    npcBrief: 'Illegal sprint down Neon Strip! Every checkpoint adds bonus time.',
     npcShirt: 0xff2fa8,
     npcPants: 0x161924,
     npcSkin: 0xd9a67c,
-    description: 'Nielegalny sprint: 6 neonowych bramek w centrum (+9s za każdą bramkę).',
+    description: 'Illegal street sprint: 6 neon gates downtown (+9s per gate).',
     reward: 2200,
     timeLimit: 24,
     timeBonusPerCp: 9,
@@ -535,14 +535,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'race_boulevard',
     kind: 'race',
-    title: 'WYŚCIG: BULWAR ZACHODU',
+    title: 'RACE: WEST BOULEVARD',
     npcName: 'DANTE',
-    npcRole: 'KIEROWCA',
-    npcBrief: 'Gaz do dechy! Pokaż rywalom, kto rządzi na śródmiejskich alejach.',
+    npcRole: 'STREET RACER',
+    npcBrief: 'Pedal to the metal! Show rivals who owns the downtown avenues.',
     npcShirt: 0xff5a1f,
     npcPants: 0x1c212b,
     npcSkin: 0xc08a62,
-    description: 'Nielegalny wyścig: 6 punktów kontrolnych w centrum (+10s za bramkę).',
+    description: 'Illegal race: 6 downtown checkpoints (+10s per gate).',
     reward: 2800,
     timeLimit: 25,
     timeBonusPerCp: 10,
@@ -560,14 +560,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'race_coast',
     kind: 'race',
-    title: 'WYŚCIG: GRAND PRIX AUTOSTRADY',
+    title: 'RACE: HIGHWAY GRAND PRIX',
     npcName: 'MAYA',
-    npcRole: 'KRÓLOWA DRIFTU',
-    npcBrief: 'Pełne kółko wzdłuż plaży i obwodnicy — nie zdejmuj nogi z gazu!',
+    npcRole: 'DRIFT QUEEN',
+    npcBrief: 'Full loop along the beach and ring road — never lift off the throttle!',
     npcShirt: 0x2088ff,
     npcPants: 0xf0f4f8,
     npcSkin: 0xe8c3a0,
-    description: 'Nadmorski tor: 7 szybkich bramek wokół metropolii (+12s za bramkę).',
+    description: 'Coastal circuit: 7 fast gates around the metro (+12s per gate).',
     reward: 4200,
     timeLimit: 28,
     timeBonusPerCp: 12,
@@ -586,14 +586,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'taxi_dispatch',
     kind: 'taxi',
-    title: 'TAXI: KURS PO MIEŚCIE',
-    npcName: 'CENTRALA TAXI',
-    npcRole: 'DYSPOZYTOR',
-    npcBrief: 'Odbierz pasażera z pobocza i dowieź go na miejsce przed czasem!',
+    title: 'TAXI: CITY FARE',
+    npcName: 'TAXI DISPATCH',
+    npcRole: 'DISPATCHER',
+    npcBrief: 'Pick up the passenger from the curb and get them to their drop-off in time!',
     npcShirt: 0xf4c41c,
     npcPants: 0x232832,
     npcSkin: 0xd4a47e,
-    description: 'Odbierz losowego pasażera i dowieź go pod wskazany adres (+premia za serię).',
+    description: 'Pick up a passenger and drive them to the destination (+streak bonus).',
     reward: 650,
     timeLimit: 45,
     startPos: { x: 7.4, z: -34 },
@@ -605,14 +605,14 @@ export const MISSION_CONTRACTS: MissionContract[] = [
   {
     id: 'ambulance_dispatch',
     kind: 'ambulance',
-    title: 'KARETKA: NAGŁY WYPADEK',
-    npcName: 'CENTRUM 112',
-    npcRole: 'RATOWNICTWO',
-    npcBrief: 'Ranny na mieście! Zabezpiecz pacjenta i pędź do Szpitala Centralnego!',
+    title: 'EMS: EMERGENCY CALL',
+    npcName: '911 DISPATCH',
+    npcRole: 'PARAMEDIC',
+    npcBrief: 'Injured citizen downtown! Pick up the patient and race to Central Hospital!',
     npcShirt: 0xf4f7fb,
     npcPants: 0x1e2530,
     npcSkin: 0xe8c3a0,
-    description: 'Odbierz poszkodowanego i dowieź do szpitala — nagroda gotówka + leczenie!',
+    description: 'Rescue the injured patient and rush to the hospital — cash + heal reward!',
     reward: 900,
     timeLimit: 44,
     startPos: { x: -7.4, z: 26 },
@@ -1019,13 +1019,13 @@ export class MissionManager {
 
     const dd: DispatchDialogues = payload.dispatchDialogues ?? {
       intro: payload.stageLines[0] || payload.npcBrief,
-      midpoint: payload.stageLines[1] || 'Jesteś na kursie — utrzymuj tempo!',
-      escalation: 'Uwaga! Wzmożony ruch służb w twoim sektorze!',
-      extraction: payload.stageLines[2] || 'Ostatnia prosta — dotrzyj na punkt zrzutu!',
-      complete: 'Kontrakt zrealizowany. Wypłata poszła na konto!',
+      midpoint: payload.stageLines[1] || 'On course — keep the pace up!',
+      escalation: 'Heads up! Police response increasing in your sector!',
+      extraction: payload.stageLines[2] || 'Final stretch — head to the drop zone!',
+      complete: 'Contract complete. Payout wired to your account!',
     };
-    const targetName = (payload.targetName || (payload.kind === 'assassination' ? 'HVT-VIP' : payload.kind === 'delivery' ? 'PRZESYŁKA' : 'SKARBIEC')).toUpperCase();
-    const targetRole = (payload.targetRole || 'CEL').toUpperCase();
+    const targetName = (payload.targetName || (payload.kind === 'assassination' ? 'HVT-VIP' : payload.kind === 'delivery' ? 'PACKAGE' : 'VAULT')).toUpperCase();
+    const targetRole = (payload.targetRole || 'TARGET').toUpperCase();
     const guardCount = payload.guardCount ?? (payload.kind === 'assassination' ? 3 : payload.kind === 'heist' ? 2 : 0);
     const dispatchCallsign = (payload.dispatchCallsign || 'VICE-LINK').toUpperCase();
     const objLines = payload.randomizedObjectives ?? [];
@@ -1041,11 +1041,11 @@ export class MissionManager {
     const complication = payload.complicationModifier ?? 'swat_response';
     const compBonusNote =
       complication === 'clean_car_bonus'
-        ? ' (BEZ RYS = BONUS!)'
+        ? ' (CLEAN RIDE = BONUS!)'
         : complication === 'tight_timer'
-          ? ' (EKSPRESOWY ZEGAR!)'
+          ? ' (EXPRESS CLOCK!)'
           : complication === 'stealth_escape'
-            ? ' (CZYSTA UCIECZKA!)'
+            ? ' (CLEAN ESCAPE!)'
             : '';
 
     const aiCheckpoints = Array.isArray(payload.checkpoints) && payload.checkpoints.length >= 2 ? payload.checkpoints : null;
@@ -1421,10 +1421,10 @@ export class MissionManager {
     const districtLabel = (opts?.district || 'CENTRAL').toUpperCase();
 
     const fixers = [
-      { id: 'cipher', name: 'CIPHER', role: 'HAKER & PLANISTA', phone: '555-0194', preferred: 'heist' as const },
-      { id: 'vito', name: 'DON VITO', role: 'SZEF SYNDYKATU', phone: '555-0148', preferred: 'assassination' as const },
-      { id: 'kaze', name: 'KAZE', role: 'KOORDYNATOR UCIECZEK', phone: '555-0177', preferred: 'getaway' as const },
-      { id: 'malik', name: 'MALIK', role: 'ULICZNY BROKER', phone: '555-0123', preferred: 'heist' as const },
+      { id: 'cipher', name: 'CIPHER', role: 'HACKER & PLANNER', phone: '555-0194', preferred: 'heist' as const },
+      { id: 'vito', name: 'DON VITO', role: 'SYNDICATE BOSS', phone: '555-0148', preferred: 'assassination' as const },
+      { id: 'kaze', name: 'KAZE', role: 'GETAWAY COORDINATOR', phone: '555-0177', preferred: 'getaway' as const },
+      { id: 'malik', name: 'MALIK', role: 'STREET BROKER', phone: '555-0123', preferred: 'heist' as const },
     ];
     const fixer =
       (opts?.fixerId && fixers.find((f) => f.id === opts.fixerId?.toLowerCase())) ||
@@ -1455,66 +1455,66 @@ export class MissionManager {
     const templates: Record<'heist' | 'getaway' | 'assassination' | 'delivery', Array<{ title: string; sms: string; brief: string; loot: string; obj: HeistObjectiveType; steps: string[] }>> = {
       heist: [
         {
-          title: `SKOK NA SKARBIEC: ${districtLabel}`,
-          sms: `Mamy lukę w alarmie na 90s. Wpadnij po łup i zgub ogon!`,
-          brief: 'Alarm sejfu padł w tym sektorze — zgarnij gotówkę ze skrytek i przebij się do punktu odbioru.',
-          loot: 'Sztabki i obligacje z sejfu',
+          title: `VAULT BREACH: ${districtLabel}`,
+          sms: `We have a 90s alarm window. Hit the vault and lose the tail!`,
+          brief: 'Vault alarms dropped in this sector — grab the safe cash and fight through to the extraction point.',
+          loot: 'Gold bullion & bearer bonds',
           obj: 'vault_breach',
-          steps: ['Złam zamek i przejmij torby', 'Przebij blokadę policyjną', 'Zgub pościg i dostarcz łup'],
+          steps: ['Crack the lock & grab the bags', 'Punch through police cordon', 'Lose pursuit & deliver haul'],
         },
         {
-          title: 'PRZECHWYT KONWOJU PANCERNEGO',
-          sms: `Furgonetka z gotówką wjeżdża do ${districtLabel}. Zatrzymaj ją!`,
-          brief: 'Nieoznaczony transport wiezie czarną kasę syndykatu. Przejmij ładunek zanim zjedzie do zajezdni.',
-          loot: 'Walizki z gotówką kasyna',
+          title: 'ARMORED CONVOY INTERCEPT',
+          sms: `Cash van entering ${districtLabel}. Stop it cold!`,
+          brief: 'An unmarked transport is hauling Syndicate cash. Intercept the cargo before it hits the depot.',
+          loot: 'Casino cash briefcases',
           obj: 'armored_convoy',
-          steps: ['Przejmij ładunek konwoju', 'Odepchnij eskortę LSPD', 'Schowaj łup w bezpiecznym garażu'],
+          steps: ['Seize the convoy cargo', 'Fend off LSPD escort', 'Stash loot at the safe garage'],
         },
         {
-          title: 'NOCNY SKOK NA KRYPTO-SERWER',
-          sms: `Dysk wart fortunę czeka na dachu. Zgarnij i uciekaj!`,
-          brief: 'Wykradnij zaszyfrowany serwer z centrali i dowieź go klientowi, zanim namierzą sygnał.',
-          loot: 'Klucze kryptowalutowe',
+          title: 'MIDNIGHT CRYPTO SERVER HEIST',
+          sms: `Drive worth a fortune sitting on the roof. Grab and bounce!`,
+          brief: 'Extract an encrypted cold-wallet server from HQ and deliver it before units triangulate the signal.',
+          loot: 'Hardware crypto keys',
           obj: 'cyber_extract',
-          steps: ['Zabezpiecz moduł danych', 'Ucieknij przed dronami i radiowozami', 'Oddaj dysk w porcie'],
+          steps: ['Secure the data module', 'Evade drones & squad cars', 'Hand off drive at the port'],
         },
       ],
       getaway: [
         {
-          title: 'GORĄCA UCIECZKA Z NAPADU',
-          sms: `Ekipa wyskoczyła z banku! Podjedź i wyrwij ich z obławy!`,
-          brief: 'Wspólnicy zostali odcięci przez radiowozy. Podjedź po nich, zgub pościg i dowieź do kryjówki.',
-          loot: 'Podział łupu z banku',
+          title: 'HOT BANK GETAWAY',
+          sms: `Crew just bailed out of the bank! Pull up and pull them out!`,
+          brief: 'Accomplices are boxed in by patrol cars. Pick up the haul, shake the blockade, and reach the stash.',
+          loot: 'Bank heist split',
           obj: 'cyber_extract',
-          steps: ['Odbierz gorący ładunek', 'Zgub obławę policyjną', 'Dowóz do tajnego garażu'],
+          steps: ['Pick up the hot haul', 'Lose the police dragnet', 'Deliver to secret garage'],
         },
         {
-          title: 'KONTRA-BLOKADA NA PROMENADZIE',
-          sms: `Potrzebuję czystego kierowcy — LSPD już zamyka aleję!`,
-          brief: 'Wskocz w szybkie auto, przebij się przez patrole i dowieź gorącą torbę przez całe miasto.',
-          loot: 'Pakiet gotówki za kurs',
+          title: 'PROMENADE COUNTER-BLOCKADE',
+          sms: `Need a clean wheelman — LSPD is sealing the avenue!`,
+          brief: 'Hop in a fast car, smash past roadblocks, and haul the hot duffle across the city.',
+          loot: 'Courier payout bundle',
           obj: 'hot_courier',
-          steps: ['Przejedź przez punkt zbiórki', 'Przebij strefę pościgu', 'Zostaw paczkę u pasera'],
+          steps: ['Hit the rally point', 'Break the pursuit zone', 'Drop parcel with the fence'],
         },
       ],
       assassination: [
         {
-          title: 'LIKWIDACJA KSIĘGOWEGO MAFII',
-          sms: `Sypie policji w ${districtLabel}. Masz czysty strzał i szybkie wyjście.`,
-          brief: 'Zlikwiduj informatora pod ochroną uzbrojonych strażników, zanim wsiądzie do helikoptera.',
-          loot: 'Premia od Don Vito',
+          title: 'SYNDICATE ACCOUNTANT HIT',
+          sms: `Snitch singing to cops in ${districtLabel}. Clean shot, fast exit.`,
+          brief: 'Eliminate the protected informant before he boards his getaway chopper.',
+          loot: 'Don Vito contract bonus',
           obj: 'vip_takedown',
-          steps: ['Namierz cel w sektorze', 'Zlikwiduj HVT i ochronę', 'Opuść teren przed obławą'],
+          steps: ['Track target in sector', 'Eliminate HVT & guards', 'Clear the zone before lockdown'],
         },
       ],
       delivery: [
         {
-          title: 'EKSPRES KONTRABANDY',
-          sms: `Paczka czeka. Gaz do dechy — czas leci ostro!`,
-          brief: 'Dowieź gorącą przesyłkę przez najbardziej zatłoczone skrzyżowania zanim policja zablokuje mosty.',
-          loot: 'Bonus za czas dostawy',
+          title: 'CONTRABAND EXPRESS',
+          sms: `Package is hot. Pedal down — clock is ticking!`,
+          brief: 'Haul the hot parcel across busy intersections before police lock down the bridges.',
+          loot: 'Speed delivery bonus',
           obj: 'hot_courier',
-          steps: ['Odbierz przesyłkę z ulicy', 'Pędź przez miasto bez zatrzymywania', 'Dostarcz do klienta'],
+          steps: ['Grab street parcel', 'Tear through city traffic', 'Deliver to client'],
         },
       ],
     };
@@ -1546,10 +1546,10 @@ export class MissionManager {
       dispatchCallsign: fixer.name,
       dispatchDialogues: {
         intro: `${fixer.name}: ${tpl.brief}`,
-        midpoint: `${fixer.name}: Łup jest gorący — nie zwalniaj!`,
-        escalation: `${fixer.name}: Radiowozy mają twój ślad! Zgub je bocznymi ulicami!`,
-        extraction: `${fixer.name}: Ostatni odcinek — jedź prosto do żółtego punktu!`,
-        complete: `${fixer.name}: Czysta robota. Kasa już siedzi na koncie!`,
+        midpoint: `${fixer.name}: That haul is scorching — keep moving!`,
+        escalation: `${fixer.name}: Cruisers locked your trail! Cut through side streets!`,
+        extraction: `${fixer.name}: Final stretch — straight to the yellow drop!`,
+        complete: `${fixer.name}: Clean work. Funds are already in your account!`,
       },
       stageLines: tpl.steps,
     };
@@ -1650,10 +1650,10 @@ export class MissionManager {
     const contract: MissionContract = {
       id: kind === 'taxi' ? 'taxi_dispatch' : 'ambulance_dispatch',
       kind,
-      title: kind === 'taxi' ? `KURS TAXI #${streak + 1}` : `RATUNEK LSFD #${streak + 1}`,
-      npcName: kind === 'taxi' ? 'PASAŻER' : 'RATOWNICTWO 112',
-      npcRole: kind === 'taxi' ? 'TAXI' : 'KARETKA',
-      npcBrief: kind === 'taxi' ? 'Podjedź pod żółty znacznik i zabierz pasażera!' : 'Jedź do poszkodowanego i zawieź go do szpitala!',
+      title: kind === 'taxi' ? `TAXI FARE #${streak + 1}` : `LSFD RESCUE #${streak + 1}`,
+      npcName: kind === 'taxi' ? 'PASSENGER' : '911 DISPATCH',
+      npcRole: kind === 'taxi' ? 'TAXI' : 'AMBULANCE',
+      npcBrief: kind === 'taxi' ? 'Pull up to the yellow marker and pick up the passenger!' : 'Drive to the injured patient and rush to the hospital!',
       npcShirt: 0xf4c41c,
       npcPants: 0x222936,
       npcSkin: 0xd8a882,
@@ -1935,7 +1935,7 @@ export class MissionManager {
       if (this.timer <= 0) {
         const failed = c;
         this.cancelContract(true);
-        callbacks.onFail(failed, 'CZAS MINĄŁ!');
+        callbacks.onFail(failed, 'TIME EXPIRED!');
         return;
       }
     }
@@ -2094,18 +2094,18 @@ export class MissionManager {
     if (c) {
       if (c.storyStages && stage) {
         if (stage.kind === 'deliver_car' && !inTargetCar) {
-          obj = 'Wróć do skradzionego wozu mafii [E] i jedź do garażu!';
+          obj = 'Get back in the stolen Mafia car [E] and drive to the stash!';
         } else {
           obj = stage.objective;
         }
       } else if (c.kind === 'heist') {
-        obj = this.step === 0 ? 'Jedź do punktu odbioru i utrzymaj pozycję (2s)' : 'Ucieknij z łupem do strefy zrzutu!';
+        obj = this.step === 0 ? 'Reach the pickup zone and hold position (2s)' : 'Escape with the loot to the drop zone!';
       } else if (c.kind === 'taxi') {
-        obj = this.step === 0 ? 'Odbierz pasażera ze znacznika!' : 'Dowieź pasażera do celu na mapie!';
+        obj = this.step === 0 ? 'Pick up passenger at the marker!' : 'Drop off passenger at the destination!';
       } else if (c.kind === 'ambulance') {
-        obj = this.step === 0 ? 'Dojedź szybko do rannego pacjenta!' : 'Transportuj pacjenta do Szpitala LS!';
+        obj = this.step === 0 ? 'Reach the injured patient quickly!' : 'Transport patient to LS Central Hospital!';
       } else {
-        obj = `Bramka ${this.step + 1}/${c.waypoints.length}`;
+        obj = `Gate ${this.step + 1}/${c.waypoints.length}`;
       }
     }
     const distMeters =

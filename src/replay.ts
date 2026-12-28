@@ -238,7 +238,7 @@ export class ReplayDirector {
     const leftMeta = document.createElement('div');
     leftMeta.style.cssText = 'display:flex;align-items:center;gap:10px;';
     this.modeBadge = document.createElement('span');
-    this.modeBadge.textContent = 'POWTÓRKA';
+    this.modeBadge.textContent = 'REPLAY';
     this.modeBadge.style.cssText = `
       padding: 4px 10px;
       border-radius: 5px;
@@ -250,7 +250,7 @@ export class ReplayDirector {
       letter-spacing: 0.14em;
     `;
     this.angleLabel = document.createElement('span');
-    this.angleLabel.textContent = 'AUTO REŻYSER';
+    this.angleLabel.textContent = 'AUTO DIRECTOR';
     this.angleLabel.style.cssText = `
       font-size: 12px;
       font-weight: 700;
@@ -263,15 +263,15 @@ export class ReplayDirector {
     const rightActions = document.createElement('div');
     rightActions.style.cssText = 'display:flex;align-items:center;gap:8px;';
 
-    this.recBtn = this.makeBtn('● NAGRAJ .WEBM', () => this.toggleClipRecording());
+    this.recBtn = this.makeBtn('● REC .WEBM', () => this.toggleClipRecording());
     this.recBtn.style.borderColor = 'rgba(255, 78, 92, 0.7)';
     this.recBtn.style.color = '#ff8b96';
 
-    const cleanBtn = this.makeBtn('CZYSTY OBRAZ [H]', () => {
+    const cleanBtn = this.makeBtn('CLEAN VIEW [H]', () => {
       this.cleanView = !this.cleanView;
       this.syncChromeVisibility();
     });
-    const closeBtn = this.makeBtn('WYJDŹ [ESC]', () => this.exit());
+    const closeBtn = this.makeBtn('EXIT [ESC]', () => this.exit());
     closeBtn.style.borderColor = 'rgba(255,255,255,0.45)';
     rightActions.append(this.recBtn, cleanBtn, closeBtn);
     this.topBar.append(leftMeta, rightActions);
@@ -299,7 +299,7 @@ export class ReplayDirector {
     const scrubRow = document.createElement('div');
     scrubRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
 
-    this.playBtn = this.makeBtn('⏸ PAUZA', () => {
+    this.playBtn = this.makeBtn('⏸ PAUSE', () => {
       if (this.droneLiveActive) {
         this.freezeLive = !this.freezeLive;
       } else {
@@ -309,18 +309,18 @@ export class ReplayDirector {
     });
     this.playBtn.style.minWidth = '86px';
 
-    this.freezeBtn = this.makeBtn('KLATKA-STOP', () => {
+    this.freezeBtn = this.makeBtn('FREEZE FRAME', () => {
       this.freezeLive = !this.freezeLive;
       this.syncUI();
     });
     this.freezeBtn.style.display = 'none';
 
     const prevHlBtn = this.makeBtn('⏮', () => this.jumpHighlight(-1));
-    prevHlBtn.title = 'Poprzedni highlight';
+    prevHlBtn.title = 'Previous highlight';
     prevHlBtn.style.padding = '5px 8px';
 
     const nextHlBtn = this.makeBtn('⏭', () => this.jumpHighlight(1));
-    nextHlBtn.title = 'Następny highlight';
+    nextHlBtn.title = 'Next highlight';
     nextHlBtn.style.padding = '5px 8px';
 
     this.scrubberWrap = document.createElement('div');
@@ -368,7 +368,7 @@ export class ReplayDirector {
       text-align: right;
     `;
 
-    this.loopBtn = this.makeBtn('PĘTLA', () => {
+    this.loopBtn = this.makeBtn('LOOP', () => {
       this.loop = !this.loop;
       this.syncUI();
     });
@@ -383,12 +383,12 @@ export class ReplayDirector {
     camGroup.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;';
     const angles: Array<{ id: ReplayCamAngle; label: string }> = [
       { id: 'auto', label: '1 AUTO' },
-      { id: 'drone', label: '2 DRON' },
-      { id: 'orbit', label: '3 ORBITA' },
-      { id: 'low', label: '4 NISKA' },
-      { id: 'track', label: '5 NAJAZD' },
-      { id: 'overhead', label: '6 Z GÓRY' },
-      { id: 'pursuit', label: '7 POŚCIG' },
+      { id: 'drone', label: '2 DRONE' },
+      { id: 'orbit', label: '3 ORBIT' },
+      { id: 'low', label: '4 LOW' },
+      { id: 'track', label: '5 TRACK' },
+      { id: 'overhead', label: '6 CHOPPER' },
+      { id: 'pursuit', label: '7 PURSUIT' },
     ];
     for (const a of angles) {
       const btn = this.makeBtn(a.label, () => this.setAngle(a.id));
@@ -417,7 +417,7 @@ export class ReplayDirector {
       { id: 'clean', label: 'STD' },
       { id: 'vice', label: 'VICE' },
       { id: 'noir', label: 'NOIR' },
-      { id: 'action', label: 'KINO' },
+      { id: 'action', label: 'CINE' },
     ];
     for (const f of filters) {
       const btn = this.makeBtn(f.label, () => this.setFilter(f.id));
@@ -431,7 +431,7 @@ export class ReplayDirector {
 
     this.keyHint = document.createElement('div');
     this.keyHint.textContent =
-      'DRON: [WASD] lot • [SPACJA/E] góra • [Q/SHIFT] dół • przeciągnij myszą = obrót • rolka = zoom/FOV • [1–7] ujęcia akcji • [H] czysty obraz';
+      'DRONE: [WASD] Fly • [SPACE/E] Up • [Q/SHIFT] Down • Drag Mouse = Look • Wheel = Zoom/FOV • [1–7] Angles • [H] Clean View';
     this.keyHint.style.cssText = `
       font-size: 10px;
       color: rgba(190, 214, 245, 0.72);
@@ -1073,11 +1073,11 @@ export class ReplayDirector {
       const tag = this._focusAirborne
         ? 'STUNT SLOW-MO'
         : this._focusWanted >= 1
-          ? `POŚCIG ★${this._focusWanted}`
+          ? `PURSUIT ★${this._focusWanted}`
           : this._focusDrifting
             ? 'DRIFT'
             : this._focusShootout
-              ? 'STRZELANINA'
+              ? 'SHOOTOUT'
               : 'AUTO';
       this.angleLabel.textContent = `${tag} • ${mode.toUpperCase()}`;
       return true;
@@ -1085,11 +1085,11 @@ export class ReplayDirector {
 
     this.applyPresetCamera(this.angle, now, unscaledDt, cam);
     const presetNames: Record<Exclude<ReplayCamAngle, 'auto' | 'drone'>, string> = {
-      orbit: 'ORBITA 360°',
-      low: 'NISKA ASFALT',
-      track: 'NAJAZD STATYW',
-      overhead: 'Z GÓRY / HELI',
-      pursuit: 'POŚCIG • ZDERZAK RADIOWOZU',
+      orbit: 'ORBIT 360°',
+      low: 'LOW ASPHALT',
+      track: 'TRIPOD TRACK',
+      overhead: 'OVERHEAD / CHOPPER',
+      pursuit: 'PURSUIT • CRUISER BUMPER',
     };
     this.angleLabel.textContent = presetNames[this.angle];
     void targetFov;
@@ -1213,9 +1213,9 @@ export class ReplayDirector {
     }
     const canvas = this.activeCanvas;
     if (!canvas || typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-      this.recBtn.textContent = 'BRAK WSPARCIA';
+      this.recBtn.textContent = 'UNSUPPORTED';
       setTimeout(() => {
-        if (!this.isRecordingClip) this.recBtn.textContent = '● NAGRAJ .WEBM';
+        if (!this.isRecordingClip) this.recBtn.textContent = '● REC .WEBM';
       }, 2200);
       return;
     }
@@ -1249,9 +1249,9 @@ export class ReplayDirector {
       this.recClipStartAt = performance.now();
       this.recBtn.style.background = 'rgba(220, 38, 68, 0.42)';
     } catch {
-      this.recBtn.textContent = 'BŁĄD NAGR.';
+      this.recBtn.textContent = 'REC ERROR';
       setTimeout(() => {
-        if (!this.isRecordingClip) this.recBtn.textContent = '● NAGRAJ .WEBM';
+        if (!this.isRecordingClip) this.recBtn.textContent = '● REC .WEBM';
       }, 2200);
     }
   }
@@ -1266,7 +1266,7 @@ export class ReplayDirector {
     }
     this.mediaRecorder = null;
     this.isRecordingClip = false;
-    this.recBtn.textContent = '● NAGRAJ .WEBM';
+    this.recBtn.textContent = '● REC .WEBM';
     this.recBtn.style.background = 'rgba(20, 28, 42, 0.88)';
   }
 
@@ -1322,13 +1322,13 @@ export class ReplayDirector {
 
   private syncUI() {
     const isRep = this.replayActive;
-    this.modeBadge.textContent = isRep ? 'POWTÓRKA' : 'DRON NA ŻYWO';
+    this.modeBadge.textContent = isRep ? 'REPLAY' : 'LIVE DRONE';
     this.modeBadge.style.borderColor = isRep ? 'rgba(255, 72, 118, 0.72)' : 'rgba(56, 200, 255, 0.72)';
     this.modeBadge.style.background = isRep ? 'rgba(255, 72, 118, 0.22)' : 'rgba(56, 200, 255, 0.20)';
     this.modeBadge.style.color = isRep ? '#ff80a0' : '#7ae2ff';
 
     this.playBtn.style.display = isRep ? 'inline-block' : 'none';
-    this.playBtn.textContent = this.playing ? '⏸ PAUZA' : '▶ GRAJ';
+    this.playBtn.textContent = this.playing ? '⏸ PAUSE' : '▶ PLAY';
     this.scrubberWrap.style.opacity = isRep ? '1' : '0.35';
     this.scrubberInput.disabled = !isRep;
     this.loopBtn.style.display = isRep ? 'inline-block' : 'none';
@@ -1336,7 +1336,7 @@ export class ReplayDirector {
     this.loopBtn.style.color = this.loop ? '#7ae2ff' : '#cbd5e1';
 
     this.freezeBtn.style.display = isRep ? 'none' : 'inline-block';
-    this.freezeBtn.textContent = this.freezeLive ? '▶ WZNÓW' : '⏸ KLATKA-STOP';
+    this.freezeBtn.textContent = this.freezeLive ? '▶ RESUME' : '⏸ FREEZE FRAME';
     this.freezeBtn.style.borderColor = this.freezeLive ? 'rgba(255, 190, 46, 0.8)' : 'rgba(255,255,255,0.24)';
     this.freezeBtn.style.color = this.freezeLive ? '#ffd24d' : '#eaf2ff';
 

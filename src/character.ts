@@ -58,7 +58,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'vice',
     name: 'VICE',
-    tagline: 'Wybrzeże, neony i szybkie fury',
+    tagline: 'Coastline, neon lights, and fast rides',
     skinColor: 0xd8a882,
     outfitStyle: 'jacket',
     shirtColor: 0x28b8c9,
@@ -78,7 +78,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'street',
     name: 'GROVE',
-    tagline: 'Klasyk dzielnicy i styl ulicy',
+    tagline: 'Neighborhood classic with pure street style',
     skinColor: 0x8f5b3a,
     outfitStyle: 'street',
     shirtColor: 0x2c6e49,
@@ -98,7 +98,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'outlaw',
     name: 'OUTLAW',
-    tagline: 'Ciężki temperament bez zasad',
+    tagline: 'Heavy temper and zero rules',
     skinColor: 0xf0cbb0,
     outfitStyle: 'jacket',
     shirtColor: 0xb8292f,
@@ -118,7 +118,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'don',
     name: 'EL DON',
-    tagline: 'Garnitur, chłód i duże napady',
+    tagline: 'Tailored suit, ice cold, big heists',
     skinColor: 0xc08860,
     outfitStyle: 'suit',
     shirtColor: 0x1d232f,
@@ -138,7 +138,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'tactical',
     name: 'NOOSE',
-    tagline: 'Kamizelka taktyczna i pełna gotowość',
+    tagline: 'Tactical vest and full combat readiness',
     skinColor: 0xd8a882,
     outfitStyle: 'vest',
     shirtColor: 0x2c3440,
@@ -158,7 +158,7 @@ export const CHARACTER_SKINS: CharacterCustomization[] = [
   {
     skinId: 'racer',
     name: 'DRIFT',
-    tagline: 'Nocny wyścig i neonowy styl',
+    tagline: 'Midnight racing and neon drift style',
     skinColor: 0xf0cbb0,
     outfitStyle: 'jacket',
     shirtColor: 0xff477e,
@@ -197,7 +197,7 @@ export function randomizeCharacter(): CharacterCustomization {
   return {
     skinId: 'custom',
     name: base.name,
-    tagline: 'Własny styl z Los Santos',
+    tagline: 'Custom Los Santos street style',
     skinColor: pick(SKIN_TONES),
     outfitStyle: pick(outfits),
     shirtColor: shirt,

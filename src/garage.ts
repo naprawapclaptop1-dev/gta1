@@ -33,13 +33,13 @@ export interface PaintFinishOption {
 }
 
 export const PAINT_FINISHES: PaintFinishOption[] = [
-  { id: 'metallic', label: 'METALIK' },
-  { id: 'pearl', label: 'PERŁA' },
+  { id: 'metallic', label: 'METALLIC' },
+  { id: 'pearl', label: 'PEARL' },
   { id: 'dualtone', label: 'DUAL-TONE' },
-  { id: 'satin', label: 'SATYNA' },
+  { id: 'satin', label: 'SATIN' },
   { id: 'candy', label: 'CANDY' },
-  { id: 'matte', label: 'MAT' },
-  { id: 'chrome', label: 'CHROM' },
+  { id: 'matte', label: 'MATTE' },
+  { id: 'chrome', label: 'CHROME' },
 ];
 
 export interface DualTonePreset {
@@ -63,10 +63,10 @@ export const DUALTONE_PRESETS: DualTonePreset[] = [
 export const PAINT_SWATCHES: PaintSwatch[] = [
   { name: 'Rosso Corsa', hex: 0xd91f26, css: 'linear-gradient(135deg,#ff4d54,#a80f18)' },
   { name: 'Sunset Orange', hex: 0xff6b1a, css: 'linear-gradient(135deg,#ffaa4d,#d94800)' },
-  { name: 'Kobalt Blue', hex: 0x1678f2, css: 'linear-gradient(135deg,#5eb2ff,#0a45a8)' },
-  { name: 'Szmaragd', hex: 0x0ea870, css: 'linear-gradient(135deg,#47e6a8,#086644)' },
-  { name: 'Perła White', hex: 0xedf2fa, css: 'linear-gradient(135deg,#ffffff,#b8c7dc)' },
-  { name: 'Obsydian', hex: 0x1b202b, css: 'linear-gradient(135deg,#445066,#0c0f15)' },
+  { name: 'Cobalt Blue', hex: 0x1678f2, css: 'linear-gradient(135deg,#5eb2ff,#0a45a8)' },
+  { name: 'Emerald', hex: 0x0ea870, css: 'linear-gradient(135deg,#47e6a8,#086644)' },
+  { name: 'Pearl White', hex: 0xedf2fa, css: 'linear-gradient(135deg,#ffffff,#b8c7dc)' },
+  { name: 'Obsidian', hex: 0x1b202b, css: 'linear-gradient(135deg,#445066,#0c0f15)' },
   { name: 'Liquid Gold', hex: 0xe6ad14, css: 'linear-gradient(135deg,#ffe26a,#a87100)' },
   { name: 'Hot Magenta', hex: 0xe8248e, css: 'linear-gradient(135deg,#ff70be,#9c0d5a)' },
   { name: 'Ice Cyan', hex: 0x16c8e8, css: 'linear-gradient(135deg,#7ef0ff,#097d99)' },
@@ -83,12 +83,12 @@ export interface RimOption {
 }
 
 export const RIM_STYLES: RimOption[] = [
-  { id: 'stock', name: 'FABRYCZNE', subtitle: '5 podwójnych ramion', price: 0 },
-  { id: 'mesh', name: 'BBS MESH', subtitle: '10-ramienne Y-Mesh', price: 420 },
-  { id: 'deep', name: 'DEEP DISH', subtitle: 'Szeroki rant chrom', price: 560 },
-  { id: 'turbine', name: 'AERO TURBINA', subtitle: '8 łopatek chłodzących', price: 680 },
-  { id: 'goldwire', name: 'SZPRYCHY 80s', subtitle: 'Klasyczne lowrider', price: 750 },
-  { id: 'carbon', name: 'KUTE CARBON', subtitle: '6 ramion wyścigowych', price: 920 },
+  { id: 'stock', name: 'STOCK', subtitle: '5 twin spokes', price: 0 },
+  { id: 'mesh', name: 'BBS MESH', subtitle: '10-spoke Y-Mesh', price: 420 },
+  { id: 'deep', name: 'DEEP DISH', subtitle: 'Wide chrome lip', price: 560 },
+  { id: 'turbine', name: 'AERO TURBINE', subtitle: '8 cooling vanes', price: 680 },
+  { id: 'goldwire', name: '80s WIRE', subtitle: 'Classic lowrider', price: 750 },
+  { id: 'carbon', name: 'FORGED CARBON', subtitle: '6 racing spokes', price: 920 },
 ];
 
 export interface RimColorOption {
@@ -99,13 +99,13 @@ export interface RimColorOption {
 }
 
 export const RIM_COLORS: RimColorOption[] = [
-  { name: 'Srebrny Stop', hex: 0xd0d7e2, css: 'linear-gradient(135deg,#f3f6fb,#929dad)', price: 150 },
-  { name: 'Lustrzany Chrom', hex: 0xf4f8ff, css: 'linear-gradient(135deg,#ffffff,#9eb3cf)', price: 220 },
-  { name: 'Czarny Mat', hex: 0x1a1e26, css: 'linear-gradient(135deg,#333a47,#0d1014)', price: 180 },
-  { name: 'Złoto GT', hex: 0xe6b432, css: 'linear-gradient(135deg,#ffe27a,#9e6d05)', price: 260 },
-  { name: 'Brąz JDM', hex: 0x99653c, css: 'linear-gradient(135deg,#cf9463,#593418)', price: 200 },
-  { name: 'Biel Rajdowa', hex: 0xf2f4f8, css: 'linear-gradient(135deg,#ffffff,#cbd5e1)', price: 180 },
-  { name: 'Neon Cyjan', hex: 0x26e6ff, css: 'linear-gradient(135deg,#8af5ff,#088fa6)', price: 290 },
+  { name: 'Silver Alloy', hex: 0xd0d7e2, css: 'linear-gradient(135deg,#f3f6fb,#929dad)', price: 150 },
+  { name: 'Mirror Chrome', hex: 0xf4f8ff, css: 'linear-gradient(135deg,#ffffff,#9eb3cf)', price: 220 },
+  { name: 'Matte Black', hex: 0x1a1e26, css: 'linear-gradient(135deg,#333a47,#0d1014)', price: 180 },
+  { name: 'GT Gold', hex: 0xe6b432, css: 'linear-gradient(135deg,#ffe27a,#9e6d05)', price: 260 },
+  { name: 'JDM Bronze', hex: 0x99653c, css: 'linear-gradient(135deg,#cf9463,#593418)', price: 200 },
+  { name: 'Rally White', hex: 0xf2f4f8, css: 'linear-gradient(135deg,#ffffff,#cbd5e1)', price: 180 },
+  { name: 'Neon Cyan', hex: 0x26e6ff, css: 'linear-gradient(135deg,#8af5ff,#088fa6)', price: 290 },
 ];
 
 export interface SpoilerOption {
@@ -117,12 +117,12 @@ export interface SpoilerOption {
 }
 
 export const SPOILER_STYLES: SpoilerOption[] = [
-  { id: 'none', name: 'BRAK SPOJLERA', subtitle: 'Czysta linia klapy', gripBonus: 0, price: 0 },
-  { id: 'lip', name: 'LOTKA DUCKTAIL', subtitle: 'Subtelny docisk +4%', gripBonus: 0.04, price: 320 },
-  { id: 'street', name: 'STREET WING', subtitle: 'Spojler sport +8%', gripBonus: 0.08, price: 580 },
+  { id: 'none', name: 'NO SPOILER', subtitle: 'Clean trunk line', gripBonus: 0, price: 0 },
+  { id: 'lip', name: 'DUCKTAIL LIP', subtitle: 'Subtle downforce +4%', gripBonus: 0.04, price: 320 },
+  { id: 'street', name: 'STREET WING', subtitle: 'Sport spoiler +8%', gripBonus: 0.08, price: 580 },
   { id: 'gt_carbon', name: 'GT CARBON WING', subtitle: 'Twin-element +14%', gripBonus: 0.14, price: 960 },
-  { id: 'drag', name: 'DRAG BILLET PRO', subtitle: 'Wysoki stabilizator +16%', gripBonus: 0.16, price: 1180 },
-  { id: 'rally', name: 'RALLY BI-WING', subtitle: 'Podwójne skrzydło +18%', gripBonus: 0.18, price: 1380 },
+  { id: 'drag', name: 'DRAG BILLET PRO', subtitle: 'High stabilizer +16%', gripBonus: 0.16, price: 1180 },
+  { id: 'rally', name: 'RALLY BI-WING', subtitle: 'Dual wing +18%', gripBonus: 0.18, price: 1380 },
 ];
 
 export interface NeonOption {
@@ -133,43 +133,43 @@ export interface NeonOption {
 }
 
 export const NEON_COLORS: NeonOption[] = [
-  { name: 'BRAK', hex: null, css: 'linear-gradient(135deg,#1f2633,#11151d)', price: 0 },
-  { name: 'CYJAN VICE', hex: 0x26e6ff, css: 'linear-gradient(135deg,#8af5ff,#00a6cc)', price: 380 },
-  { name: 'RÓŻ MIAMI', hex: 0xff2ec4, css: 'linear-gradient(135deg,#ff85dc,#b80085)', price: 380 },
-  { name: 'LIMONKA', hex: 0x4dff6a, css: 'linear-gradient(135deg,#a3ff9e,#0fb82b)', price: 380 },
-  { name: 'FIOLET LASER', hex: 0xa44aff, css: 'linear-gradient(135deg,#d09eff,#5f0ecc)', price: 400 },
-  { name: 'BURSZTYN', hex: 0xffa626, css: 'linear-gradient(135deg,#ffd070,#cc6600)', price: 380 },
-  { name: 'CZERWIEŃ', hex: 0xff2842, css: 'linear-gradient(135deg,#ff7585,#b80019)', price: 380 },
-  { name: 'BIEL LÓD', hex: 0xdff6ff, css: 'linear-gradient(135deg,#ffffff,#8fd8ff)', price: 420 },
-  { name: 'RGB PULS', hex: -1, css: 'linear-gradient(135deg,#ff2ec4,#26e6ff,#4dff6a,#ffca3a)', price: 650 },
+  { name: 'NONE', hex: null, css: 'linear-gradient(135deg,#1f2633,#11151d)', price: 0 },
+  { name: 'VICE CYAN', hex: 0x26e6ff, css: 'linear-gradient(135deg,#8af5ff,#00a6cc)', price: 380 },
+  { name: 'MIAMI PINK', hex: 0xff2ec4, css: 'linear-gradient(135deg,#ff85dc,#b80085)', price: 380 },
+  { name: 'ACID LIME', hex: 0x4dff6a, css: 'linear-gradient(135deg,#a3ff9e,#0fb82b)', price: 380 },
+  { name: 'LASER VIOLET', hex: 0xa44aff, css: 'linear-gradient(135deg,#d09eff,#5f0ecc)', price: 400 },
+  { name: 'AMBER', hex: 0xffa626, css: 'linear-gradient(135deg,#ffd070,#cc6600)', price: 380 },
+  { name: 'CRIMSON', hex: 0xff2842, css: 'linear-gradient(135deg,#ff7585,#b80019)', price: 380 },
+  { name: 'ICE WHITE', hex: 0xdff6ff, css: 'linear-gradient(135deg,#ffffff,#8fd8ff)', price: 420 },
+  { name: 'RGB PULSE', hex: -1, css: 'linear-gradient(135deg,#ff2ec4,#26e6ff,#4dff6a,#ffca3a)', price: 650 },
   { name: 'MIAMI DUAL', hex: -2, css: 'linear-gradient(135deg,#26e6ff 10%,#ff2ec4 90%)', price: 720 },
   { name: 'ICE / FIRE', hex: -3, css: 'linear-gradient(135deg,#1d8bff 10%,#ff7a18 90%)', price: 720 },
 ];
 
 export const NITRO_FLAME_COLORS: NeonOption[] = [
-  { name: 'PLAZMA CYJAN', hex: 0x38d8ff, css: 'linear-gradient(135deg,#a8f6ff,#0084ff)', price: 0 },
-  { name: 'RÓŻ VICE', hex: 0xff38b8, css: 'linear-gradient(135deg,#ff9ee0,#cc0088)', price: 240 },
-  { name: 'SZMARAGD N2O', hex: 0x2dff8a, css: 'linear-gradient(135deg,#b5ffd4,#00a84c)', price: 240 },
-  { name: 'ZŁOTO SOLAR', hex: 0xffb824, css: 'linear-gradient(135deg,#ffe999,#e06000)', price: 240 },
+  { name: 'PLASMA CYAN', hex: 0x38d8ff, css: 'linear-gradient(135deg,#a8f6ff,#0084ff)', price: 0 },
+  { name: 'VICE PINK', hex: 0xff38b8, css: 'linear-gradient(135deg,#ff9ee0,#cc0088)', price: 240 },
+  { name: 'EMERALD N2O', hex: 0x2dff8a, css: 'linear-gradient(135deg,#b5ffd4,#00a84c)', price: 240 },
+  { name: 'SOLAR GOLD', hex: 0xffb824, css: 'linear-gradient(135deg,#ffe999,#e06000)', price: 240 },
   { name: 'INFERNO', hex: 0xff3030, css: 'linear-gradient(135deg,#ff965e,#c4001a)', price: 260 },
-  { name: 'FIOLET LASER', hex: 0xa84aff, css: 'linear-gradient(135deg,#e0b8ff,#5f0ecc)', price: 280 },
-  { name: 'HIPER RGB', hex: -1, css: 'linear-gradient(135deg,#ff2ec4,#26e6ff,#4dff6a,#ffca3a)', price: 480 },
+  { name: 'LASER VIOLET', hex: 0xa84aff, css: 'linear-gradient(135deg,#e0b8ff,#5f0ecc)', price: 280 },
+  { name: 'HYPER RGB', hex: -1, css: 'linear-gradient(135deg,#ff2ec4,#26e6ff,#4dff6a,#ffca3a)', price: 480 },
 ];
 
 export type NeonMode = 'steady' | 'pulse' | 'strobe';
 
 export const NEON_MODES: Array<{ id: NeonMode; label: string }> = [
-  { id: 'steady', label: 'STAŁY' },
-  { id: 'pulse', label: 'PULS' },
-  { id: 'strobe', label: 'STROBO' },
+  { id: 'steady', label: 'STEADY' },
+  { id: 'pulse', label: 'PULSE' },
+  { id: 'strobe', label: 'STROBE' },
 ];
 
 export type UnderglowKitLayout = 'full' | 'sides' | 'front_rear';
 
 export const UNDERGLOW_LAYOUTS: Array<{ id: UnderglowKitLayout; label: string }> = [
-  { id: 'full', label: 'PEŁNY 360°' },
-  { id: 'sides', label: 'PROGI BOK' },
-  { id: 'front_rear', label: 'ZDERZAKI' },
+  { id: 'full', label: 'FULL 360°' },
+  { id: 'sides', label: 'SIDE SKIRTS' },
+  { id: 'front_rear', label: 'BUMPERS' },
 ];
 
 export const PAINT_PRICE = 250;
@@ -177,9 +177,9 @@ export const REPAIR_PRICE = 150;
 export const ENGINE_PRICES = [0, 550, 1150, 1900, 2900];
 export const TURBO_PRICES = [0, 650, 1350, 2250];
 export const NITRO_PRICES = [0, 520, 1080, 1850];
-export const ENGINE_STAGE_NAMES = ['SERIA', 'STAGE 1 DOLOT', 'STAGE 2 KUTE V8', 'STAGE 3 TWIN-TURBO', 'STAGE 4 HIPER-SWAP'];
-export const TURBO_STAGE_NAMES = ['SERIA', 'TURBO STAGE 1', 'TWIN-TURBO S2', 'BI-TURBO PRO'];
-export const NITRO_STAGE_NAMES = ['SERIA 50-SHOT', 'N2O TWIN BOTTLE', 'PURGE NITRO PRO', 'HIPER CRYO N2O'];
+export const ENGINE_STAGE_NAMES = ['STOCK', 'STAGE 1 INTAKE', 'STAGE 2 FORGED V8', 'STAGE 3 TWIN-TURBO', 'STAGE 4 HYPER-SWAP'];
+export const TURBO_STAGE_NAMES = ['STOCK', 'TURBO STAGE 1', 'TWIN-TURBO S2', 'BI-TURBO PRO'];
+export const NITRO_STAGE_NAMES = ['STOCK 50-SHOT', 'N2O TWIN BOTTLE', 'PURGE NITRO PRO', 'HYPER CRYO N2O'];
 
 export type GarageKind = 'spray' | 'tuning';
 
@@ -202,15 +202,15 @@ export const GARAGE_POS = { x: 52, z: 0 };
 export const GARAGE_LOCATIONS: GarageLocation[] = [
   {
     id: 'lsc_downtown',
-    name: 'LS CUSTOMS • CENTRUM',
-    district: 'CENTRUM FINANSOWE',
+    name: 'LS CUSTOMS • DOWNTOWN',
+    district: 'FINANCIAL DISTRICT',
     kind: 'tuning',
     x: 52,
     z: 0,
     accentHex: 0xffaa22,
     discountPct: 20,
     signTitle: 'LS CUSTOMS',
-    signSub: 'BODY KIT • FELGI • SILNIK [L]',
+    signSub: 'BODY KIT • RIMS • ENGINE [L]',
   },
   {
     id: 'pns_cyber',
@@ -222,7 +222,7 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
     accentHex: 0x26e6ff,
     discountPct: 30,
     signTitle: "PAY 'N' SPRAY",
-    signSub: 'LAKIER -30% • ZERUJE ★ [L]',
+    signSub: 'PAINT -30% • CLEARS ★ [L]',
   },
   {
     id: 'lsc_westside',
@@ -234,7 +234,7 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
     accentHex: 0xffc833,
     discountPct: 20,
     signTitle: 'WESTSIDE MODS',
-    signSub: 'SPOJLERY • NEONY • TURBO [L]',
+    signSub: 'SPOILERS • NEONS • TURBO [L]',
   },
   {
     id: 'pns_chinatown',
@@ -246,7 +246,7 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
     accentHex: 0xff3ca8,
     discountPct: 30,
     signTitle: 'NEON SPRAY',
-    signSub: 'PERŁA • DUAL-TONE • -30% [L]',
+    signSub: 'PEARL • DUAL-TONE • -30% [L]',
   },
   {
     id: 'lsc_beach',
@@ -258,7 +258,7 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
     accentHex: 0x00e5c8,
     discountPct: 20,
     signTitle: "BENNY'S CUSTOM",
-    signSub: 'STANCE • FELGI • NITRO [L]',
+    signSub: 'STANCE • RIMS • NITRO [L]',
   },
   {
     id: 'pns_marina',
@@ -270,12 +270,12 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
     accentHex: 0x38bdf8,
     discountPct: 30,
     signTitle: 'MARINA SPRAY',
-    signSub: 'NAPRAWA • LAKIER • ZERUJE ★ [L]',
+    signSub: 'REPAIR • PAINT • CLEARS ★ [L]',
   },
   {
     id: 'lsc_port',
     name: 'DOCKSIDE MODS • PORT',
-    district: 'PORT PRZEMYSŁOWY',
+    district: 'INDUSTRIAL PORT',
     kind: 'tuning',
     x: 468,
     z: -260,
@@ -287,19 +287,19 @@ export const GARAGE_LOCATIONS: GarageLocation[] = [
   {
     id: 'pns_vinewood',
     name: "PAY 'N' SPRAY • VINEWOOD",
-    district: 'WZGÓRZA VINEWOOD',
+    district: 'VINEWOOD HILLS',
     kind: 'spray',
     x: -572,
     z: -520,
     accentHex: 0xc084fc,
     discountPct: 30,
     signTitle: 'VINEWOOD COAT',
-    signSub: 'CANDY • CHROM • ZERUJE ★ [L]',
+    signSub: 'CANDY • CHROME • CLEARS ★ [L]',
   },
   {
     id: 'lsc_canyon',
     name: 'RED ROCK • CANYON TUNING',
-    district: 'PUSTYNNE KANIONY',
+    district: 'DESERT CANYONS',
     kind: 'tuning',
     x: -884,
     z: -520,

@@ -17,10 +17,20 @@ export interface TrafficTramCollider {
   halfL: number;
 }
 
+export interface TrafficSirenSource {
+  x: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  isPlayer: boolean;
+}
+
 export interface TrafficUpdateContext {
   dt: number;
   isPlaying: boolean;
   wantedLevel: number;
+  playerSirenActive: boolean;
+  sirenSources: TrafficSirenSource[];
   nsSignal: TrafficSignalColor;
   ewSignal: TrafficSignalColor;
   playerPos: THREE.Vector3;
@@ -260,6 +270,94 @@ export class CivilianTrafficController {
     this.fireHorn(v, 'long', dist, playerPos, playerYaw, playTrafficHorn, 0xff6b4a, true);
   }
 
+  /**
+   * Gunshot & explosion reaction: nearby cruising civilian cars panic, floor the throttle,
+   * execute emergency U-turns/swerves away if driving toward gunfire, ignore red lights,
+   * flash headlights/hazards, and lay on spatial panic horns.
+   */
+  public onGunshot(
+    origin: THREE.Vector3,
+    vehicles: VehicleEntity[],
+    radius: number,
+    playerPos: THREE.Vector3,
+    playerYaw: number,
+    playTrafficHorn: (kind: string, pattern: TrafficHornPattern, dist: number, pan: number) => void,
+    isSuppressed = false,
+  ) {
+    const effectiveRadius = isSuppressed ? Math.min(22, radius * 0.48) : Math.max(58, radius);
+    let panicHorns = 0;
+
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      if (v.isPlayer || v.isPolice || v.isParked) continue;
+      const dx = v.pos.x - origin.x;
+      const dz = v.pos.z - origin.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > effectiveRadius) continue;
+
+      const wasPanicked = (v.panicTimer ?? 0) > 0.5;
+      v.panicTimer = Math.max(v.panicTimer ?? 0, 5.8 + Math.random() * 3.2);
+      v.panicSpeedMul = Math.max(v.panicSpeedMul ?? 1, 1.72 + Math.random() * 0.38);
+      v.panicOriginX = origin.x;
+      v.panicOriginZ = origin.z;
+      v.waitingAtSignal = false;
+      v.greenReactTimer = 0;
+      v.sirenYieldTimer = 0;
+      v.pullOverTimer = 0;
+      v.headlightFlashTimer = Math.max(v.headlightFlashTimer ?? 0, 0.9);
+
+      // Check if driver is currently heading toward the gunfire origin
+      const fx = Math.sin(v.yaw);
+      const fz = Math.cos(v.yaw);
+      const safeDist = Math.max(1, dist);
+      const towardShooter = (dx * fx + dz * fz) / safeDist; // < -0.25 means heading toward origin
+
+      if (towardShooter < -0.22 && dist < 44 && (v.panicTurnCooldown ?? 0) <= 0) {
+        if (dist < 30) {
+          // Screeching emergency U-turn onto opposite lane away from gunfire
+          const flippedDir: 1 | -1 = v.laneDir === 1 ? -1 : 1;
+          const roadCenter = getNearestRoadCenter(v.laneCoord);
+          v.laneDir = flippedDir;
+          v.laneCoord = roadCenter + getRightHandLaneOffset(v.laneAxis, flippedDir);
+          v.plannedTurn = 0;
+          v.plannedTurnKey = '';
+          v.lastTurnKey = '';
+          v.avoidDir = Math.random() > 0.5 ? 1 : -1;
+          v.avoidTimer = 0.85;
+          v.panicTurnCooldown = 2.6;
+          v.speed = Math.max(v.speed * 0.45, 5.5);
+        } else {
+          // Further out: swerve and let next intersection steer away from panicOrigin
+          v.avoidDir = Math.random() > 0.5 ? 1 : -1;
+          v.avoidTimer = Math.max(v.avoidTimer, 0.65);
+          v.panicTurnCooldown = 1.4;
+          v.plannedTurnKey = '';
+        }
+      } else if (!wasPanicked && dist < 24) {
+        // Sudden lateral startle jolt as driver ducks and floors it
+        v.avoidDir = Math.random() > 0.5 ? 1 : -1;
+        v.avoidTimer = Math.max(v.avoidTimer, 0.42);
+      }
+
+      if (panicHorns < 3 && dist < 44 && !wasPanicked) {
+        const listenerDist = Math.hypot(v.pos.x - playerPos.x, v.pos.z - playerPos.z);
+        if (listenerDist < 54) {
+          this.fireHorn(
+            v,
+            dist < 22 ? 'long' : 'double',
+            listenerDist,
+            playerPos,
+            playerYaw,
+            playTrafficHorn,
+            0xff5a36,
+            true,
+          );
+          panicHorns++;
+        }
+      }
+    }
+  }
+
   private fireHorn(
     v: VehicleEntity,
     pattern: TrafficHornPattern,
@@ -322,11 +420,11 @@ export class CivilianTrafficController {
     }
 
     // Ambient proximity streaming: keep lively civilian & patrolling LSPD traffic cruising around player's blocks
-    const streamDist = v.isPolice ? 195 : 178;
+    const streamDist = v.isPolice ? 165 : 132;
     if ((v.panicTimer ?? 0) <= 0 && distFromPlayer > streamDist) {
       const nextAxis: 'x' | 'z' = Math.random() > 0.5 ? 'z' : 'x';
       const refCoord = nextAxis === 'z' ? playerPos.x : playerPos.z;
-      const roadRadius = v.isPolice ? 155 : 128;
+      const roadRadius = v.isPolice ? 135 : 104;
       const nearbyRoads = ROAD_CENTERS.filter((rc) => Math.abs(rc - refCoord) < roadRadius);
       const pickRoad =
         nearbyRoads.length > 0
@@ -376,7 +474,9 @@ export class CivilianTrafficController {
 
     const isPanicked = (v.panicTimer ?? 0) > 0;
     if (isPanicked) v.panicTimer = Math.max(0, (v.panicTimer ?? 0) - dt);
+    if ((v.panicTurnCooldown ?? 0) > 0) v.panicTurnCooldown = Math.max(0, (v.panicTurnCooldown ?? 0) - dt);
     if ((v.pullOverTimer ?? 0) > 0) v.pullOverTimer = Math.max(0, (v.pullOverTimer ?? 0) - dt);
+    if ((v.sirenYieldTimer ?? 0) > 0) v.sirenYieldTimer = Math.max(0, (v.sirenYieldTimer ?? 0) - dt);
     if (v.avoidTimer > 0) v.avoidTimer = Math.max(0, v.avoidTimer - dt);
 
     const along = v.laneAxis === 'z' ? v.pos.z : v.pos.x;
@@ -393,31 +493,58 @@ export class CivilianTrafficController {
       const mustTurn = Math.abs(nextRc) >= MAX_ROAD_COORD;
       const coastalRoad = ROAD_CENTERS[ROAD_CENTERS.length - 1];
       const onCoastal = v.laneAxis === 'z' && Math.abs(roadCenterPerp - coastalRoad) < 8;
-      const turnChance = mustTurn ? 1.0 : onCoastal ? 0.24 : 0.38;
-      if (Math.random() < turnChance) {
-        // Choose valid turn direction that stays inside city bounds
-        const perpPos = roadCenterPerp;
-        const leftRes = getTurnResult(v.laneAxis, v.laneDir, 1);
-        const rightRes = getTurnResult(v.laneAxis, v.laneDir, -1);
-        const leftValid = !(
-          (perpPos > MAX_ROAD_COORD - 20 && leftRes.nextDir === 1) ||
-          (perpPos < -(MAX_ROAD_COORD - 20) && leftRes.nextDir === -1)
-        );
-        const rightValid = !(
-          (perpPos > MAX_ROAD_COORD - 20 && rightRes.nextDir === 1) ||
-          (perpPos < -(MAX_ROAD_COORD - 20) && rightRes.nextDir === -1)
-        );
-        if (leftValid && rightValid) {
-          v.plannedTurn = Math.random() < 0.56 ? -1 : 1; // slightly favor right turns like real city traffic
-        } else if (rightValid) {
-          v.plannedTurn = -1;
-        } else if (leftValid) {
-          v.plannedTurn = 1;
+      const perpPos = roadCenterPerp;
+      const leftRes = getTurnResult(v.laneAxis, v.laneDir, 1);
+      const rightRes = getTurnResult(v.laneAxis, v.laneDir, -1);
+      const leftValid = !(
+        (perpPos > MAX_ROAD_COORD - 20 && leftRes.nextDir === 1) ||
+        (perpPos < -(MAX_ROAD_COORD - 20) && leftRes.nextDir === -1)
+      );
+      const rightValid = !(
+        (perpPos > MAX_ROAD_COORD - 20 && rightRes.nextDir === 1) ||
+        (perpPos < -(MAX_ROAD_COORD - 20) && rightRes.nextDir === -1)
+      );
+
+      if (isPanicked && v.panicOriginX !== undefined && v.panicOriginZ !== undefined) {
+        // When fleeing gunshots, always pick the exit direction that puts maximum distance from panicOrigin
+        const interX = v.laneAxis === 'z' ? roadCenterPerp : nextRc;
+        const interZ = v.laneAxis === 'z' ? nextRc : roadCenterPerp;
+        const scoreCandidate = (ax: 'x' | 'z', dr: 1 | -1) => {
+          const sx = interX + (ax === 'x' ? dr * 30 : 0);
+          const sz = interZ + (ax === 'z' ? dr * 30 : 0);
+          return Math.hypot(sx - v.panicOriginX!, sz - v.panicOriginZ!);
+        };
+        let bestTurn: -1 | 0 | 1 = mustTurn ? (rightValid ? -1 : 1) : 0;
+        let bestScore = mustTurn ? -1 : scoreCandidate(v.laneAxis, v.laneDir);
+        if (rightValid) {
+          const rs = scoreCandidate(rightRes.nextAxis, rightRes.nextDir);
+          if (rs > bestScore) {
+            bestScore = rs;
+            bestTurn = -1;
+          }
+        }
+        if (leftValid) {
+          const ls = scoreCandidate(leftRes.nextAxis, leftRes.nextDir);
+          if (ls > bestScore) {
+            bestTurn = 1;
+          }
+        }
+        v.plannedTurn = bestTurn;
+      } else {
+        const turnChance = mustTurn ? 1.0 : onCoastal ? 0.24 : 0.38;
+        if (Math.random() < turnChance) {
+          if (leftValid && rightValid) {
+            v.plannedTurn = Math.random() < 0.56 ? -1 : 1; // slightly favor right turns like real city traffic
+          } else if (rightValid) {
+            v.plannedTurn = -1;
+          } else if (leftValid) {
+            v.plannedTurn = 1;
+          } else {
+            v.plannedTurn = 0;
+          }
         } else {
           v.plannedTurn = 0;
         }
-      } else {
-        v.plannedTurn = 0;
       }
     }
 
@@ -481,9 +608,42 @@ export class CivilianTrafficController {
       }
     }
 
-    // Pull aside briefly when a fast/wanted player car approaches from behind
+    // Siren reaction & fast-vehicle yielding: pull neatly onto right curb and yield intersections!
     let lanePullOff = 0;
-    if (isPlaying && !v.isPolice && playerCar) {
+    let closestSirenDist = 999;
+    let sirenApproachingFromBehind = false;
+    if (isPlaying && !v.isPolice && !isPanicked && ctx.sirenSources.length > 0) {
+      for (let si = 0; si < ctx.sirenSources.length; si++) {
+        const src = ctx.sirenSources[si];
+        const sdx = v.pos.x - src.x;
+        const sdz = v.pos.z - src.z;
+        const sDist = Math.hypot(sdx, sdz);
+        const sfx = Math.sin(src.yaw);
+        const sfz = Math.cos(src.yaw);
+        const ahead = sdx * sfx + sdz * sfz;
+        const lat = Math.abs(sdx * sfz - sdz * sfx);
+        const inSirenCorridor = ahead > -8 && ahead < 66 && lat < 15.5;
+        if (sDist < 54 || inSirenCorridor) {
+          if (sDist < closestSirenDist) closestSirenDist = sDist;
+          if (ahead > -2 && ahead < 44 && lat < 6.8) sirenApproachingFromBehind = true;
+          const wasYielding = (v.sirenYieldTimer ?? 0) > 0;
+          v.sirenYieldTimer = Math.max(v.sirenYieldTimer ?? 0, 2.35);
+          // Pull toward THIS vehicle's own right-hand curb so center lanes open up cleanly!
+          const rightCurbSign = Math.sign(getRightHandLaneOffset(v.laneAxis, v.laneDir)) || 1;
+          v.pullOverSide = rightCurbSign;
+          v.pullOverTimer = Math.max(v.pullOverTimer ?? 0, 2.35);
+          if (!wasYielding) {
+            v.headlightFlashTimer = Math.max(v.headlightFlashTimer ?? 0, 0.45);
+            if (src.isPlayer && sDist < 26 && !v.waitingAtSignal) {
+              this.fireHorn(v, 'tap', sDist, playerPos, playerYaw, ctx.playTrafficHorn, 0x66d9ff);
+            }
+          }
+        }
+      }
+    }
+
+    // Also pull aside briefly when a fast/wanted player car (even without sirens) closes in behind
+    if (isPlaying && !v.isPolice && !isPanicked && playerCar) {
       const pSpeed = Math.abs(playerCar.speed);
       const pdx = v.pos.x - playerCar.pos.x;
       const pdz = v.pos.z - playerCar.pos.z;
@@ -494,18 +654,24 @@ export class CivilianTrafficController {
         const ahead = pdx * pfx + pdz * pfz;
         const lat = pdx * pfz - pdz * pfx;
         if (ahead > -2 && ahead < 30 && Math.abs(lat) < 7.2) {
-          v.pullOverTimer = 1.6;
-          v.pullOverSide = lat >= 0 ? 1 : -1;
+          v.pullOverTimer = Math.max(v.pullOverTimer ?? 0, 1.6);
+          v.pullOverSide = Math.sign(getRightHandLaneOffset(v.laneAxis, v.laneDir)) || (lat >= 0 ? 1 : -1);
           if (pDist < 15 && pSpeed > 16.5) {
             this.fireHorn(v, 'short', pDist, playerPos, playerYaw, ctx.playTrafficHorn);
           }
         }
       }
     }
-    if (!v.isPolice && (v.pullOverTimer ?? 0) > 0) {
+
+    const yieldingToSiren = !v.isPolice && !isPanicked && (v.sirenYieldTimer ?? 0) > 0;
+    if (yieldingToSiren) {
+      const rightCurbSign = Math.sign(getRightHandLaneOffset(v.laneAxis, v.laneDir)) || 1;
+      lanePullOff = rightCurbSign * 2.45;
+      v.turnSignal = -1; // Signal right while pulling over to the curb
+    } else if (!v.isPolice && !isPanicked && (v.pullOverTimer ?? 0) > 0) {
       lanePullOff = (v.pullOverSide ?? 1) * 2.05;
     } else if (v.avoidTimer > 0) {
-      lanePullOff = v.avoidDir * 3.15;
+      lanePullOff = v.avoidDir * (isPanicked ? 2.65 : 3.15);
     }
 
     // Aim onto target lane coordinate with smooth lookahead
@@ -514,11 +680,11 @@ export class CivilianTrafficController {
     const aimZ = v.laneAxis === 'z' ? v.pos.z + v.laneDir * lookAhead : v.laneCoord + lanePullOff;
     const targetYaw = Math.atan2(aimX - v.pos.x, aimZ - v.pos.z);
     const diff = wrapAngle(targetYaw - v.yaw);
-    const maxTurnRate = isPanicked ? 3.1 : approachingTurn ? 2.65 : 2.25;
+    const maxTurnRate = isPanicked ? 3.85 : approachingTurn ? 2.65 : yieldingToSiren ? 2.5 : 2.25;
     v.yaw += THREE.MathUtils.clamp(diff, -maxTurnRate * dt, maxTurnRate * dt);
 
-    // Auto-cancel turn signal once aligned in new lane and no upcoming planned turn
-    if (Math.abs(diff) < 0.14 && v.avoidTimer <= 0 && (v.plannedTurn ?? 0) === 0) {
+    // Auto-cancel turn signal once aligned in new lane and no upcoming planned turn (keep right blinker on while yielding to siren)
+    if (!yieldingToSiren && Math.abs(diff) < 0.14 && v.avoidTimer <= 0 && (v.plannedTurn ?? 0) === 0) {
       v.turnSignal = 0;
     }
 
@@ -532,7 +698,13 @@ export class CivilianTrafficController {
     if (!isPanicked && (approachingTurn || Math.abs(diff) > 0.24)) {
       desiredSpeed = Math.min(desiredSpeed, Math.max(5.6, v.cruiseSpeed * 0.54));
     }
-    if ((v.pullOverTimer ?? 0) > 0 && !isPanicked) {
+    if (yieldingToSiren) {
+      // Pull over cleanly and slow down/stop near the right curb so emergency vehicles pass freely
+      desiredSpeed = Math.min(
+        desiredSpeed,
+        closestSirenDist < 24 || sirenApproachingFromBehind ? 0.5 : 2.4,
+      );
+    } else if ((v.pullOverTimer ?? 0) > 0 && !isPanicked) {
       desiredSpeed = Math.min(desiredSpeed, 5.2);
     }
 
@@ -551,7 +723,7 @@ export class CivilianTrafficController {
       }
     }
 
-    // 2. Bumper-accurate Traffic Signal Stopping + Amber Dilemma Zone + Green Launch Reaction
+    // 2. Bumper-accurate Traffic Signal Stopping + Amber Dilemma Zone + Green Launch Reaction + Siren Right-of-Way
     const curAlong = v.laneAxis === 'z' ? v.pos.z : v.pos.x;
     const curNextRc = getNextRoadCenter(curAlong, v.laneDir);
     const stopBarPos = curNextRc - v.laneDir * STOP_BAR_FROM_CENTER;
@@ -563,7 +735,15 @@ export class CivilianTrafficController {
     const wasWaitingAtSignal = !!v.waitingAtSignal;
     let waitingAtSignalNow = false;
 
-    if (!isPanicked && isSignalized) {
+    if (yieldingToSiren && bumperDistToStop > -0.5 && bumperDistToStop < 16.0) {
+      // Yield right-of-way before entering intersection even if our light is green!
+      if (bumperDistToStop <= 1.6) {
+        desiredSpeed = 0;
+        waitingAtSignalNow = true;
+      } else {
+        desiredSpeed = Math.min(desiredSpeed, Math.sqrt(Math.max(0, 2 * 4.6 * (bumperDistToStop - 1.0))));
+      }
+    } else if (!isPanicked && isSignalized) {
       if (axisSig === 'red' || axisSig === 'amber') {
         // Amber dilemma zone: if fast and too close to stop cleanly without sliding into the crosswalk, commit through!
         const safeStopDist = (v.speed * v.speed) / (2 * 6.8);
@@ -721,9 +901,20 @@ export class CivilianTrafficController {
       }
     }
 
-    // 5. Player On-Foot & Pedestrian Yielding + Warning Honk!
+    // 5. Player On-Foot & Pedestrian Yielding + Warning Honk (or panic swerve away from shooter)
     let blockedByFootPlayer = false;
-    if (!isPanicked && ctx.playerOnFoot && distFromPlayer < 16) {
+    if (isPanicked && ctx.playerOnFoot && distFromPlayer < 12) {
+      const pdx = playerPos.x - v.pos.x;
+      const pdz = playerPos.z - v.pos.z;
+      const fwd = pdx * fx + pdz * fz;
+      if (fwd > 0 && fwd < myHalfL + 9.5) {
+        const latSigned = -pdx * fz + pdz * fx;
+        if (Math.abs(latSigned) < myHalfW + 2.2 && v.avoidTimer <= 0.1) {
+          v.avoidDir = latSigned >= 0 ? -1 : 1;
+          v.avoidTimer = 0.55;
+        }
+      }
+    } else if (!isPanicked && ctx.playerOnFoot && distFromPlayer < 16) {
       const pdx = playerPos.x - v.pos.x;
       const pdz = playerPos.z - v.pos.z;
       const fwd = pdx * fx + pdz * fz;
@@ -923,12 +1114,18 @@ export class CivilianTrafficController {
         }
       }
 
-      // Blink amber left/right turn-signal LEDs at ~1.6 Hz when signaling a turn or overtake
+      // Blink amber turn signals (or rapid hazard flash when panicked by gunshots / yielding to sirens!)
       if (v.turnSignalLeftMat && v.turnSignalRightMat) {
-        const sig = v.turnSignal ?? 0;
-        const blinkOn = sig !== 0 && Math.sin((this.blinkClock + v.sirenPhase) * Math.PI * 3.2) > 0;
-        v.turnSignalLeftMat.emissiveIntensity = sig === 1 && blinkOn ? 5.2 : 0.12;
-        v.turnSignalRightMat.emissiveIntensity = sig === -1 && blinkOn ? 5.2 : 0.12;
+        if (isPanicked) {
+          const hazardOn = Math.sin((this.blinkClock + v.sirenPhase) * Math.PI * 6.4) > 0;
+          v.turnSignalLeftMat.emissiveIntensity = hazardOn ? 5.6 : 0.12;
+          v.turnSignalRightMat.emissiveIntensity = hazardOn ? 5.6 : 0.12;
+        } else {
+          const sig = v.turnSignal ?? 0;
+          const blinkOn = sig !== 0 && Math.sin((this.blinkClock + v.sirenPhase) * Math.PI * 3.2) > 0;
+          v.turnSignalLeftMat.emissiveIntensity = sig === 1 && blinkOn ? 5.2 : 0.12;
+          v.turnSignalRightMat.emissiveIntensity = sig === -1 && blinkOn ? 5.2 : 0.12;
+        }
       }
     }
   }
